@@ -731,6 +731,14 @@ export const FootballPublicRepository = {
             football_resolution = $5,
             reviewed_by_clerk_user_id = $6,
             reviewed_at = NOW(),
+            dismissed_by_clerk_user_id = CASE
+              WHEN $4::text = 'dismissed' THEN $6::text
+              ELSE dismissed_by_clerk_user_id
+            END,
+            dismissed_at = CASE
+              WHEN $4::text = 'dismissed' THEN NOW()
+              ELSE dismissed_at
+            END,
             version = version + 1
         WHERE workspace_id = $1
           AND id = $2::uuid
