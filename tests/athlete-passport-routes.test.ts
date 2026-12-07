@@ -22,6 +22,7 @@ const passport: AthletePassportRecord = {
     shortPresentation: "Présentation privée.",
     portraitUrl: "https://example.test/portrait.jpg",
     honours: [],
+    gallery: [],
   },
   version: 1,
   createdByClerkUserId: "admin-session",
@@ -70,6 +71,7 @@ const adminDependencies = (overrides: Record<string, unknown> = {}) => ({
   getPassport: vi.fn().mockResolvedValue(passport),
   getBasketballStats: vi.fn().mockResolvedValue([]),
   getExistingDistinctions: vi.fn().mockResolvedValue([]),
+  getAvailableVisuals: vi.fn().mockResolvedValue([]),
   savePassport: vi.fn().mockResolvedValue({ status: "updated", passport }),
   ...overrides,
 });
@@ -159,6 +161,32 @@ describe("Athlete Passport private routes", () => {
     );
   });
 
+  it("returns only the athlete visuals resolved inside the private Admin route", async () => {
+    const availableVisuals = [{
+      id: "story-studio:11111111-1111-4111-8111-111111111111",
+      url: "https://assets.blob.vercel-storage.com/alex.jpg",
+      label: "Photo Story Studio",
+      source: "story_studio" as const,
+      width: 1200,
+      height: 1600,
+    }];
+    const getAvailableVisuals = vi.fn().mockResolvedValue(availableVisuals);
+    const response = await createAdminAthletePassportHandlers(
+      adminDependencies({ getAvailableVisuals }),
+    ).GET(
+      new Request("http://localhost/api/admin/athletes/athlete-session/passport"),
+      adminContext,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ availableVisuals });
+    expect(getAvailableVisuals).toHaveBeenCalledWith(
+      "workspace-session",
+      "athlete-session",
+      eligible,
+    );
+  });
+
   it("saves through the Admin route and returns a private DTO without author or workspace fields", async () => {
     const mocks = adminDependencies();
     const request = new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
@@ -222,6 +250,86 @@ describe("Athlete Passport private routes", () => {
       "workspace-session",
     );
     expect(savePassport).not.toHaveBeenCalled();
+  });
+
+  it("rejects gallery references outside the athlete workspace", async () => {
+    const savePassport = vi.fn();
+    const mocks = adminDependencies({
+      getAvailableVisuals: vi.fn().mockResolvedValue([]),
+      savePassport,
+    });
+    const request = new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: 1,
+        data: {
+          ...passport.data,
+          gallery: [{
+            visualId: "story-studio:another-athlete-photo",
+            url: "https://example.test/untrusted.jpg",
+            caption: "",
+            credit: "",
+          }],
+        },
+      }),
+    });
+
+    const response = await createAdminAthletePassportHandlers(mocks).PUT(
+      request,
+      adminContext,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: "Une photo sélectionnée n’appartient pas à cet athlète dans ce workspace.",
+    });
+    expect(savePassport).not.toHaveBeenCalled();
+  });
+
+  it("replaces submitted gallery URLs with the verified source URL before saving", async () => {
+    const verifiedUrl = "https://assets.blob.vercel-storage.com/alex.jpg";
+    const savePassport = vi.fn().mockImplementation(async (input) => ({
+      status: "updated",
+      passport: { ...passport, data: input.data },
+    }));
+    const mocks = adminDependencies({
+      getAvailableVisuals: vi.fn().mockResolvedValue([{
+        id: "story-studio:photo-1",
+        url: verifiedUrl,
+        label: "Photo Story Studio",
+        source: "story_studio",
+        width: 1200,
+        height: 1600,
+      }]),
+      savePassport,
+    });
+    const response = await createAdminAthletePassportHandlers(mocks).PUT(
+      new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          expectedVersion: 1,
+          data: {
+            ...passport.data,
+            gallery: [{
+              visualId: "story-studio:photo-1",
+              url: "https://example.test/client-value.jpg",
+              caption: "Avant-match",
+              credit: "KLIQUE",
+            }],
+          },
+        }),
+      }),
+      adminContext,
+    );
+
+    expect(response.status).toBe(200);
+    expect(savePassport).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        gallery: [expect.objectContaining({ url: verifiedUrl })],
+      }),
+    }));
   });
 
   it.each([

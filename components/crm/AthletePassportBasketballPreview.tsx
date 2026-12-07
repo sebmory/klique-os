@@ -297,6 +297,50 @@ export function AthletePassportBasketballPreview({
           </div>
         </section>
       ) : null}
+
+      {data.gallery.length > 0 ? (
+        <section className={styles.gallery} aria-labelledby="basketball-gallery-title">
+          <div className={styles.careerHeading}>
+            <p className={styles.careerNumber}>Fiche 04</p>
+            <div>
+              <h4 id="basketball-gallery-title">En images</h4>
+              <p>Une sélection de moments du parcours.</p>
+            </div>
+          </div>
+          <figure className={styles.galleryLead}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={data.gallery[0].url}
+              alt={data.gallery[0].caption || `${data.athleteName} en images`}
+            />
+            {data.gallery[0].caption || data.gallery[0].credit ? (
+              <figcaption>
+                {data.gallery[0].caption ? <span>{data.gallery[0].caption}</span> : null}
+                {data.gallery[0].credit ? <small>Crédit · {data.gallery[0].credit}</small> : null}
+              </figcaption>
+            ) : null}
+          </figure>
+          {data.gallery.length > 1 ? (
+            <div className={styles.galleryGrid}>
+              {data.gallery.slice(1).map((image) => (
+                <figure key={image.visualId} className={styles.galleryItem}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={image.url}
+                    alt={image.caption || `${data.athleteName} en images`}
+                  />
+                  {image.caption || image.credit ? (
+                    <figcaption>
+                      {image.caption ? <span>{image.caption}</span> : null}
+                      {image.credit ? <small>Crédit · {image.credit}</small> : null}
+                    </figcaption>
+                  ) : null}
+                </figure>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </section>
   );
 }

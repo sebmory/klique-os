@@ -137,4 +137,20 @@ describe("StoryStudioPhotoRepository", () => {
     expect(values).toEqual([access.workspaceId, access.clerkUserId, false, access.mediaId, "athlete-1"]);
     expect(photos).toHaveLength(1);
   });
+
+  it("lists the Admin Passport catalog only by exact workspace and athlete", async () => {
+    sqlMock.query.mockResolvedValueOnce([row]);
+    const photos = await StoryStudioPhotoRepository.listByAthleteForAdmin(
+      "workspace-1",
+      "athlete-1",
+    );
+    const [query, values] = sqlMock.query.mock.calls[0] as [string, unknown[]];
+    const sql = normalizeSql(query);
+
+    expect(sql).toContain("workspace_id = $1");
+    expect(sql).toContain("athlete_id = $2");
+    expect(sql).not.toContain("user_id =");
+    expect(values).toEqual(["workspace-1", "athlete-1"]);
+    expect(photos).toHaveLength(1);
+  });
 });

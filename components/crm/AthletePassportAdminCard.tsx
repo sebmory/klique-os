@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
 import { AthletePassportHonoursEditor } from "@/components/crm/AthletePassportHonoursEditor";
+import { AthletePassportGalleryEditor } from "@/components/crm/AthletePassportGalleryEditor";
 import type {
   AthletePassportBasketballStats,
   AthletePassportData,
   AthletePassportExistingDistinction,
   AthletePassportPrivateDto,
+  AthletePassportVisualOption,
 } from "@/types/athlete-passport";
 
 type PassportPayload = {
@@ -17,6 +19,7 @@ type PassportPayload = {
   basketballStats?: AthletePassportBasketballStats[];
   existingDistinctions?: AthletePassportExistingDistinction[];
   existingPalmares?: string;
+  availableVisuals?: AthletePassportVisualOption[];
   error?: string;
   code?: string;
 };
@@ -29,6 +32,7 @@ const emptyData: AthletePassportData = {
   shortPresentation: "",
   portraitUrl: null,
   honours: [],
+  gallery: [],
 };
 
 const fieldStyle = {
@@ -61,6 +65,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
     AthletePassportExistingDistinction[]
   >([]);
   const [existingPalmares, setExistingPalmares] = useState("");
+  const [availableVisuals, setAvailableVisuals] = useState<AthletePassportVisualOption[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const endpoint = `/api/admin/athletes/${encodeURIComponent(athleteId)}/passport`;
@@ -81,6 +86,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
         setBasketballStats(payload.basketballStats ?? []);
         setExistingDistinctions(payload.existingDistinctions ?? []);
         setExistingPalmares(payload.existingPalmares ?? "");
+        setAvailableVisuals(payload.availableVisuals ?? []);
         setPreviewOpen(false);
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Impossible de charger le Player Passport.");
@@ -209,15 +215,25 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
           </div>
 
           {/\bbasket(?:ball)?\b/i.test(data.sport) ? (
-            <AthletePassportHonoursEditor
-              honours={data.honours}
-              existingDistinctions={existingDistinctions}
-              existingPalmares={existingPalmares}
-              onChange={(honours) => {
-                setSaved(false);
-                setData((current) => ({ ...current, honours }));
-              }}
-            />
+            <>
+              <AthletePassportHonoursEditor
+                honours={data.honours}
+                existingDistinctions={existingDistinctions}
+                existingPalmares={existingPalmares}
+                onChange={(honours) => {
+                  setSaved(false);
+                  setData((current) => ({ ...current, honours }));
+                }}
+              />
+              <AthletePassportGalleryEditor
+                gallery={data.gallery}
+                availableVisuals={availableVisuals}
+                onChange={(gallery) => {
+                  setSaved(false);
+                  setData((current) => ({ ...current, gallery }));
+                }}
+              />
+            </>
           ) : null}
 
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>

@@ -1,5 +1,6 @@
 import type {
   AthletePassportData,
+  AthletePassportGalleryItem,
   AthletePassportHonour,
   AthletePassportHonourKind,
   AthletePassportSelectionParticipation,
@@ -189,6 +190,51 @@ export const validateAthletePassportHonours = (
   return honours;
 };
 
+export const validateAthletePassportGallery = (
+  value: unknown,
+): AthletePassportGalleryItem[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new AthletePassportValidationError("La sélection d’images est invalide.");
+  }
+  if (value.length > 6) {
+    throw new AthletePassportValidationError(
+      "Le Player Passport ne peut pas contenir plus de 6 photos.",
+    );
+  }
+  const gallery = value.map((item, index): AthletePassportGalleryItem => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new AthletePassportValidationError(`La photo ${index + 1} est invalide.`);
+    }
+    const input = item as Record<string, unknown>;
+    const url = readText(input.url, `L’URL de la photo ${index + 1}`, 2048, true);
+    try {
+      if (new URL(url).protocol !== "https:") throw new Error("invalid protocol");
+    } catch {
+      throw new AthletePassportValidationError(
+        `L’URL de la photo ${index + 1} doit être une URL HTTPS valide.`,
+      );
+    }
+    return {
+      visualId: readText(
+        input.visualId,
+        `L’identifiant de la photo ${index + 1}`,
+        150,
+        true,
+      ),
+      url,
+      caption: readText(input.caption, `La légende de la photo ${index + 1}`, 300),
+      credit: readText(input.credit, `Le crédit de la photo ${index + 1}`, 200),
+    };
+  });
+  if (new Set(gallery.map((item) => item.visualId)).size !== gallery.length) {
+    throw new AthletePassportValidationError(
+      "Une même photo ne peut être sélectionnée qu’une seule fois.",
+    );
+  }
+  return gallery;
+};
+
 export const validateAthletePassportData = (value: unknown): AthletePassportData => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new AthletePassportValidationError("Les données du Player Passport sont invalides.");
@@ -206,6 +252,7 @@ export const validateAthletePassportData = (value: unknown): AthletePassportData
     shortPresentation: readText(input.shortPresentation, "La présentation courte", 1200),
     portraitUrl,
     honours: validateAthletePassportHonours(input.honours),
+    gallery: validateAthletePassportGallery(input.gallery),
   };
 };
 

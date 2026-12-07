@@ -118,4 +118,19 @@ export const StoryStudioPhotoRepository = {
     `, [access.workspaceId, access.clerkUserId, access.isAdmin, access.mediaId ?? null, normalizeNullable(athleteId)])) as StoryStudioPhotoRow[];
     return rows.map(mapPhotoRow);
   },
+
+  async listByAthleteForAdmin(
+    workspaceId: string,
+    athleteId: string,
+  ): Promise<StoryStudioPhoto[]> {
+    const sql = createContentStorageClient();
+    const rows = (await sql.query(`
+      SELECT ${photoColumns}
+      FROM story_studio_photos
+      WHERE workspace_id = $1
+        AND athlete_id = $2
+      ORDER BY created_at DESC
+    `, [normalize(workspaceId), normalize(athleteId)])) as StoryStudioPhotoRow[];
+    return rows.map(mapPhotoRow);
+  },
 };

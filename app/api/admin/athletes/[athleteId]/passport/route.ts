@@ -16,6 +16,7 @@ import {
   type SaveAthletePassportResult,
 } from "@/lib/athlete-passports/repository";
 import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
+import { AthletePassportVisualsRepository } from "@/lib/athlete-passports/visuals";
 import {
   AthletePassportValidationError,
   validateAthletePassportData,
@@ -27,6 +28,7 @@ import type {
   AthletePassportData,
   AthletePassportExistingDistinction,
   AthletePassportRecord,
+  AthletePassportVisualOption,
 } from "@/types/athlete-passport";
 import type { NextResponse } from "next/server";
 
@@ -56,6 +58,11 @@ type HandlerDependencies = {
     athleteId: string,
     workspaceId: string,
   ) => Promise<AthleteDistinctionRecord[]>;
+  getAvailableVisuals: (
+    workspaceId: string,
+    athleteId: string,
+    eligible: EligiblePassportAthlete,
+  ) => Promise<AthletePassportVisualOption[]>;
   savePassport: (input: {
     workspaceId: string;
     athleteId: string;
@@ -80,6 +87,11 @@ const defaultDependencies: HandlerDependencies = {
   getPassport: AthletePassportRepository.get,
   getBasketballStats: AthletePassportBasketballStatsRepository.list,
   getExistingDistinctions: listAthleteDistinctions,
+  getAvailableVisuals: (workspaceId, athleteId, eligible) =>
+    AthletePassportVisualsRepository.list(workspaceId, athleteId, {
+      profilePortraitUrl: eligible.athlete.profilePortraitUrl,
+      kliqueArrivalVisualUrl: eligible.athlete.kliqueArrivalVisualUrl,
+    }),
   savePassport: AthletePassportRepository.save,
 };
 
@@ -124,6 +136,7 @@ const buildPrefill = (eligible: EligiblePassportAthlete): AthletePassportData =>
   shortPresentation: "",
   portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
   honours: [],
+  gallery: [],
 });
 
 const toExistingDistinction = (
@@ -151,7 +164,7 @@ export const createAdminAthletePassportHandlers = (
         authorization.access.workspaceId,
         athleteId,
       );
-      const [passport, existingDistinctions] = await Promise.all([
+      const [passport, existingDistinctions, availableVisuals] = await Promise.all([
         dependencies.getPassport(
           authorization.access.workspaceId,
           eligible.athleteId,
@@ -159,6 +172,11 @@ export const createAdminAthletePassportHandlers = (
         dependencies.getExistingDistinctions(
           eligible.athleteId,
           authorization.access.workspaceId,
+        ),
+        dependencies.getAvailableVisuals(
+          authorization.access.workspaceId,
+          eligible.athleteId,
+          eligible,
         ),
       ]);
       const basketballStats = passport && isBasketballPassport(passport.data)
@@ -174,6 +192,7 @@ export const createAdminAthletePassportHandlers = (
         basketballStats,
         existingDistinctions: existingDistinctions.map(toExistingDistinction),
         existingPalmares: eligible.athlete.palmares.trim(),
+        availableVisuals,
       });
     } catch (error) {
       return athletePassportErrorResponse(error);
@@ -205,9 +224,28 @@ export const createAdminAthletePassportHandlers = (
           );
         }
       }
+      let gallery = submittedData.gallery;
+      if (gallery.length > 0) {
+        const availableVisuals = await dependencies.getAvailableVisuals(
+          authorization.access.workspaceId,
+          eligible.athleteId,
+          eligible,
+        );
+        const visualsById = new Map(availableVisuals.map((visual) => [visual.id, visual]));
+        gallery = gallery.map((item) => {
+          const visual = visualsById.get(item.visualId);
+          if (!visual) {
+            throw new AthletePassportValidationError(
+              "Une photo sélectionnée n’appartient pas à cet athlète dans ce workspace.",
+            );
+          }
+          return { ...item, url: visual.url };
+        });
+      }
       const data: AthletePassportData = {
         ...submittedData,
         portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
+        gallery,
       };
       const result = await dependencies.savePassport({
         workspaceId: authorization.access.workspaceId,

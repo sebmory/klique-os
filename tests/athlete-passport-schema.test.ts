@@ -9,6 +9,10 @@ const honoursMigration = readFileSync(
   "db/migrations/20261207_athlete_passport_honours_v2.sql",
   "utf8",
 ).replace(/\s+/g, " ");
+const galleryMigration = readFileSync(
+  "db/migrations/20261207_athlete_passport_gallery_v3.sql",
+  "utf8",
+).replace(/\s+/g, " ");
 
 describe("Athlete Passport schema", () => {
   it("creates one private versioned draft per workspace athlete", () => {
@@ -46,5 +50,14 @@ describe("Athlete Passport schema", () => {
     expect(honoursMigration).toContain("CHECK (jsonb_typeof(honours) = 'array')");
     expect(honoursMigration).not.toContain("share_token");
     expect(honoursMigration).not.toContain("published");
+  });
+
+  it("adds an ordered private gallery without public or sharing fields", () => {
+    expect(galleryMigration).toContain(
+      "ADD COLUMN IF NOT EXISTS gallery JSONB NOT NULL DEFAULT '[]'::jsonb",
+    );
+    expect(galleryMigration).toContain("CHECK (jsonb_typeof(gallery) = 'array')");
+    expect(galleryMigration).not.toContain("share_token");
+    expect(galleryMigration).not.toContain("published");
   });
 });

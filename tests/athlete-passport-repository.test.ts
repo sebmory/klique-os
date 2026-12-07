@@ -24,6 +24,7 @@ const row = {
   short_presentation: "Présentation privée.",
   portrait_url: "https://example.test/portrait.jpg",
   honours: [],
+  gallery: [],
   version: 1,
   created_by_clerk_user_id: "admin-1",
   updated_by_clerk_user_id: "admin-1",
@@ -39,6 +40,7 @@ const data = {
   shortPresentation: row.short_presentation,
   portraitUrl: row.portrait_url,
   honours: row.honours,
+  gallery: row.gallery,
 };
 
 const normalizeSql = (sql: string) => sql.replace(/\s+/g, " ").trim();
@@ -82,9 +84,11 @@ describe("AthletePassportRepository", () => {
     const sql = normalizeSql(query);
 
     expect(sql).toContain("honours = $7::jsonb");
-    expect(sql).toContain("version = $8 + 1");
-    expect(sql).toContain("AND version = $8");
+    expect(sql).toContain("gallery = $8::jsonb");
+    expect(sql).toContain("version = $9 + 1");
+    expect(sql).toContain("AND version = $9");
     expect(values[6]).toBe("[]");
+    expect(values[7]).toBe("[]");
     expect(values.slice(-3)).toEqual(["admin-2", "workspace-1", "athlete-1"]);
     expect(result).toMatchObject({ status: "updated", passport: { version: 2 } });
   });

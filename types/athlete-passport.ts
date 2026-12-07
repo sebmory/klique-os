@@ -30,6 +30,22 @@ export type AthletePassportExistingDistinction = {
   description: string | null;
 };
 
+export type AthletePassportGalleryItem = {
+  visualId: string;
+  url: string;
+  caption: string;
+  credit: string;
+};
+
+export type AthletePassportVisualOption = {
+  id: string;
+  url: string;
+  label: string;
+  source: "crm" | "story_studio";
+  width: number | null;
+  height: number | null;
+};
+
 export type AthletePassportData = {
   athleteName: string;
   sport: string;
@@ -38,6 +54,7 @@ export type AthletePassportData = {
   shortPresentation: string;
   portraitUrl: string | null;
   honours: AthletePassportHonour[];
+  gallery: AthletePassportGalleryItem[];
 };
 
 export type AthletePassportRecord = {

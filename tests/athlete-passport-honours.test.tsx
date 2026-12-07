@@ -42,6 +42,7 @@ const passportData = (
   shortPresentation: "Présentation privée.",
   portraitUrl: null,
   honours,
+  gallery: [],
 });
 
 let container: HTMLDivElement;
