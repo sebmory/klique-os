@@ -100,6 +100,10 @@ export const isAthleteAllowedRoute = (pathname: string, method: string): boolean
     return method === "GET";
   }
 
+  if (pathname === "/api/athlete/passport") {
+    return method === "GET";
+  }
+
   if (pathname === "/api/athlete/subscription/content-requests") {
     return method === "GET" || method === "POST";
   }

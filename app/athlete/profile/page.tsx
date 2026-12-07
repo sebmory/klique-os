@@ -7,6 +7,7 @@ import {
   type AthleteProfileDistinction,
   type AthleteProfileNomination,
 } from "@/components/athletes/AthleteProfileView";
+import { AthletePassportSelfCard } from "@/components/athletes/AthletePassportSelfCard";
 
 type ClerkAccessPayload = {
   ok?: boolean;
@@ -165,11 +166,14 @@ export default function AthleteProfilePage() {
   }
 
   return (
-    <AthleteProfileView
-      athlete={athlete}
-      athleteIndex={athleteIndex}
-      distinctions={distinctions}
-      nominations={nominations}
-    />
+    <div style={{ paddingBottom: "1.5rem" }}>
+      <AthleteProfileView
+        athlete={athlete}
+        athleteIndex={athleteIndex}
+        distinctions={distinctions}
+        nominations={nominations}
+      />
+      <AthletePassportSelfCard />
+    </div>
   );
 }

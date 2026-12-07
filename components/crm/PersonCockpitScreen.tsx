@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Athlete, AthletesResponse } from "@/types/athlete";
 import { AthleteMembershipAdminCard } from "@/components/crm/AthleteMembershipAdminCard";
+import { AthletePassportAdminCard } from "@/components/crm/AthletePassportAdminCard";
 import { AthleteServiceCreativeAssignmentPanel } from "@/components/creatives/AthleteServiceCreativeAssignmentPanel";
 import { AthleteServiceMissionPanel } from "@/components/creatives/AthleteServiceMissionPanel";
 import { KliquePassCard } from "@/components/klique-pass/KliquePassCard";
@@ -877,6 +878,7 @@ export function PersonCockpitScreen({ id }: PersonCockpitScreenProps) {
           </article>
 
           {isAdmin ? <AthleteMembershipAdminCard athleteId={id} /> : null}
+          {isAdmin ? <AthletePassportAdminCard athleteId={id} /> : null}
           {isAdmin ? <AthleteServiceCreativeAssignmentPanel athleteId={id} /> : null}
           {isAdmin ? <AthleteServiceMissionPanel athleteId={id} /> : null}
 

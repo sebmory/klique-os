@@ -1,0 +1,175 @@
+import {
+  requireEligiblePassportAthlete,
+  type EligiblePassportAthlete,
+} from "@/lib/athlete-passports/access";
+import {
+  athletePassportErrorResponse,
+  athletePassportPrivateJson,
+} from "@/lib/athlete-passports/http";
+import {
+  AthletePassportRepository,
+  toAthletePassportPrivateDto,
+  type SaveAthletePassportResult,
+} from "@/lib/athlete-passports/repository";
+import {
+  validateAthletePassportData,
+  validateExpectedPassportVersion,
+} from "@/lib/athlete-passports/validation";
+import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
+import type { AthletePassportData, AthletePassportRecord } from "@/types/athlete-passport";
+import type { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+type AdminAccess = {
+  clerkUserId?: string | null;
+  role?: string | null;
+  status?: string | null;
+  workspaceId?: string | null;
+};
+
+type RouteContext = {
+  params: Promise<{ athleteId: string }>;
+};
+
+type HandlerDependencies = {
+  getAccess: (request: Request) => Promise<AdminAccess | null>;
+  requireEligibleAthlete: (workspaceId: string, athleteId: string) => Promise<EligiblePassportAthlete>;
+  getPassport: (workspaceId: string, athleteId: string) => Promise<AthletePassportRecord | null>;
+  savePassport: (input: {
+    workspaceId: string;
+    athleteId: string;
+    actorClerkUserId: string;
+    expectedVersion: number | null;
+    data: AthletePassportData;
+  }) => Promise<SaveAthletePassportResult>;
+};
+
+const defaultDependencies: HandlerDependencies = {
+  async getAccess(request) {
+    const profile = await getCurrentUserAccessProfile(request);
+    if (!profile) return null;
+    return {
+      clerkUserId: profile.clerkUser.id,
+      role: profile.userAccess?.role,
+      status: profile.userAccess?.status,
+      workspaceId: profile.userAccess?.workspaceId,
+    };
+  },
+  requireEligibleAthlete: requireEligiblePassportAthlete,
+  getPassport: AthletePassportRepository.get,
+  savePassport: AthletePassportRepository.save,
+};
+
+type AdminAuthorization =
+  | { allowed: false; response: NextResponse }
+  | { allowed: true; access: { clerkUserId: string; workspaceId: string } };
+
+const authorizeAdmin = async (
+  request: Request,
+  dependencies: HandlerDependencies,
+): Promise<AdminAuthorization> => {
+  const access = await dependencies.getAccess(request);
+  const clerkUserId = access?.clerkUserId?.trim() ?? "";
+  if (!clerkUserId) {
+    return {
+      allowed: false,
+      response: athletePassportPrivateJson({ ok: false, error: "Authentification requise." }, 401),
+    };
+  }
+  const workspaceId = access?.workspaceId?.trim() ?? "";
+  if (access?.role !== "admin" || access.status !== "active" || !workspaceId) {
+    return {
+      allowed: false,
+      response: athletePassportPrivateJson({ ok: false, error: "Accès refusé." }, 403),
+    };
+  }
+  return { allowed: true, access: { clerkUserId, workspaceId } };
+};
+
+const readAthleteId = async (context: RouteContext): Promise<string> => {
+  const { athleteId } = await context.params;
+  const value = athleteId.trim();
+  if (!value) throw new SyntaxError("L’athleteId permanent est obligatoire.");
+  return value;
+};
+
+const buildPrefill = (eligible: EligiblePassportAthlete): AthletePassportData => ({
+  athleteName: eligible.athlete.name.trim(),
+  sport: eligible.athlete.sport.trim(),
+  clubTeam: eligible.athlete.club.trim(),
+  positionDiscipline: eligible.athlete.position.trim(),
+  shortPresentation: "",
+  portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
+});
+
+export const createAdminAthletePassportHandlers = (
+  dependencies: HandlerDependencies = defaultDependencies,
+) => ({
+  async GET(request: Request, context: RouteContext) {
+    try {
+      const authorization = await authorizeAdmin(request, dependencies);
+      if (!authorization.allowed) return authorization.response;
+      const athleteId = await readAthleteId(context);
+      const eligible = await dependencies.requireEligibleAthlete(
+        authorization.access.workspaceId,
+        athleteId,
+      );
+      const passport = await dependencies.getPassport(
+        authorization.access.workspaceId,
+        eligible.athleteId,
+      );
+      return athletePassportPrivateJson({
+        ok: true,
+        passport: passport ? toAthletePassportPrivateDto(passport) : null,
+        prefill: buildPrefill(eligible),
+      });
+    } catch (error) {
+      return athletePassportErrorResponse(error);
+    }
+  },
+
+  async PUT(request: Request, context: RouteContext) {
+    try {
+      const authorization = await authorizeAdmin(request, dependencies);
+      if (!authorization.allowed) return authorization.response;
+      const athleteId = await readAthleteId(context);
+      const eligible = await dependencies.requireEligibleAthlete(
+        authorization.access.workspaceId,
+        athleteId,
+      );
+      const body = await request.json() as Record<string, unknown>;
+      const submittedData = validateAthletePassportData(body.data);
+      const data: AthletePassportData = {
+        ...submittedData,
+        portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
+      };
+      const result = await dependencies.savePassport({
+        workspaceId: authorization.access.workspaceId,
+        athleteId: eligible.athleteId,
+        actorClerkUserId: authorization.access.clerkUserId,
+        expectedVersion: validateExpectedPassportVersion(body.expectedVersion),
+        data,
+      });
+      if (result.status === "version_conflict") {
+        return athletePassportPrivateJson({
+          ok: false,
+          code: "ATHLETE_PASSPORT_VERSION_CONFLICT",
+          error: "Une version plus récente du Player Passport existe. Rechargez la fiche avant de sauvegarder.",
+          currentVersion: result.currentVersion,
+        }, 409);
+      }
+      return athletePassportPrivateJson({
+        ok: true,
+        passport: toAthletePassportPrivateDto(result.passport),
+      }, result.status === "created" ? 201 : 200);
+    } catch (error) {
+      return athletePassportErrorResponse(error);
+    }
+  },
+});
+
+const handlers = createAdminAthletePassportHandlers();
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

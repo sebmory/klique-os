@@ -1422,6 +1422,53 @@ export async function getAthletesFromGoogleSheets(options: { weeklyResponseDays?
   return athletes;
 }
 
+export type PermanentAthleteResolution =
+  | { status: "found"; athleteId: string; athlete: Athlete; athleteIndex: number }
+  | { status: "not_found" }
+  | { status: "missing_permanent_id" }
+  | { status: "duplicate_permanent_id" };
+
+export async function resolvePermanentAthleteFromGoogleSheets(
+  requestedAthleteId: string,
+): Promise<PermanentAthleteResolution> {
+  const athleteId = normalize(requestedAthleteId);
+  if (!athleteId) return { status: "not_found" };
+
+  const sheets = google.sheets({ version: "v4", auth: getAuth() });
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId: getSpreadsheetId(),
+    range: athleteSheetRange,
+  });
+  const rows = response.data.values ?? [];
+  if (rows.length < 1) return { status: "not_found" };
+
+  const column = athleteColumns(rows[0].map(String));
+  if (column.athleteId < 0) return { status: "missing_permanent_id" };
+
+  const matchingRows = rows
+    .slice(1)
+    .map((row, index) => ({ row, sheetRow: index + 4 }))
+    .filter(({ row }) => normalize(row[column.athleteId]) === athleteId);
+
+  if (matchingRows.length === 0) return { status: "not_found" };
+  if (matchingRows.length > 1) return { status: "duplicate_permanent_id" };
+
+  const athletes = await getAthletesFromGoogleSheets();
+  const athleteIndex = athletes.findIndex((athlete) => athlete.row === matchingRows[0].sheetRow);
+  if (athleteIndex < 0) return { status: "not_found" };
+
+  const athlete = athletes[athleteIndex];
+  if (!athlete.athleteId || normalize(athlete.athleteId) !== athleteId) {
+    return { status: "missing_permanent_id" };
+  }
+  return {
+    status: "found",
+    athleteId: athlete.athleteId,
+    athlete,
+    athleteIndex,
+  };
+}
+
 export async function rejectFormEntry(email: string): Promise<void> {
   const sheets = google.sheets({ version: "v4", auth: getAuth() });
   const spreadsheetId = getSpreadsheetId();

@@ -1,0 +1,172 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createAdminAthletePassportHandlers,
+} from "@/app/api/admin/athletes/[athleteId]/passport/route";
+import { createAthletePassportHandlers } from "@/app/api/athlete/passport/route";
+import { AthletePassportAccessError } from "@/lib/athlete-passports/access";
+import { isAthleteAllowedRoute, isPartnerAllowedApi } from "@/proxy";
+import type { AthletePassportRecord } from "@/types/athlete-passport";
+
+const passport: AthletePassportRecord = {
+  id: "22222222-2222-4222-8222-222222222222",
+  workspaceId: "workspace-session",
+  athleteId: "athlete-session",
+  status: "draft",
+  visibility: "private",
+  data: {
+    athleteName: "Alex Exemple",
+    sport: "Basketball",
+    clubTeam: "KLIQUE BC",
+    positionDiscipline: "Meneur",
+    shortPresentation: "Présentation privée.",
+    portraitUrl: "https://example.test/portrait.jpg",
+  },
+  version: 1,
+  createdByClerkUserId: "admin-session",
+  updatedByClerkUserId: "admin-session",
+  createdAt: "2026-12-07T12:00:00.000Z",
+  updatedAt: "2026-12-07T12:00:00.000Z",
+};
+
+const eligible = {
+  status: "found" as const,
+  athleteId: "athlete-session",
+  athleteIndex: 2,
+  athlete: {
+    key: "athlete-session",
+    athleteId: "athlete-session",
+    name: "Alex Exemple",
+    sport: "Basketball",
+    club: "KLIQUE BC",
+    position: "Meneur",
+    profilePortraitUrl: "https://example.test/portrait.jpg",
+    adhesionDate: "2026-01-01",
+  },
+  membership: {
+    origin: "neon" as const,
+    membership: null,
+    status: "active" as const,
+    isActive: true,
+    startsAt: "2026-01-01T00:00:00.000Z",
+    endsAt: null,
+  },
+};
+
+const adminContext = {
+  params: Promise.resolve({ athleteId: "athlete-session" }),
+};
+
+const adminDependencies = (overrides: Record<string, unknown> = {}) => ({
+  getAccess: vi.fn().mockResolvedValue({
+    clerkUserId: "admin-session",
+    role: "admin",
+    status: "active",
+    workspaceId: "workspace-session",
+  }),
+  requireEligibleAthlete: vi.fn().mockResolvedValue(eligible),
+  getPassport: vi.fn().mockResolvedValue(passport),
+  savePassport: vi.fn().mockResolvedValue({ status: "updated", passport }),
+  ...overrides,
+});
+
+describe("Athlete Passport private routes", () => {
+  it("saves through the Admin route and returns a private DTO without author or workspace fields", async () => {
+    const mocks = adminDependencies();
+    const request = new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expectedVersion: 1, data: passport.data }),
+    });
+
+    const response = await createAdminAthletePassportHandlers(mocks).PUT(request, adminContext);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("private");
+    expect(body.passport).toMatchObject({ visibility: "private", data: passport.data });
+    expect(body.passport).not.toHaveProperty("workspaceId");
+    expect(body.passport).not.toHaveProperty("athleteId");
+    expect(body.passport).not.toHaveProperty("createdByClerkUserId");
+    expect(body.passport).not.toHaveProperty("updatedByClerkUserId");
+  });
+
+  it.each([
+    ["permanent_id_missing", "athleteId permanent"],
+    ["permanent_id_duplicate", "plusieurs fiches Sheets"],
+  ] as const)("refuses %s identity resolution before storage", async (code, message) => {
+    const mocks = adminDependencies({
+      requireEligibleAthlete: vi.fn().mockRejectedValue(new AthletePassportAccessError(code, message)),
+    });
+    const response = await createAdminAthletePassportHandlers(mocks).PUT(
+      new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ expectedVersion: null, data: passport.data }),
+      }),
+      adminContext,
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code, error: message });
+    expect(mocks.savePassport).not.toHaveBeenCalled();
+  });
+
+  it("resolves athlete ownership only from the active server session", async () => {
+    const requireEligibleAthlete = vi.fn().mockResolvedValue(eligible);
+    const getPassport = vi.fn().mockResolvedValue(passport);
+    const handlers = createAthletePassportHandlers({
+      getAccess: vi.fn().mockResolvedValue({
+        role: "athlete",
+        status: "active",
+        workspaceId: "workspace-session",
+        athleteId: "athlete-session",
+      }),
+      requireEligibleAthlete,
+      getPassport,
+    });
+
+    const response = await handlers.GET(new Request(
+      "http://localhost/api/athlete/passport?athleteId=another-athlete",
+    ));
+
+    expect(response.status).toBe(200);
+    expect(requireEligibleAthlete).toHaveBeenCalledWith("workspace-session", "athlete-session");
+    expect(getPassport).toHaveBeenCalledWith("workspace-session", "athlete-session");
+  });
+
+  it("refuses partner access before reading any Passport", async () => {
+    const getPassport = vi.fn();
+    const response = await createAthletePassportHandlers({
+      getAccess: vi.fn().mockResolvedValue({
+        role: "partner_expert",
+        status: "active",
+        workspaceId: "workspace-session",
+        athleteId: null,
+      }),
+      requireEligibleAthlete: vi.fn(),
+      getPassport,
+    }).GET(new Request("http://localhost/api/athlete/passport"));
+
+    expect(response.status).toBe(403);
+    expect(getPassport).not.toHaveBeenCalled();
+  });
+
+  it("allows only athletes through the proxy for the private self route", () => {
+    expect(isAthleteAllowedRoute("/api/athlete/passport", "GET")).toBe(true);
+    expect(isAthleteAllowedRoute("/api/athlete/passport", "PUT")).toBe(false);
+    expect(isPartnerAllowedApi("/api/athlete/passport", "GET")).toBe(false);
+  });
+
+  it("keeps Passport storage out of public and partner athlete routes", () => {
+    const publicSource = readFileSync("lib/public-athletes-server.ts", "utf8");
+    const partnerListSource = readFileSync("app/api/partner/athletes/route.ts", "utf8");
+    const partnerDetailSource = readFileSync("app/api/partner/athletes/[athleteId]/route.ts", "utf8");
+
+    for (const source of [publicSource, partnerListSource, partnerDetailSource]) {
+      expect(source).not.toContain("athlete_passports");
+      expect(source).not.toContain("AthletePassport");
+      expect(source).not.toContain("athlete-passports");
+    }
+  });
+});
