@@ -285,7 +285,8 @@ describe("Athlete Passport basketball preview", () => {
       />,
     );
 
-    expect(markup.match(/16 points/g)).toHaveLength(1);
+    expect(markup).toContain("<strong>16</strong><span>Points</span>");
+    expect(markup).not.toContain("<strong>16 points</strong>");
     expect(markup).toContain("Nyon Basket Féminin");
     expect(markup).toContain("NLB Women");
     expect(markup).toContain("2026–2027");

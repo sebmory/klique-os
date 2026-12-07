@@ -218,11 +218,11 @@ describe("Athlete Passport sporting project", () => {
       />,
     );
     expect(projectPage).toContain("Profil · 2/2");
-    expect(projectPage).toContain("Projet sportif");
-    expect(projectPage).toContain("Basket universitaire aux États-Unis");
+    expect(projectPage).toContain("<h3>Basket universitaire aux États-Unis</h3>");
     expect(projectPage).toContain("Automne 2027");
     expect(projectPage).toContain("Maturité en cours");
     expect(projectPage).toContain("Maturité prévue en 2027");
+    expect(projectPage).toContain("Formation et diplôme");
     expect(projectPage).toContain("Français, anglais");
     expect(projectPage).not.toContain("Entretien athlète");
     expect(projectPage).not.toContain("07.12.2026");

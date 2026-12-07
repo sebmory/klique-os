@@ -226,7 +226,7 @@ const careerKeyMetric = (
   for (const [label, value] of preferred) {
     if (!value) continue;
     if (label === "Points" && summary.career.games === 1) {
-      return [label, `${value.total} point${value.total === "1" ? "" : "s"}`];
+      return [label, value.total];
     }
     return [label, careerMetricText(value) ?? value.total];
   }
@@ -356,29 +356,25 @@ function ProjectPage({
   data: AthletePassportData;
 }) {
   const project = data.sportingProject;
+  const projectTitle = project.soughtProjects.trim();
+  const education = [
+    project.education.trim(),
+    project.diploma.trim(),
+  ].filter(Boolean).join("\n");
   const details = [
-    { label: "Formation", value: project.education.trim() },
-    { label: "Diplôme obtenu ou prévu", value: project.diploma.trim() },
+    { label: "Formation et diplôme", value: education },
     { label: "Langues", value: project.languages.trim() },
   ].filter((entry) => entry.value);
   return (
     <div className={styles.projectPage}>
-      <p className={styles.pageEyebrow}>Profil basket</p>
-      <h3>Projet sportif</h3>
-      <div className={styles.projectLead}>
-        {project.soughtProjects.trim() ? (
-          <div>
-            <span>Projet recherché</span>
-            <strong>{project.soughtProjects.trim()}</strong>
-          </div>
-        ) : null}
-        {project.availability.trim() ? (
-          <p>
-            <span>Échéance / disponibilité</span>
-            <strong>{project.availability.trim()}</strong>
-          </p>
-        ) : null}
-      </div>
+      <p className={styles.pageEyebrow}>Profil basket · Projet sportif</p>
+      <h3>{projectTitle || "Projet sportif"}</h3>
+      {project.availability.trim() ? (
+        <p className={styles.projectAvailability}>
+          <span>Disponibilité</span>
+          <strong>{project.availability.trim()}</strong>
+        </p>
+      ) : null}
       {details.length > 0 ? (
         <dl>
           {details.map((entry) => (
@@ -494,7 +490,11 @@ function HonoursPage({
                       <strong>{honour.fact}</strong>
                     </p>
                     <p>
-                      {honour.teamSelection} · {honour.category} · {honourKindLabels[honour.kind]}
+                      {[
+                        honour.teamSelection,
+                        honour.category,
+                        honour.kind === "team_title" ? "" : honourKindLabels[honour.kind],
+                      ].filter(Boolean).join(" · ")}
                     </p>
                     {honour.kind === "selection" && honour.selectionParticipation ? (
                       <p className={styles.honourProof}>
@@ -506,7 +506,6 @@ function HonoursPage({
                           : ""}
                       </p>
                     ) : null}
-                    <small>Source · {honour.source}</small>
                   </article>
                 );
               })}

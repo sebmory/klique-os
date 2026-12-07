@@ -130,7 +130,8 @@ describe("Athlete Passport selections and honours", () => {
             teamSelection: "Club A",
             category: "Senior",
             competition: "Coupe",
-            fact: "Titre collectif 2025.",
+            fact: "2e place.",
+            source: "https://example.test/classement",
             selectionParticipation: null,
             confirmedSelectionCount: null,
           }),
@@ -154,11 +155,15 @@ describe("Athlete Passport selections and honours", () => {
     expect(markup).toContain("Palmarès");
     expect(markup).not.toContain("FAIT BROUILLON MASQUÉ");
     expect(markup).toContain("Participation confirmée 2026.");
-    expect(markup).toContain("Titre collectif 2025.");
+    expect(markup).toContain("2e place.");
     expect(markup.indexOf("Participation confirmée 2026."))
-      .toBeLessThan(markup.indexOf("Titre collectif 2025."));
+      .toBeLessThan(markup.indexOf("2e place."));
     expect(markup.indexOf("Coupe"))
-      .toBeLessThan(markup.indexOf("Titre collectif 2025."));
+      .toBeLessThan(markup.indexOf("2e place."));
+    expect(markup).toContain("Club A · Senior");
+    expect(markup).not.toContain("Titre collectif");
+    expect(markup).not.toContain("https://example.test/classement");
+    expect(markup).not.toContain("Source ·");
     expect(markup).toContain("3 sélections confirmées");
 
     const sixResults = renderToStaticMarkup(
