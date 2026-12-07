@@ -12,6 +12,31 @@ const initials = (name: string): string =>
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
+const femininePositionLabels: Record<string, string> = {
+  "1": "Meneuse",
+  "2": "Arrière",
+  "3": "Ailière",
+  "4": "Ailière forte",
+  "5": "Pivot",
+};
+
+export const basketballPositionLabel = (
+  value: string,
+  explicitGender?: "feminine" | "masculine" | null,
+): string => {
+  const parts = value
+    .split(/\s*[,;/]\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return value;
+  const numericPositions = parts.every((part) => /^[1-5]$/.test(part));
+  if (!numericPositions) return value;
+  if (explicitGender === "feminine") {
+    return parts.map((part) => femininePositionLabels[part]).join(" · ");
+  }
+  return `${parts.length === 1 ? "Poste" : "Postes"} ${parts.join(" · ")}`;
+};
+
 export function AthletePassportBasketballPreview({
   data,
   statistics,
@@ -38,7 +63,7 @@ export function AthletePassportBasketballPreview({
             <h3 className={styles.name}>{data.athleteName}</h3>
             <div className={styles.identity}>
               <p className={styles.club}>{data.clubTeam}</p>
-              <p className={styles.position}>{data.positionDiscipline}</p>
+              <p className={styles.position}>{basketballPositionLabel(data.positionDiscipline)}</p>
             </div>
           </div>
           <p className={styles.presentation}>{data.shortPresentation}</p>
@@ -52,7 +77,10 @@ export function AthletePassportBasketballPreview({
           data-passport-statistics
         >
           <div className={styles.statisticsHeader}>
-            <h4 className={styles.statisticsTitle}>Stats clés</h4>
+            <div>
+              <h4 className={styles.statisticsTitle}>Stats clés</h4>
+              <p className={styles.statisticsSummary}>{summary.summary}</p>
+            </div>
             <p className={styles.context}>{summary.competition} · {summary.season}</p>
           </div>
           <div className={styles.statGrid}>

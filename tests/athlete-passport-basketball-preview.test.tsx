@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import {
+  AthletePassportBasketballPreview,
+  basketballPositionLabel,
+} from "@/components/crm/AthletePassportBasketballPreview";
 import {
   aggregateVerifiedBasketballStats,
   parseVerifiedBasketballPerformance,
@@ -11,7 +14,7 @@ const savedBasketballPassport: AthletePassportData = {
   athleteName: "Alex Exemple",
   sport: "Basketball",
   clubTeam: "KLIQUE BC",
-  positionDiscipline: "Ailière",
+  positionDiscipline: "3,4,5",
   shortPresentation: "Une joueuse engagée, intense et tournée vers le collectif.",
   portraitUrl: "https://example.test/portrait.jpg",
 };
@@ -42,13 +45,44 @@ describe("Athlete Passport basketball preview", () => {
     expect(aggregateVerifiedBasketballStats(performances)).toEqual([{
       season: "2026-2027",
       competition: "SB League Women",
+      coverage: "documented_matches",
+      summary: "2 matchs documentés · 8 points / match",
       stats: [
-        { key: "gamesPlayed", label: "Matchs joués", value: "2" },
+        { key: "gamesPlayed", label: "Matchs documentés", value: "2" },
         { key: "minutesPerGame", label: "Minutes / match", value: "18 min" },
         { key: "pointsPerGame", label: "Points / match", value: "8" },
         { key: "reboundsPerGame", label: "Rebonds / match", value: "5" },
       ],
     }]);
+  });
+
+  it("describes a single documented match with its actual available value", () => {
+    expect(aggregateVerifiedBasketballStats([{
+      competition: "NLB Women",
+      season: "2026-2027",
+      eventDate: "2026-10-25",
+      minutes: null,
+      points: 16,
+      rebounds: null,
+      assists: null,
+    }])).toEqual([{
+      season: "2026-2027",
+      competition: "NLB Women",
+      coverage: "documented_matches",
+      summary: "1 match documenté · 16 points",
+      stats: [
+        { key: "gamesPlayed", label: "Match documenté", value: "1" },
+        { key: "pointsPerGame", label: "Points / match", value: "16" },
+      ],
+    }]);
+  });
+
+  it("uses a feminine label only from explicit profile data and otherwise stays neutral", () => {
+    const storedValue = "3,4,5";
+    expect(basketballPositionLabel(storedValue, "feminine"))
+      .toBe("Ailière · Ailière forte · Pivot");
+    expect(basketballPositionLabel(storedValue)).toBe("Postes 3 · 4 · 5");
+    expect(storedValue).toBe("3,4,5");
   });
 
   it("parses official Swiss Basketball facts without inferring absent statistics", () => {
@@ -81,7 +115,7 @@ describe("Athlete Passport basketball preview", () => {
     );
     expect(withoutStatistics).toContain("Alex Exemple");
     expect(withoutStatistics).toContain("KLIQUE BC");
-    expect(withoutStatistics).toContain("Ailière");
+    expect(withoutStatistics).toContain("Postes 3 · 4 · 5");
     expect(withoutStatistics).not.toContain("Stats clés");
 
     const withStatistics = renderToStaticMarkup(
@@ -90,12 +124,15 @@ describe("Athlete Passport basketball preview", () => {
         statistics={[{
           season: "2026-2027",
           competition: "SB League Women",
-          stats: [{ key: "gamesPlayed", label: "Matchs joués", value: "2" }],
+          coverage: "documented_matches",
+          summary: "2 matchs documentés · 8 points / match",
+          stats: [{ key: "gamesPlayed", label: "Matchs documentés", value: "2" }],
         }]}
       />,
     );
     expect(withStatistics).toContain("Stats clés");
     expect(withStatistics).toContain("SB League Women");
     expect(withStatistics).toContain("2026-2027");
+    expect(withStatistics).toContain("2 matchs documentés · 8 points / match");
   });
 });

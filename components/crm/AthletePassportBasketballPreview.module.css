@@ -8,6 +8,7 @@
   background: var(--passport-ivory);
   color: var(--passport-ink);
   box-shadow: 0 18px 48px rgba(17, 16, 13, 0.12);
+  container-type: inline-size;
 }
 
 .hero {
@@ -74,10 +75,13 @@
 }
 
 .name {
-  max-width: 12ch;
+  max-width: 100%;
   margin: 1.1rem 0 0;
-  font: 900 clamp(3rem, 7vw, 6.4rem) / 0.84 "Arial Narrow", Impact, sans-serif;
+  overflow-wrap: anywhere;
+  font: 900 clamp(2.5rem, 7.5cqi, 5.2rem) / 0.88 "Arial Narrow", Impact, sans-serif;
+  hyphens: auto;
   letter-spacing: -0.055em;
+  text-wrap: balance;
   text-transform: uppercase;
 }
 
@@ -130,6 +134,12 @@
   text-transform: uppercase;
 }
 
+.statisticsSummary {
+  margin: 0.5rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 850;
+}
+
 .context {
   margin: 0;
   color: rgba(17, 16, 13, 0.62);
@@ -179,6 +189,26 @@
 
   .name {
     max-width: none;
+  }
+
+  .statisticsHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .context {
+    text-align: left;
+  }
+}
+
+@container (max-width: 760px) {
+  .hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+
+  .portrait {
+    min-height: 440px;
   }
 
   .statisticsHeader {

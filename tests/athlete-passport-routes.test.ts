@@ -76,8 +76,10 @@ describe("Athlete Passport private routes", () => {
     const basketballStats = [{
       season: "2026-2027",
       competition: "SB League Women",
+      coverage: "documented_matches" as const,
+      summary: "4 matchs documentés · 8,5 points / match",
       stats: [
-        { key: "gamesPlayed" as const, label: "Matchs joués", value: "4" },
+        { key: "gamesPlayed" as const, label: "Matchs documentés", value: "4" },
         { key: "pointsPerGame" as const, label: "Points / match", value: "8,5" },
       ],
     }];

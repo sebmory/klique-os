@@ -42,5 +42,7 @@ export type AthletePassportBasketballStat = {
 export type AthletePassportBasketballStats = {
   season: string;
   competition: string;
+  coverage: "documented_matches";
+  summary: string;
   stats: AthletePassportBasketballStat[];
 };

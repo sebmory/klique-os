@@ -97,6 +97,21 @@ const perGameStat = (
         value: `${numberFormatter.format(value)}${suffix}`,
       };
 
+const countLabel = (value: number, singular: string, plural: string): string =>
+  `${value} ${value === 1 ? singular : plural}`;
+
+const documentedSummary = (
+  games: number,
+  pointsPerGame: number | null,
+): string => {
+  const gamesLabel = countLabel(games, "match documenté", "matchs documentés");
+  if (pointsPerGame === null) return gamesLabel;
+  const points = numberFormatter.format(pointsPerGame);
+  return games === 1
+    ? `${gamesLabel} · ${points} ${pointsPerGame === 1 ? "point" : "points"}`
+    : `${gamesLabel} · ${points} points / match`;
+};
+
 export const aggregateVerifiedBasketballStats = (
   performances: VerifiedBasketballPerformance[],
 ): AthletePassportBasketballStats[] => {
@@ -109,6 +124,7 @@ export const aggregateVerifiedBasketballStats = (
   return [...groups.values()]
     .map((group) => {
       const sorted = [...group].sort((left, right) => right.eventDate.localeCompare(left.eventDate));
+      const pointsPerGame = average(sorted, (performance) => performance.points);
       const optionalStats = [
         perGameStat(
           "minutesPerGame",
@@ -119,7 +135,7 @@ export const aggregateVerifiedBasketballStats = (
         perGameStat(
           "pointsPerGame",
           "Points / match",
-          average(sorted, (performance) => performance.points),
+          pointsPerGame,
         ),
         perGameStat(
           "reboundsPerGame",
@@ -137,10 +153,12 @@ export const aggregateVerifiedBasketballStats = (
         summary: {
           season: sorted[0].season,
           competition: sorted[0].competition,
+          coverage: "documented_matches" as const,
+          summary: documentedSummary(sorted.length, pointsPerGame),
           stats: [
             {
               key: "gamesPlayed" as const,
-              label: "Matchs joués",
+              label: sorted.length === 1 ? "Match documenté" : "Matchs documentés",
               value: String(sorted.length),
             },
             ...optionalStats,
