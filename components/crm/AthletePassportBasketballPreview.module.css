@@ -13,20 +13,29 @@
 
 .hero {
   display: grid;
-  min-height: 520px;
+  min-height: 500px;
   grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.1fr);
+  grid-template-areas:
+    "portrait identity"
+    "portrait presentation";
+  grid-template-rows: auto 1fr;
 }
 
 .portrait {
   position: relative;
-  min-height: 520px;
+  overflow: hidden;
+  grid-area: portrait;
+  height: 500px;
+  min-height: 500px;
   background: #d8d2c3;
 }
 
 .portrait img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 15%;
   filter: saturate(0.86) contrast(1.04);
 }
 
@@ -47,13 +56,10 @@
   content: "";
 }
 
-.content {
-  display: flex;
+.identityContent {
+  grid-area: identity;
   min-width: 0;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: clamp(2rem, 5vw, 4rem);
+  padding: clamp(2rem, 5cqi, 4rem) clamp(2rem, 5cqi, 4rem) 1rem;
 }
 
 .eyebrow {
@@ -78,7 +84,7 @@
   max-width: 100%;
   margin: 1.1rem 0 0;
   overflow-wrap: anywhere;
-  font: 900 clamp(2.5rem, 7.5cqi, 5.2rem) / 0.88 "Arial Narrow", Impact, sans-serif;
+  font: 900 clamp(2.5rem, 6cqi, 4.4rem) / 0.88 "Arial Narrow", Impact, sans-serif;
   hyphens: auto;
   letter-spacing: -0.055em;
   text-wrap: balance;
@@ -106,8 +112,11 @@
 }
 
 .presentation {
+  grid-area: presentation;
+  align-self: end;
   max-width: 60ch;
   margin: 0;
+  padding: 1rem clamp(2rem, 5cqi, 4rem) clamp(2rem, 5cqi, 4rem);
   font-size: clamp(1rem, 1.6vw, 1.18rem);
   line-height: 1.65;
 }
@@ -138,6 +147,35 @@
   margin: 0.5rem 0 0;
   font-size: 0.92rem;
   font-weight: 850;
+}
+
+.singleMatch {
+  padding-left: clamp(1rem, 2.5cqi, 1.5rem);
+  border-left: 7px solid var(--passport-yellow);
+}
+
+.featuredPoints {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin: 0.75rem 0 0;
+}
+
+.featuredPoints strong {
+  font: 900 clamp(2.8rem, 8cqi, 4.8rem) / 0.85 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.featuredPoints span {
+  font: 900 clamp(1.15rem, 3cqi, 1.65rem) / 1 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.singleMatchContext {
+  margin: 0.75rem 0 0;
+  color: rgba(17, 16, 13, 0.68);
+  font-size: 0.9rem;
+  font-weight: 800;
 }
 
 .context {
@@ -181,14 +219,28 @@
   .hero {
     min-height: 0;
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "identity"
+      "portrait"
+      "presentation";
+    grid-template-rows: auto;
   }
 
   .portrait {
-    min-height: 440px;
+    height: 420px;
+    min-height: 420px;
   }
 
   .name {
     max-width: none;
+  }
+
+  .identityContent {
+    padding-bottom: 1.5rem;
+  }
+
+  .presentation {
+    padding-top: 1.5rem;
   }
 
   .statisticsHeader {
@@ -205,10 +257,24 @@
   .hero {
     min-height: 0;
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "identity"
+      "portrait"
+      "presentation";
+    grid-template-rows: auto;
   }
 
   .portrait {
-    min-height: 440px;
+    height: 420px;
+    min-height: 420px;
+  }
+
+  .identityContent {
+    padding-bottom: 1.5rem;
+  }
+
+  .presentation {
+    padding-top: 1.5rem;
   }
 
   .statisticsHeader {

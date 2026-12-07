@@ -37,6 +37,9 @@ export const basketballPositionLabel = (
   return `${parts.length === 1 ? "Poste" : "Postes"} ${parts.join(" · ")}`;
 };
 
+const displaySeason = (season: string): string =>
+  season.replace(/(\d{4})-(\d{4})/, "$1–$2");
+
 export function AthletePassportBasketballPreview({
   data,
   statistics,
@@ -57,42 +60,72 @@ export function AthletePassportBasketballPreview({
             </div>
           )}
         </div>
-        <div className={styles.content}>
-          <div>
-            <p className={styles.eyebrow}>Profil basket</p>
-            <h3 className={styles.name}>{data.athleteName}</h3>
-            <div className={styles.identity}>
-              <p className={styles.club}>{data.clubTeam}</p>
-              <p className={styles.position}>{basketballPositionLabel(data.positionDiscipline)}</p>
-            </div>
+        <div className={styles.identityContent}>
+          <p className={styles.eyebrow}>Profil basket</p>
+          <h3 className={styles.name}>{data.athleteName}</h3>
+          <div className={styles.identity}>
+            <p className={styles.club}>{data.clubTeam}</p>
+            <p className={styles.position}>{basketballPositionLabel(data.positionDiscipline)}</p>
           </div>
-          <p className={styles.presentation}>{data.shortPresentation}</p>
         </div>
+        <p className={styles.presentation}>{data.shortPresentation}</p>
       </div>
 
-      {statistics.map((summary) => (
-        <div
-          className={styles.statistics}
-          key={`${summary.season}-${summary.competition}`}
-          data-passport-statistics
-        >
-          <div className={styles.statisticsHeader}>
-            <div>
-              <h4 className={styles.statisticsTitle}>Stats clés</h4>
-              <p className={styles.statisticsSummary}>{summary.summary}</p>
-            </div>
-            <p className={styles.context}>{summary.competition} · {summary.season}</p>
-          </div>
-          <div className={styles.statGrid}>
-            {summary.stats.map((stat) => (
-              <div className={styles.stat} key={stat.key}>
-                <strong className={styles.statValue}>{stat.value}</strong>
-                <span className={styles.statLabel}>{stat.label}</span>
+      {statistics.map((summary) => {
+        const games = summary.stats.find((stat) => stat.key === "gamesPlayed");
+        const points = summary.stats.find((stat) => stat.key === "pointsPerGame");
+        const isSingleDocumentedMatch = games?.value === "1";
+        const detailStats = isSingleDocumentedMatch
+          ? summary.stats.filter(
+              (stat) => stat.key !== "gamesPlayed" && stat.key !== "pointsPerGame",
+            )
+          : summary.stats;
+
+        return (
+          <div
+            className={styles.statistics}
+            key={`${summary.season}-${summary.competition}`}
+            data-passport-statistics
+          >
+            {isSingleDocumentedMatch && points ? (
+              <div className={styles.singleMatch}>
+                <h4 className={styles.statisticsTitle}>Stats clés</h4>
+                <p className={styles.featuredPoints}>
+                  <strong>{points.value}</strong>
+                  <span>{points.value === "1" ? "point" : "points"}</span>
+                </p>
+                <p className={styles.singleMatchContext}>
+                  Sur 1 match documenté · {summary.competition} · {displaySeason(summary.season)}
+                </p>
               </div>
-            ))}
+            ) : (
+              <div className={styles.statisticsHeader}>
+                <div>
+                  <h4 className={styles.statisticsTitle}>Stats clés</h4>
+                  <p className={styles.statisticsSummary}>{summary.summary}</p>
+                </div>
+                <p className={styles.context}>
+                  {summary.competition} · {displaySeason(summary.season)}
+                </p>
+              </div>
+            )}
+            {detailStats.length > 0 ? (
+              <div className={styles.statGrid}>
+                {detailStats.map((stat) => (
+                  <div className={styles.stat} key={stat.key}>
+                    <strong className={styles.statValue}>{stat.value}</strong>
+                    <span className={styles.statLabel}>
+                      {isSingleDocumentedMatch
+                        ? stat.label.replace(" / match", "")
+                        : stat.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </section>
   );
 }

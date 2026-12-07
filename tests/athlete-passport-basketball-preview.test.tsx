@@ -132,7 +132,33 @@ describe("Athlete Passport basketball preview", () => {
     );
     expect(withStatistics).toContain("Stats clés");
     expect(withStatistics).toContain("SB League Women");
-    expect(withStatistics).toContain("2026-2027");
+    expect(withStatistics).toContain("2026–2027");
     expect(withStatistics).toContain("2 matchs documentés · 8 points / match");
+  });
+
+  it("features a single match once and keeps its other reliable statistics", () => {
+    const markup = renderToStaticMarkup(
+      <AthletePassportBasketballPreview
+        data={savedBasketballPassport}
+        statistics={[{
+          season: "2026-2027",
+          competition: "NLB Women",
+          coverage: "documented_matches",
+          summary: "1 match documenté · 16 points",
+          stats: [
+            { key: "gamesPlayed", label: "Match documenté", value: "1" },
+            { key: "pointsPerGame", label: "Points / match", value: "16" },
+            { key: "reboundsPerGame", label: "Rebonds / match", value: "7" },
+          ],
+        }]}
+      />,
+    );
+
+    expect(markup.match(/>16</g)).toHaveLength(1);
+    expect(markup).toContain("Sur 1 match documenté · NLB Women · 2026–2027");
+    expect(markup).toContain(">7</strong><span");
+    expect(markup).toContain(">Rebonds</span>");
+    expect(markup).not.toContain("Points / match");
+    expect(markup).not.toContain(">Match documenté</span>");
   });
 });
