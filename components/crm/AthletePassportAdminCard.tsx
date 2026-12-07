@@ -317,6 +317,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
             <AthletePassportBasketballPreview
               data={passport.data}
               statistics={basketballStats}
+              onClose={() => setPreviewOpen(false)}
             />
           ) : null}
         </div>

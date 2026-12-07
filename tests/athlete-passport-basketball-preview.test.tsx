@@ -223,6 +223,7 @@ describe("Athlete Passport basketball preview", () => {
     const withStatistics = renderToStaticMarkup(
       <AthletePassportBasketballPreview
         data={savedBasketballPassport}
+        initialSection="career"
         statistics={[{
           season: "2026-2027",
           club: "KLIQUE BC",
@@ -244,20 +245,20 @@ describe("Athlete Passport basketball preview", () => {
         }]}
       />,
     );
-    expect(withStatistics).toContain("Stats clés");
+    expect(withStatistics).toContain("Carrière");
     expect(withStatistics).toContain("SB League Women");
     expect(withStatistics).toContain("2026–2027");
-    expect(withStatistics).toContain("2 matchs documentés · 8 points / match");
-    expect(withStatistics).toContain("Parcours et statistiques de carrière");
+    expect(withStatistics).toContain("2 matchs documentés");
     expect(withStatistics).toContain("KLIQUE BC");
-    expect(withStatistics).toContain("Moy. / match");
-    expect(withStatistics).toContain('data-label="Passes" data-empty="true"');
+    expect(withStatistics).toContain("16 · moy. 8");
+    expect(withStatistics).not.toContain(">Passes<");
   });
 
   it("features a single match once and keeps its other reliable statistics", () => {
     const markup = renderToStaticMarkup(
       <AthletePassportBasketballPreview
         data={savedBasketballPassport}
+        initialSection="career"
         statistics={[{
           season: "2026-2027",
           club: "Nyon Basket Féminin",
@@ -284,12 +285,13 @@ describe("Athlete Passport basketball preview", () => {
       />,
     );
 
-    const ficheOneMarkup = markup.slice(0, markup.indexOf("Parcours et statistiques de carrière"));
-    expect(ficheOneMarkup.match(/>16</g)).toHaveLength(1);
-    expect(markup).toContain("Sur 1 match documenté · NLB Women · 2026–2027");
-    expect(markup).toContain(">7</strong><span");
-    expect(markup).toContain(">Rebonds</span>");
+    expect(markup.match(/16 points/g)).toHaveLength(1);
+    expect(markup).toContain("Nyon Basket Féminin");
+    expect(markup).toContain("NLB Women");
+    expect(markup).toContain("2026–2027");
+    expect(markup).toContain("1 match documenté");
+    expect(markup).toContain(">7</dd>");
+    expect(markup).toContain(">Rebonds</dt>");
     expect(markup).not.toContain("Points / match");
-    expect(markup).not.toContain(">Match documenté</span>");
   });
 });

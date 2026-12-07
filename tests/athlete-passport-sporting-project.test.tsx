@@ -138,7 +138,7 @@ describe("Athlete Passport sporting project", () => {
     expect(emptyMarkup).not.toContain("Projet sportif");
     expect(emptyMarkup).not.toContain(">Mesures<");
 
-    const markup = renderToStaticMarkup(
+    const profileMarkup = renderToStaticMarkup(
       <AthletePassportBasketballPreview
         data={passportData({
           sportingProject: {
@@ -153,15 +153,49 @@ describe("Athlete Passport sporting project", () => {
         statistics={[]}
       />,
     );
-    expect(markup).toContain("Projet sportif");
-    expect(markup).toContain("Automne 2027");
-    expect(markup).toContain("Bachelor en cours");
-    expect(markup).toContain("Source · Entretien athlète");
-    expect(markup).toContain("Confirmé le 07.12.2026");
-    expect(markup).toContain("Envergure");
-    expect(markup).toContain("184 cm");
-    expect(markup).not.toContain("Portée debout");
-    expect(markup).not.toContain("Diplôme obtenu ou prévu");
-    expect(markup).not.toContain(">Langues<");
+    expect(profileMarkup).toContain("Envergure");
+    expect(profileMarkup).toContain("184 cm");
+    expect(profileMarkup).not.toContain("Portée debout");
+    expect(profileMarkup).toContain("Disponibilité");
+    expect(profileMarkup).toContain("Automne 2027");
+
+    const projectPage = renderToStaticMarkup(
+      <AthletePassportBasketballPreview
+        data={passportData({
+          sportingProject: {
+            ...emptyProject(),
+            availability: "Automne 2027",
+            education: "Bachelor en cours",
+            source: "Entretien athlète",
+            confirmedAt: "2026-12-07",
+          },
+        })}
+        initialPage={1}
+        statistics={[]}
+      />,
+    );
+    expect(projectPage).toContain("Projet sportif");
+    expect(projectPage).toContain("Bachelor en cours");
+    expect(projectPage).toContain("Entretien athlète");
+    expect(projectPage).not.toContain("Automne 2027");
+    expect(projectPage).not.toContain("Diplôme obtenu ou prévu");
+    expect(projectPage).not.toContain(">Langues<");
+
+    const provenancePage = renderToStaticMarkup(
+      <AthletePassportBasketballPreview
+        data={passportData({
+          sportingProject: {
+            ...emptyProject(),
+            availability: "Automne 2027",
+            education: "Bachelor en cours",
+            source: "Entretien athlète",
+            confirmedAt: "2026-12-07",
+          },
+        })}
+        initialPage={2}
+        statistics={[]}
+      />,
+    );
+    expect(provenancePage).toContain("07.12.2026");
   });
 });

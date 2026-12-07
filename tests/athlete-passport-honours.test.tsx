@@ -146,22 +146,41 @@ describe("Athlete Passport selections and honours", () => {
             fact: "Participation confirmée 2026.",
           }),
         ])}
+        initialSection="honours"
         statistics={[]}
       />,
     );
 
-    expect(markup).toContain("Fiche 03");
-    expect(markup).toContain("Sélections et palmarès");
+    expect(markup).toContain("Palmarès");
     expect(markup).not.toContain("FAIT BROUILLON MASQUÉ");
+    expect(markup).toContain("Participation confirmée 2026.");
+    expect(markup).toContain("Titre collectif 2025.");
     expect(markup.indexOf("Participation confirmée 2026."))
       .toBeLessThan(markup.indexOf("Titre collectif 2025."));
+    expect(markup.indexOf("Coupe"))
+      .toBeLessThan(markup.indexOf("Titre collectif 2025."));
     expect(markup).toContain("3 sélections confirmées");
+
+    const sixResults = renderToStaticMarkup(
+      <AthletePassportBasketballPreview
+        data={passportData(Array.from({ length: 6 }, (_, index) =>
+          selection({
+            id: `result-${index}`,
+            period: `${2026 - index}-${2027 - index}`,
+            competition: `Compétition ${index + 1}`,
+            fact: `Résultat ${index + 1}`,
+          })))}
+        initialSection="honours"
+        statistics={[]}
+      />,
+    );
+    expect(sixResults).toContain('aria-label="Palmarès · page 1 sur 1"');
+    expect(sixResults).toContain("Résultat 6");
 
     const emptyMarkup = renderToStaticMarkup(
       <AthletePassportBasketballPreview data={passportData([])} statistics={[]} />,
     );
-    expect(emptyMarkup).not.toContain("Fiche 03");
-    expect(emptyMarkup).not.toContain("Sélections et palmarès");
+    expect(emptyMarkup).not.toContain(">Palmarès</button>");
   });
 
   it("offers existing distinctions without duplicating them automatically", () => {

@@ -1,754 +1,701 @@
-.preview {
+.viewer {
   --passport-ink: #11100d;
   --passport-ivory: #f3efe3;
   --passport-yellow: #f2d13d;
-  overflow: hidden;
-  border: 1px solid rgba(17, 16, 13, 0.18);
-  border-radius: 22px;
-  background: var(--passport-ivory);
-  color: var(--passport-ink);
-  box-shadow: 0 18px 48px rgba(17, 16, 13, 0.12);
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: 100%;
   container-type: inline-size;
 }
 
-.hero {
+.viewerToolbar {
+  display: flex;
+  width: min(100%, 720px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.viewerToolbar nav {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.viewerToolbar button {
+  border: 1px solid rgba(17, 16, 13, 0.26);
+  border-radius: 999px;
+  padding: 0.48rem 0.72rem;
+  background: #fff;
+  color: var(--passport-ink);
+  font-size: 0.74rem;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.viewerToolbar button[aria-current="page"] {
+  border-color: var(--passport-ink);
+  background: var(--passport-yellow);
+}
+
+.sheet {
   display: grid;
-  min-height: 500px;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.1fr);
-  grid-template-areas:
-    "portrait identity"
-    "portrait presentation";
-  grid-template-rows: auto 1fr;
-}
-
-.portrait {
-  position: relative;
+  width: min(100%, 720px);
+  aspect-ratio: 4 / 5;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
-  grid-area: portrait;
-  height: 500px;
-  min-height: 500px;
-  background: #d8d2c3;
+  border: 1px solid rgba(17, 16, 13, 0.2);
+  border-radius: 16px;
+  background: var(--passport-ivory);
+  color: var(--passport-ink);
+  box-shadow: 0 20px 55px rgba(17, 16, 13, 0.16);
 }
 
-.portrait img {
+.sheetHeader,
+.sheetFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.72rem clamp(1rem, 3cqi, 1.65rem);
+  font: 900 clamp(0.55rem, 1.2cqi, 0.7rem) / 1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sheetHeader {
+  position: relative;
+  z-index: 1;
+  border-bottom: 1px solid rgba(17, 16, 13, 0.14);
+  background: var(--passport-ivory);
+}
+
+.sheetHeader span:last-child {
+  padding: 0.3rem 0.48rem;
+  background: var(--passport-yellow);
+}
+
+.sheetBody {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sheetFooter {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid rgba(17, 16, 13, 0.14);
+  background: var(--passport-ivory);
+}
+
+.sheetFooter div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.sheetFooter button {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 1px solid rgba(17, 16, 13, 0.25);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sheetFooter button:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+
+.pageEyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font: 900 clamp(0.62rem, 1.4cqi, 0.78rem) / 1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pageEyebrow::before {
+  width: 2rem;
+  height: 0.38rem;
+  background: var(--passport-yellow);
+  content: "";
+}
+
+.profilePage {
+  display: grid;
+  height: 100%;
+  grid-template-rows: minmax(0, 1.62fr) minmax(0, 0.78fr);
+}
+
+.profilePortrait {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #d3ccbc;
+}
+
+.profilePortrait img,
+.portraitFallback {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.profilePortrait img {
   object-fit: cover;
-  object-position: center 15%;
-  filter: saturate(0.86) contrast(1.04);
+  object-position: center 34%;
+  filter: saturate(0.88) contrast(1.04);
 }
 
 .portraitFallback {
   display: grid;
-  width: 100%;
-  height: 100%;
   place-items: center;
-  font: 900 clamp(4rem, 11vw, 8rem) / 1 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: -0.07em;
+  font: 900 clamp(4rem, 16cqi, 8rem) / 1 "Arial Narrow", Impact, sans-serif;
 }
 
-.portrait::after {
+.profilePortrait::after {
   position: absolute;
-  inset: auto 0 0;
-  height: 28%;
-  background: linear-gradient(transparent, rgba(17, 16, 13, 0.55));
+  inset: 48% 0 0;
+  background: linear-gradient(transparent, rgba(17, 16, 13, 0.9));
   content: "";
 }
 
-.identityContent {
-  grid-area: identity;
-  min-width: 0;
-  padding: clamp(2rem, 5cqi, 4rem) clamp(2rem, 5cqi, 4rem) 1rem;
+.profileIdentity {
+  position: absolute;
+  z-index: 1;
+  inset: auto clamp(1rem, 4cqi, 2rem) clamp(1rem, 3.5cqi, 1.8rem);
+  color: #fff;
 }
 
-.eyebrow {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0;
-  font: 900 0.75rem / 1 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: 0.16em;
+.profileIdentity p {
+  margin: 0 0 0.65rem;
+  color: var(--passport-yellow);
+  font: 900 clamp(0.62rem, 1.4cqi, 0.78rem) / 1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.eyebrow::before {
-  width: 2rem;
-  height: 0.45rem;
-  background: var(--passport-yellow);
-  content: "";
-}
-
-.name {
+.profileIdentity h3 {
   max-width: 100%;
-  margin: 1.1rem 0 0;
+  margin: 0;
   overflow-wrap: anywhere;
-  font: 900 clamp(2.5rem, 6cqi, 4.4rem) / 0.88 "Arial Narrow", Impact, sans-serif;
+  font: 900 clamp(2.15rem, 7.4cqi, 4.4rem) / 0.86 "Arial Narrow", Impact, sans-serif;
   hyphens: auto;
-  letter-spacing: -0.055em;
-  text-wrap: balance;
+  letter-spacing: -0.052em;
   text-transform: uppercase;
 }
 
-.identity {
-  display: grid;
-  gap: 0.45rem;
-  margin-top: 1.6rem;
+.profileIdentity strong,
+.profileIdentity span {
+  display: block;
 }
 
-.club {
-  margin: 0;
-  font: 900 1.05rem / 1.2 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: 0.07em;
+.profileIdentity strong {
+  margin-top: 0.8rem;
+  font: 900 clamp(0.78rem, 1.8cqi, 1rem) / 1.15 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-.position {
-  margin: 0;
-  color: rgba(17, 16, 13, 0.68);
-  font-size: 0.9rem;
+.profileIdentity span {
+  margin-top: 0.28rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: clamp(0.68rem, 1.5cqi, 0.84rem);
   font-weight: 750;
 }
 
-.presentation {
-  grid-area: presentation;
-  align-self: end;
-  max-width: 60ch;
-  margin: 0;
-  padding: 1rem clamp(2rem, 5cqi, 4rem) clamp(2rem, 5cqi, 4rem);
-  font-size: clamp(1rem, 1.6vw, 1.18rem);
-  line-height: 1.65;
-}
-
-.statistics {
+.profileSummary {
   display: grid;
-  gap: 1rem;
-  padding: clamp(1.5rem, 4vw, 2.5rem);
-  border-top: 1px solid rgba(17, 16, 13, 0.16);
-  background: rgba(255, 255, 255, 0.3);
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: clamp(0.8rem, 3cqi, 1.6rem);
+  padding: clamp(1rem, 3.5cqi, 1.8rem);
 }
 
-.profileDetails {
+.profileSummaryCopy {
   display: grid;
-  grid-template-columns: minmax(180px, 0.55fr) minmax(0, 1.45fr);
-  gap: 1rem;
-  padding: clamp(1.5rem, 4cqi, 2.5rem);
-  border-top: 1px solid rgba(17, 16, 13, 0.16);
-  background: rgba(255, 255, 255, 0.32);
+  gap: clamp(0.55rem, 1.6cqi, 0.85rem);
 }
 
-.measurements,
-.sportingProject {
-  padding: 1rem;
-  border-top: 6px solid var(--passport-yellow);
-  background: rgba(255, 255, 255, 0.64);
-}
-
-.measurements h4,
-.sportingProject h4 {
-  margin: 0 0 0.9rem;
-  font: 900 1rem / 1 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.measurements dl,
-.sportingProject dl {
-  display: grid;
-  gap: 0.75rem;
+.profileSummaryCopy > p {
   margin: 0;
+  font-size: clamp(0.72rem, 1.65cqi, 0.98rem);
+  line-height: 1.55;
 }
 
-.sportingProject dl {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.measurements div,
-.sportingProject div {
-  min-width: 0;
-}
-
-.measurements dt,
-.sportingProject dt {
-  color: rgba(17, 16, 13, 0.56);
-  font-size: 0.64rem;
-  font-weight: 850;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-}
-
-.measurements dd,
-.sportingProject dd {
-  margin: 0.25rem 0 0;
-  overflow-wrap: anywhere;
-  font-size: 0.86rem;
-  font-weight: 780;
-  line-height: 1.45;
-  white-space: pre-line;
-}
-
-.measurements dd {
-  font: 900 1.45rem / 1 "Arial Narrow", Impact, sans-serif;
-}
-
-.projectProvenance {
+.profileAvailability {
   display: flex;
-  gap: 0.55rem 1rem;
-  flex-wrap: wrap;
-  margin: 1rem 0 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(17, 16, 13, 0.12);
-  color: rgba(17, 16, 13, 0.6);
-  font-size: 0.68rem;
-  font-weight: 750;
-}
-
-.statisticsHeader {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.statisticsTitle {
-  margin: 0;
-  font: 900 1rem / 1 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.statisticsSummary {
-  margin: 0.5rem 0 0;
-  font-size: 0.92rem;
-  font-weight: 850;
-}
-
-.singleMatch {
-  padding-left: clamp(1rem, 2.5cqi, 1.5rem);
-  border-left: 7px solid var(--passport-yellow);
-}
-
-.featuredPoints {
-  display: flex;
+  width: fit-content;
   align-items: baseline;
   gap: 0.55rem;
-  margin: 0.75rem 0 0;
-}
-
-.featuredPoints strong {
-  font: 900 clamp(2.8rem, 8cqi, 4.8rem) / 0.85 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: -0.045em;
-}
-
-.featuredPoints span {
-  font: 900 clamp(1.15rem, 3cqi, 1.65rem) / 1 "Arial Narrow", Impact, sans-serif;
-  text-transform: uppercase;
-}
-
-.singleMatchContext {
-  margin: 0.75rem 0 0;
-  color: rgba(17, 16, 13, 0.68);
-  font-size: 0.9rem;
-  font-weight: 800;
-}
-
-.context {
-  margin: 0;
-  color: rgba(17, 16, 13, 0.62);
-  font-size: 0.78rem;
-  font-weight: 750;
-  text-align: right;
-}
-
-.statGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 0.7rem;
-}
-
-.stat {
-  min-width: 0;
-  padding: 1rem;
+  padding: 0.45rem 0.65rem;
   border-left: 5px solid var(--passport-yellow);
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.65);
 }
 
-.statValue {
-  display: block;
-  font: 900 1.7rem / 1 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: -0.025em;
-}
-
-.statLabel {
-  display: block;
-  margin-top: 0.45rem;
-  color: rgba(17, 16, 13, 0.62);
-  font-size: 0.72rem;
-  font-weight: 800;
+.profileAvailability span {
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.5rem, 1.1cqi, 0.62rem);
+  font-weight: 850;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.career {
-  padding: clamp(1.5rem, 4cqi, 2.5rem);
-  border-top: 1px solid rgba(17, 16, 13, 0.16);
-  background:
-    linear-gradient(135deg, rgba(242, 209, 61, 0.08), transparent 38%),
-    var(--passport-ivory);
+.profileAvailability strong {
+  font: 900 clamp(0.78rem, 1.8cqi, 1rem) / 1 "Arial Narrow", Impact, sans-serif;
 }
 
-.careerHeading {
+.profileMeasurements {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.careerNumber {
-  margin: 0;
-  padding: 0.5rem 0.65rem;
-  background: var(--passport-yellow);
-  font: 900 0.72rem / 1 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
-.careerHeading h4 {
-  margin: 0;
-  font: 900 clamp(1.5rem, 3.4cqi, 2.5rem) / 0.95 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: -0.025em;
-  text-transform: uppercase;
-}
-
-.careerHeading p:not(.careerNumber) {
-  max-width: 62ch;
-  margin: 0.55rem 0 0;
-  color: rgba(17, 16, 13, 0.65);
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
-.careerTableWrap {
-  overflow-x: auto;
-  border: 1px solid rgba(17, 16, 13, 0.16);
-  background: rgba(255, 255, 255, 0.48);
-}
-
-.careerTable {
-  width: 100%;
-  min-width: 1060px;
-  border-collapse: collapse;
-  font-size: 0.78rem;
-}
-
-.careerTable th {
-  padding: 0.8rem 0.7rem;
-  border-bottom: 2px solid var(--passport-ink);
-  background: var(--passport-ink);
-  color: #fff;
-  font: 900 0.68rem / 1.15 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: 0.06em;
-  text-align: left;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.careerTable td {
-  min-width: 72px;
-  padding: 0.85rem 0.7rem;
-  border-bottom: 1px solid rgba(17, 16, 13, 0.13);
-  vertical-align: top;
-}
-
-.careerTable td:nth-child(2),
-.careerTable td:nth-child(3),
-.careerTable td:nth-child(4) {
-  min-width: 120px;
-}
-
-.careerTable tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.careerTable tbody tr:nth-child(even) {
-  background: rgba(17, 16, 13, 0.035);
-}
-
-.careerMetric {
-  display: grid;
-  gap: 0.45rem;
-}
-
-.careerMetric > span {
-  display: grid;
-  gap: 0.12rem;
-}
-
-.careerMetric strong {
-  font: 900 0.92rem / 1 "Arial Narrow", Impact, sans-serif;
-  white-space: nowrap;
-}
-
-.careerMetric small {
-  color: rgba(17, 16, 13, 0.58);
-  font-size: 0.61rem;
-  font-weight: 800;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.unavailable {
-  color: rgba(17, 16, 13, 0.4);
-}
-
-.honours {
-  padding: clamp(1.5rem, 4cqi, 2.5rem);
-  border-top: 1px solid rgba(17, 16, 13, 0.16);
-  background:
-    linear-gradient(150deg, rgba(242, 209, 61, 0.11), transparent 44%),
-    #ede8da;
-}
-
-.honoursList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-}
-
-.honour {
-  display: grid;
-  gap: 0.8rem;
-  min-width: 0;
-  padding: 1rem;
-  border-top: 6px solid var(--passport-yellow);
-  background: rgba(255, 255, 255, 0.67);
-}
-
-.honourTopline {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.honourTopline strong {
-  font: 900 1.15rem / 1 "Arial Narrow", Impact, sans-serif;
-}
-
-.honourTopline span {
-  color: rgba(17, 16, 13, 0.62);
-  font-size: 0.68rem;
-  font-weight: 850;
-  letter-spacing: 0.045em;
-  text-align: right;
-  text-transform: uppercase;
-}
-
-.honour h5 {
-  margin: 0;
-  font: 900 clamp(1.2rem, 2.8cqi, 1.7rem) / 1.02 "Arial Narrow", Impact, sans-serif;
-  letter-spacing: -0.015em;
-  text-transform: uppercase;
-}
-
-.honourDetails {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
   margin: 0;
 }
 
-.honourDetails div {
-  min-width: 0;
+.profileMeasurements div {
+  padding-left: 0.65rem;
+  border-left: 4px solid var(--passport-yellow);
 }
 
-.honourDetails dt {
-  color: rgba(17, 16, 13, 0.55);
-  font-size: 0.61rem;
+.profileMeasurements dt {
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.5rem, 1.1cqi, 0.62rem);
   font-weight: 850;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.honourDetails dd {
+.profileMeasurements dd {
   margin: 0.2rem 0 0;
+  font: 900 clamp(0.95rem, 2.5cqi, 1.35rem) / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.textPage,
+.projectPage,
+.careerPage,
+.honoursPage,
+.galleryPage {
+  box-sizing: border-box;
+  height: 100%;
+  padding: clamp(1.2rem, 4.5cqi, 2.4rem);
+}
+
+.textPage h3,
+.projectPage h3,
+.careerPage h3,
+.honoursPage h3,
+.galleryPage h3 {
+  margin: clamp(0.85rem, 2.5cqi, 1.35rem) 0;
+  font: 900 clamp(2rem, 6cqi, 3.6rem) / 0.9 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+
+.textPage > p:last-child {
+  margin: 1.5rem 0 0;
+  font-size: clamp(0.82rem, 2cqi, 1.08rem);
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.projectPage dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.8rem, 2.5cqi, 1.35rem);
+  margin: 0;
+}
+
+.projectPage dl div {
+  min-width: 0;
+  padding: clamp(0.75rem, 2cqi, 1rem);
+  border-top: 5px solid var(--passport-yellow);
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.projectPage dt {
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.52rem, 1.2cqi, 0.66rem);
+  font-weight: 850;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.projectPage dd {
+  margin: 0.4rem 0 0;
   overflow-wrap: anywhere;
-  font-size: 0.8rem;
+  font-size: clamp(0.72rem, 1.65cqi, 0.9rem);
+  font-weight: 750;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.careerFeature {
+  position: relative;
+  min-height: 70%;
+  padding: clamp(1.1rem, 3.5cqi, 2rem);
+  border-top: 7px solid var(--passport-yellow);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.careerFeature h4 {
+  max-width: 90%;
+  margin: 0;
+  font: 900 clamp(1.65rem, 4.8cqi, 2.8rem) / 0.94 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.careerFeature > p {
+  margin: 0.55rem 0 0;
+  color: rgba(17, 16, 13, 0.66);
+  font: 850 clamp(0.72rem, 1.7cqi, 0.92rem) / 1.1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.careerKeyMetric {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-top: clamp(1.25rem, 4cqi, 2.25rem);
+}
+
+.careerKeyMetric strong {
+  font: 900 clamp(2.6rem, 8cqi, 4.6rem) / 0.85 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.05em;
+}
+
+.careerKeyMetric span {
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.58rem, 1.25cqi, 0.72rem);
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.careerFeature > .careerCoverage {
+  margin-top: 0.75rem;
+  color: var(--passport-ink);
+  font-size: clamp(0.62rem, 1.35cqi, 0.78rem);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
+}
+
+.careerFeatureMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: clamp(1.2rem, 3cqi, 1.8rem) 0 0;
+}
+
+.careerFeatureMetrics div {
+  min-width: 0;
+  padding-top: 0.55rem;
+  border-top: 3px solid var(--passport-yellow);
+}
+
+.careerFeatureMetrics dt,
+.careerTableMetrics dt {
+  color: rgba(17, 16, 13, 0.54);
+  font-size: clamp(0.46rem, 1cqi, 0.58rem);
+  font-weight: 850;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.careerFeatureMetrics dd,
+.careerTableMetrics dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+  font: 900 clamp(0.68rem, 1.55cqi, 0.86rem) / 1.2 "Arial Narrow", Impact, sans-serif;
+}
+
+.careerTable {
+  overflow: hidden;
+  border-top: 6px solid var(--passport-yellow);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.careerTableHeader,
+.careerTableRow {
+  display: grid;
+  grid-template-columns: 0.65fr 1.25fr 0.85fr 2fr;
+  gap: clamp(0.45rem, 1.4cqi, 0.75rem);
+}
+
+.careerTableHeader {
+  padding: 0.55rem clamp(0.65rem, 1.7cqi, 0.9rem);
+  background: var(--passport-ink);
+  color: #fff;
+  font-size: clamp(0.44rem, 0.95cqi, 0.54rem);
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.careerTableRow {
+  align-items: start;
+  padding: clamp(0.65rem, 1.7cqi, 0.9rem);
+  border-top: 1px solid rgba(17, 16, 13, 0.12);
+}
+
+.careerTableRow > strong {
+  font: 900 clamp(0.62rem, 1.4cqi, 0.76rem) / 1.15 "Arial Narrow", Impact, sans-serif;
+}
+
+.careerTableIdentity h4 {
+  margin: 0;
+  font: 900 clamp(0.68rem, 1.6cqi, 0.9rem) / 1.05 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.careerTableIdentity p,
+.careerTableCoverage {
+  margin: 0.3rem 0 0;
+  color: rgba(17, 16, 13, 0.62);
+  font-size: clamp(0.48rem, 1.05cqi, 0.6rem);
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.careerTableMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.careerTableMetrics div {
+  min-width: 0;
+}
+
+.honourGroups {
+  display: grid;
+  gap: clamp(0.7rem, 2cqi, 1rem);
+}
+
+.honourGroup {
+  display: grid;
+  grid-template-columns: minmax(70px, 0.25fr) minmax(0, 1fr);
+  gap: 0.7rem;
+}
+
+.honourGroup > h4 {
+  margin: 0;
+  color: rgba(17, 16, 13, 0.6);
+  font: 900 clamp(0.75rem, 1.7cqi, 0.92rem) / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.honourTimeline {
+  position: relative;
+  display: grid;
+  gap: clamp(0.65rem, 1.7cqi, 0.9rem);
+  padding-left: clamp(0.8rem, 2cqi, 1.15rem);
+  border-left: 3px solid var(--passport-yellow);
+}
+
+.honourEntry {
+  position: relative;
+  padding: clamp(0.7rem, 2cqi, 0.95rem);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.honourEntry::before {
+  position: absolute;
+  top: 1rem;
+  left: calc(-1 * clamp(0.8rem, 2cqi, 1.15rem) - 7px);
+  width: 11px;
+  height: 11px;
+  border: 3px solid var(--passport-ivory);
+  border-radius: 50%;
+  background: var(--passport-ink);
+  content: "";
+}
+
+.honourResult {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0;
+  font: 900 clamp(0.66rem, 1.45cqi, 0.82rem) / 1.08 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.honourResult span {
+  flex: 0 0 auto;
+  letter-spacing: 0.05em;
+}
+
+.honourResult i {
+  color: var(--passport-yellow);
+  font-style: normal;
+}
+
+.honourResult strong {
+  min-width: 0;
+  font-size: clamp(0.82rem, 1.9cqi, 1.08rem);
+  overflow-wrap: anywhere;
+}
+
+.honourEntry > p:not(.honourResult) {
+  margin: 0.45rem 0 0;
+  color: rgba(17, 16, 13, 0.66);
+  font-size: clamp(0.56rem, 1.25cqi, 0.7rem);
   font-weight: 750;
 }
 
-.selectionProof {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+.honourProof {
+  color: var(--passport-ink) !important;
+  font-weight: 850 !important;
 }
 
-.selectionProof span,
-.selectionProof strong {
-  padding: 0.35rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.67rem;
-  font-weight: 850;
+.honourEntry small {
+  display: block;
+  margin-top: 0.5rem;
+  color: rgba(17, 16, 13, 0.55);
+  font-size: clamp(0.5rem, 1.1cqi, 0.62rem);
 }
 
-.selectionProof span {
-  background: var(--passport-ink);
-  color: #fff;
+.galleryPage {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
-.selectionProof strong {
-  background: var(--passport-yellow);
+.galleryPhotos {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  gap: clamp(0.45rem, 1.5cqi, 0.7rem);
 }
 
-.honourSource {
-  margin: 0;
-  color: rgba(17, 16, 13, 0.62);
-  font-size: 0.7rem;
-  overflow-wrap: anywhere;
-}
-
-.gallery {
-  padding: clamp(1.5rem, 4cqi, 2.5rem);
-  border-top: 1px solid rgba(17, 16, 13, 0.16);
-  background: #e8e2d3;
-}
-
-.galleryLead,
-.galleryItem {
+.galleryPhotos figure {
   position: relative;
+  min-height: 0;
   overflow: hidden;
   margin: 0;
   background: #d3ccbc;
 }
 
-.galleryLead img,
-.galleryItem img {
+.galleryPhotos[data-count="1"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.galleryPhotos[data-count="2"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.galleryLead {
+  grid-column: 1 / -1;
+}
+
+.galleryPhotos img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.galleryLead {
-  aspect-ratio: 16 / 9;
-}
-
-.galleryLead figcaption,
-.galleryItem figcaption {
+.galleryPhotos figcaption {
   position: absolute;
   inset: auto 0 0;
   display: grid;
-  gap: 0.2rem;
-  padding: 2rem 0.9rem 0.8rem;
-  background: linear-gradient(transparent, rgba(17, 16, 13, 0.82));
+  gap: 0.18rem;
+  padding: 2rem 0.75rem 0.65rem;
+  background: linear-gradient(transparent, rgba(17, 16, 13, 0.88));
   color: #fff;
 }
 
-.galleryLead figcaption span,
-.galleryItem figcaption span {
-  font-size: 0.82rem;
-  font-weight: 800;
+.galleryPhotos figcaption span {
+  font-size: clamp(0.62rem, 1.35cqi, 0.76rem);
+  font-weight: 850;
 }
 
-.galleryLead figcaption small,
-.galleryItem figcaption small {
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.65rem;
+.galleryPhotos figcaption small {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: clamp(0.5rem, 1.05cqi, 0.6rem);
   font-weight: 700;
 }
 
-.galleryGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
-
-.galleryItem {
-  aspect-ratio: 4 / 3;
-}
-
-@media (max-width: 760px) {
-  .hero {
-    min-height: 0;
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "identity"
-      "portrait"
-      "presentation";
-    grid-template-rows: auto;
-  }
-
-  .portrait {
-    height: 420px;
-    min-height: 420px;
-  }
-
-  .name {
-    max-width: none;
-  }
-
-  .identityContent {
-    padding-bottom: 1.5rem;
-  }
-
-  .presentation {
-    padding-top: 1.5rem;
-  }
-
-  .statisticsHeader {
+@container (max-width: 480px) {
+  .viewerToolbar {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .context {
-    text-align: left;
+  .viewerToolbar nav {
+    width: 100%;
   }
 
-  .profileDetails {
-    grid-template-columns: 1fr;
+  .viewerToolbar nav button {
+    flex: 1 1 auto;
   }
 
-  .sportingProject dl {
-    grid-template-columns: 1fr;
-  }
-}
-
-@container (max-width: 760px) {
-  .hero {
-    min-height: 0;
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "identity"
-      "portrait"
-      "presentation";
-    grid-template-rows: auto;
+  .sheet {
+    border-radius: 10px;
   }
 
-  .portrait {
-    height: 420px;
-    min-height: 420px;
+  .profilePage {
+    grid-template-rows: minmax(0, 1.7fr) minmax(0, 0.7fr);
   }
 
-  .identityContent {
-    padding-bottom: 1.5rem;
+  .profileSummary {
+    gap: 0.55rem;
+    padding: 0.75rem;
   }
 
-  .presentation {
-    padding-top: 1.5rem;
+  .profileSummaryCopy > p {
+    line-height: 1.4;
   }
 
-  .statisticsHeader {
-    align-items: flex-start;
-    flex-direction: column;
+  .profileAvailability {
+    gap: 0.35rem;
+    padding: 0.3rem 0.45rem;
   }
 
-  .context {
-    text-align: left;
+  .projectPage dl {
+    gap: 0.55rem;
   }
 
-  .career {
-    padding: 1.25rem;
+  .careerFeatureMetrics,
+  .careerTableMetrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .careerHeading {
-    grid-template-columns: 1fr;
+  .careerTableHeader {
+    display: none;
   }
 
-  .careerNumber {
-    width: fit-content;
-  }
-
-  .careerTableWrap {
-    overflow: visible;
-    border: 0;
+  .careerTable {
+    display: grid;
+    gap: 0.45rem;
+    border-top: 0;
     background: transparent;
   }
 
-  .careerTable,
-  .careerTable tbody {
-    display: block;
-    min-width: 0;
+  .careerTableRow {
+    grid-template-columns: 0.7fr 1.3fr;
+    padding: 0.55rem;
+    border-top: 4px solid var(--passport-yellow);
+    background: rgba(255, 255, 255, 0.62);
   }
 
-  .careerTable thead {
-    display: none;
+  .careerTableCoverage {
+    margin: 0;
   }
 
-  .careerTable tr {
-    display: grid;
-    gap: 0.7rem;
-    padding: 1rem;
-    border-left: 5px solid var(--passport-yellow);
-    background: rgba(255, 255, 255, 0.66);
-  }
-
-  .careerTable tr + tr {
-    margin-top: 0.85rem;
-  }
-
-  .careerTable td {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: minmax(92px, 0.72fr) 1fr;
-    gap: 0.75rem;
-    padding: 0;
-    border: 0;
-  }
-
-  .careerTable td::before {
-    color: rgba(17, 16, 13, 0.58);
-    content: attr(data-label);
-    font: 900 0.65rem / 1.3 "Arial Narrow", Impact, sans-serif;
-    letter-spacing: 0.055em;
-    text-transform: uppercase;
-  }
-
-  .careerTable td[data-empty="true"] {
-    display: none;
-  }
-
-  .careerMetric {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .honours {
-    padding: 1.25rem;
-  }
-
-  .honoursList {
-    grid-template-columns: 1fr;
-  }
-
-  .honourDetails {
-    grid-template-columns: 1fr;
-  }
-
-  .profileDetails {
-    grid-template-columns: 1fr;
-  }
-
-  .sportingProject dl {
-    grid-template-columns: 1fr;
-  }
-
-  .gallery {
-    padding: 1.25rem;
-  }
-
-  .galleryLead {
-    aspect-ratio: 4 / 5;
-  }
-
-  .galleryGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .galleryItem {
-    aspect-ratio: 4 / 3;
+  .careerTableMetrics {
+    grid-column: 1 / -1;
   }
 }

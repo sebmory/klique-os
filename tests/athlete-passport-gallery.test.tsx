@@ -148,7 +148,7 @@ describe("Athlete Passport image gallery", () => {
     const emptyMarkup = renderToStaticMarkup(
       <AthletePassportBasketballPreview data={passportData([])} statistics={[]} />,
     );
-    expect(emptyMarkup).not.toContain("Fiche 04");
+    expect(emptyMarkup).not.toContain(">En images</button>");
 
     const markup = renderToStaticMarkup(
       <AthletePassportBasketballPreview
@@ -162,10 +162,10 @@ describe("Athlete Passport image gallery", () => {
             credit: "Club",
           }),
         ])}
+        initialSection="gallery"
         statistics={[]}
       />,
     );
-    expect(markup).toContain("Fiche 04");
     expect(markup).toContain("En images");
     expect(markup.indexOf(visuals[0].url)).toBeLessThan(markup.indexOf(visuals[1].url));
     expect(markup).toContain("Crédit · KLIQUE");
