@@ -75,13 +75,25 @@ describe("Athlete Passport private routes", () => {
   it("returns verified basketball statistics only for a saved basketball Passport", async () => {
     const basketballStats = [{
       season: "2026-2027",
+      club: "KLIQUE BC",
       competition: "SB League Women",
       coverage: "documented_matches" as const,
+      coverageLabel: "4 matchs documentés",
       summary: "4 matchs documentés · 8,5 points / match",
       stats: [
         { key: "gamesPlayed" as const, label: "Matchs documentés", value: "4" },
         { key: "pointsPerGame" as const, label: "Points / match", value: "8,5" },
       ],
+      career: {
+        games: 4,
+        minutes: null,
+        points: { total: "34", average: "8,5" },
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoals: null,
+      },
     }];
     const mocks = adminDependencies({
       getBasketballStats: vi.fn().mockResolvedValue(basketballStats),

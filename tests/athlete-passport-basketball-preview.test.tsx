@@ -7,6 +7,7 @@ import {
 import {
   aggregateVerifiedBasketballStats,
   parseVerifiedBasketballPerformance,
+  type VerifiedBasketballPerformance,
 } from "@/lib/athlete-passports/basketball-stats";
 import type { AthletePassportData } from "@/types/athlete-passport";
 
@@ -19,33 +20,54 @@ const savedBasketballPassport: AthletePassportData = {
   portraitUrl: "https://example.test/portrait.jpg",
 };
 
+const verifiedPerformance = (
+  overrides: Partial<VerifiedBasketballPerformance>,
+): VerifiedBasketballPerformance => ({
+  club: "KLIQUE BC",
+  competition: "SB League Women",
+  season: "2026-2027",
+  eventDate: "2026-11-02",
+  minutes: null,
+  points: null,
+  rebounds: null,
+  assists: null,
+  steals: null,
+  blocks: null,
+  fieldGoalsMade: null,
+  fieldGoalsAttempted: null,
+  ...overrides,
+});
+
 describe("Athlete Passport basketball preview", () => {
   it("aggregates only complete verified values per competition and season", () => {
     const performances = [
-      {
-        competition: "SB League Women",
-        season: "2026-2027",
-        eventDate: "2026-11-02",
+      verifiedPerformance({
         minutes: 20,
         points: 10,
         rebounds: 4,
-        assists: null,
-      },
-      {
-        competition: "SB League Women",
-        season: "2026-2027",
+        steals: 3,
+        blocks: 1,
+        fieldGoalsMade: 4,
+        fieldGoalsAttempted: 10,
+      }),
+      verifiedPerformance({
         eventDate: "2026-10-25",
         minutes: 16,
         points: 6,
         rebounds: 6,
-        assists: null,
-      },
+        steals: 1,
+        blocks: 0,
+        fieldGoalsMade: 2,
+        fieldGoalsAttempted: 5,
+      }),
     ];
 
     expect(aggregateVerifiedBasketballStats(performances)).toEqual([{
       season: "2026-2027",
+      club: "KLIQUE BC",
       competition: "SB League Women",
       coverage: "documented_matches",
+      coverageLabel: "2 matchs documentés",
       summary: "2 matchs documentés · 8 points / match",
       stats: [
         { key: "gamesPlayed", label: "Matchs documentés", value: "2" },
@@ -53,28 +75,90 @@ describe("Athlete Passport basketball preview", () => {
         { key: "pointsPerGame", label: "Points / match", value: "8" },
         { key: "reboundsPerGame", label: "Rebonds / match", value: "5" },
       ],
+      career: {
+        games: 2,
+        minutes: { total: "36 min", average: "18 min" },
+        points: { total: "16", average: "8" },
+        rebounds: { total: "10", average: "5" },
+        assists: null,
+        steals: { total: "4", average: "2" },
+        blocks: { total: "1", average: "0,5" },
+        fieldGoals: { total: "6/15 · 40 %", average: null },
+      },
     }]);
   });
 
   it("describes a single documented match with its actual available value", () => {
-    expect(aggregateVerifiedBasketballStats([{
+    expect(aggregateVerifiedBasketballStats([verifiedPerformance({
+      club: "Nyon Basket Féminin",
       competition: "NLB Women",
-      season: "2026-2027",
       eventDate: "2026-10-25",
-      minutes: null,
       points: 16,
-      rebounds: null,
-      assists: null,
-    }])).toEqual([{
+    })])).toEqual([{
       season: "2026-2027",
+      club: "Nyon Basket Féminin",
       competition: "NLB Women",
       coverage: "documented_matches",
+      coverageLabel: "1 match documenté",
       summary: "1 match documenté · 16 points",
       stats: [
         { key: "gamesPlayed", label: "Match documenté", value: "1" },
         { key: "pointsPerGame", label: "Points / match", value: "16" },
       ],
+      career: {
+        games: 1,
+        minutes: null,
+        points: { total: "16", average: null },
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoals: null,
+      },
     }]);
+  });
+
+  it("keeps every documented season and separates clubs and competitions", () => {
+    const summaries = aggregateVerifiedBasketballStats([
+      verifiedPerformance({
+        club: "Club A",
+        competition: "NLB Women",
+        season: "2026-2027",
+        eventDate: "2026-11-02",
+        points: 12,
+      }),
+      verifiedPerformance({
+        club: "Club B",
+        competition: "Coupe Suisse",
+        season: "2026-2027",
+        eventDate: "2026-10-20",
+        points: 9,
+      }),
+      verifiedPerformance({
+        club: "Club C",
+        competition: "NLB Women",
+        season: "2025-2026",
+        eventDate: "2026-03-10",
+        points: 7,
+      }),
+      verifiedPerformance({
+        club: "Club D",
+        competition: "NL1 Women",
+        season: "2024-2025",
+        eventDate: "2025-02-12",
+        points: 5,
+      }),
+    ]);
+
+    expect(summaries).toHaveLength(4);
+    expect(summaries.map(({ season, club, competition }) => (
+      `${season} · ${club} · ${competition}`
+    ))).toEqual([
+      "2026-2027 · Club A · NLB Women",
+      "2026-2027 · Club B · Coupe Suisse",
+      "2025-2026 · Club C · NLB Women",
+      "2024-2025 · Club D · NL1 Women",
+    ]);
   });
 
   it("uses a feminine label only from explicit profile data and otherwise stays neutral", () => {
@@ -95,17 +179,22 @@ describe("Athlete Passport basketball preview", () => {
         "Match : BCF Elfic Fribourg 71–64 Nyon Basket Féminin.",
         "Date : 2026-10-25.",
         "Participation établie par une donnée individuelle explicite.",
-        "Statistiques individuelles explicitement présentes : PTS 8.",
+        "Statistiques individuelles explicitement présentes : PTS 8 · MIN 18:30 · REB 6 · PD 4 · INT 2 · CTR 1 · TIRS 3/7.",
       ].join(" "),
     });
 
     expect(performance).toMatchObject({
+      club: "BCF Elfic Fribourg",
       competition: "SB League Women",
       season: "2026-2027",
       points: 8,
-      minutes: null,
-      rebounds: null,
-      assists: null,
+      minutes: 18.5,
+      rebounds: 6,
+      assists: 4,
+      steals: 2,
+      blocks: 1,
+      fieldGoalsMade: 3,
+      fieldGoalsAttempted: 7,
     });
   });
 
@@ -123,10 +212,22 @@ describe("Athlete Passport basketball preview", () => {
         data={savedBasketballPassport}
         statistics={[{
           season: "2026-2027",
+          club: "KLIQUE BC",
           competition: "SB League Women",
           coverage: "documented_matches",
+          coverageLabel: "2 matchs documentés",
           summary: "2 matchs documentés · 8 points / match",
           stats: [{ key: "gamesPlayed", label: "Matchs documentés", value: "2" }],
+          career: {
+            games: 2,
+            minutes: null,
+            points: { total: "16", average: "8" },
+            rebounds: null,
+            assists: null,
+            steals: null,
+            blocks: null,
+            fieldGoals: null,
+          },
         }]}
       />,
     );
@@ -134,6 +235,10 @@ describe("Athlete Passport basketball preview", () => {
     expect(withStatistics).toContain("SB League Women");
     expect(withStatistics).toContain("2026–2027");
     expect(withStatistics).toContain("2 matchs documentés · 8 points / match");
+    expect(withStatistics).toContain("Parcours et statistiques de carrière");
+    expect(withStatistics).toContain("KLIQUE BC");
+    expect(withStatistics).toContain("Moy. / match");
+    expect(withStatistics).toContain('data-label="Passes" data-empty="true"');
   });
 
   it("features a single match once and keeps its other reliable statistics", () => {
@@ -142,19 +247,32 @@ describe("Athlete Passport basketball preview", () => {
         data={savedBasketballPassport}
         statistics={[{
           season: "2026-2027",
+          club: "Nyon Basket Féminin",
           competition: "NLB Women",
           coverage: "documented_matches",
+          coverageLabel: "1 match documenté",
           summary: "1 match documenté · 16 points",
           stats: [
             { key: "gamesPlayed", label: "Match documenté", value: "1" },
             { key: "pointsPerGame", label: "Points / match", value: "16" },
             { key: "reboundsPerGame", label: "Rebonds / match", value: "7" },
           ],
+          career: {
+            games: 1,
+            minutes: null,
+            points: { total: "16", average: null },
+            rebounds: { total: "7", average: null },
+            assists: null,
+            steals: null,
+            blocks: null,
+            fieldGoals: null,
+          },
         }]}
       />,
     );
 
-    expect(markup.match(/>16</g)).toHaveLength(1);
+    const ficheOneMarkup = markup.slice(0, markup.indexOf("Parcours et statistiques de carrière"));
+    expect(ficheOneMarkup.match(/>16</g)).toHaveLength(1);
     expect(markup).toContain("Sur 1 match documenté · NLB Women · 2026–2027");
     expect(markup).toContain(">7</strong><span");
     expect(markup).toContain(">Rebonds</span>");

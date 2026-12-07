@@ -1,5 +1,6 @@
 import { createContentStorageClient } from "@/lib/content-storage/db";
 import type {
+  AthletePassportBasketballCareerValue,
   AthletePassportBasketballStat,
   AthletePassportBasketballStats,
 } from "@/types/athlete-passport";
@@ -10,6 +11,7 @@ type BasketballCandidateRow = {
 };
 
 export type VerifiedBasketballPerformance = {
+  club: string;
   competition: string;
   season: string;
   eventDate: string;
@@ -17,6 +19,10 @@ export type VerifiedBasketballPerformance = {
   points: number | null;
   rebounds: number | null;
   assists: number | null;
+  steals: number | null;
+  blocks: number | null;
+  fieldGoalsMade: number | null;
+  fieldGoalsAttempted: number | null;
 };
 
 const numberFormatter = new Intl.NumberFormat("fr-CH", {
@@ -39,6 +45,17 @@ const parseMinutes = (value: string | undefined): number | null => {
   return parseNumber(value);
 };
 
+const parseMadeAttempted = (
+  value: string | undefined,
+): { made: number; attempted: number } | null => {
+  const match = value?.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (!match) return null;
+  const made = Number(match[1]);
+  const attempted = Number(match[2]);
+  if (made > attempted) return null;
+  return { made, attempted };
+};
+
 const parseStatistics = (value: string): Map<string, string> => {
   const statistics = new Map<string, string>();
   for (const fragment of value.split(" · ")) {
@@ -52,7 +69,7 @@ export const parseVerifiedBasketballPerformance = (
   row: BasketballCandidateRow,
 ): VerifiedBasketballPerformance | null => {
   const context = row.excerpt.match(
-    /^Source : Swiss Basketball — source officielle\. Compétition : (.+?) · (.+?)\./,
+    /^Source : Swiss Basketball — source officielle\. Compétition : (.+?) · (.+?)\. Équipe : (.+?)\. Match :/,
   );
   if (!context) return null;
   const statisticsValue = row.excerpt.match(
@@ -63,7 +80,9 @@ export const parseVerifiedBasketballPerformance = (
     ? row.event_date_from.toISOString().slice(0, 10)
     : row.event_date_from?.slice(0, 10) ?? "";
   if (!eventDate) return null;
+  const fieldGoals = parseMadeAttempted(statistics.get("TIRS"));
   return {
+    club: clean(context[3]),
     competition: clean(context[1]),
     season: clean(context[2]),
     eventDate,
@@ -71,6 +90,10 @@ export const parseVerifiedBasketballPerformance = (
     points: parseNumber(statistics.get("PTS")),
     rebounds: parseNumber(statistics.get("REB")),
     assists: parseNumber(statistics.get("PD")),
+    steals: parseNumber(statistics.get("INT")),
+    blocks: parseNumber(statistics.get("CTR")),
+    fieldGoalsMade: fieldGoals?.made ?? null,
+    fieldGoalsAttempted: fieldGoals?.attempted ?? null,
   };
 };
 
@@ -81,6 +104,45 @@ const average = (
   const values = performances.map(select);
   if (values.some((value) => value === null)) return null;
   return values.reduce<number>((total, value) => total + (value ?? 0), 0) / values.length;
+};
+
+const total = (
+  performances: VerifiedBasketballPerformance[],
+  select: (performance: VerifiedBasketballPerformance) => number | null,
+): number | null => {
+  const values = performances.map(select);
+  if (values.some((value) => value === null)) return null;
+  return values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+};
+
+const careerValue = (
+  performances: VerifiedBasketballPerformance[],
+  select: (performance: VerifiedBasketballPerformance) => number | null,
+  suffix = "",
+): AthletePassportBasketballCareerValue | null => {
+  const totalValue = total(performances, select);
+  if (totalValue === null) return null;
+  return {
+    total: `${numberFormatter.format(totalValue)}${suffix}`,
+    average: performances.length > 1
+      ? `${numberFormatter.format(totalValue / performances.length)}${suffix}`
+      : null,
+  };
+};
+
+const fieldGoalValue = (
+  performances: VerifiedBasketballPerformance[],
+): AthletePassportBasketballCareerValue | null => {
+  const made = total(performances, (performance) => performance.fieldGoalsMade);
+  const attempted = total(performances, (performance) => performance.fieldGoalsAttempted);
+  if (made === null || attempted === null) return null;
+  const percentage = attempted > 0
+    ? ` · ${numberFormatter.format(made / attempted * 100)} %`
+    : "";
+  return {
+    total: `${numberFormatter.format(made)}/${numberFormatter.format(attempted)}${percentage}`,
+    average: null,
+  };
 };
 
 const perGameStat = (
@@ -117,7 +179,7 @@ export const aggregateVerifiedBasketballStats = (
 ): AthletePassportBasketballStats[] => {
   const groups = new Map<string, VerifiedBasketballPerformance[]>();
   for (const performance of performances) {
-    const key = `${performance.season}\u0000${performance.competition}`;
+    const key = `${performance.season}\u0000${performance.club}\u0000${performance.competition}`;
     groups.set(key, [...(groups.get(key) ?? []), performance]);
   }
 
@@ -152,8 +214,14 @@ export const aggregateVerifiedBasketballStats = (
         latestEventDate: sorted[0].eventDate,
         summary: {
           season: sorted[0].season,
+          club: sorted[0].club,
           competition: sorted[0].competition,
           coverage: "documented_matches" as const,
+          coverageLabel: countLabel(
+            sorted.length,
+            "match documenté",
+            "matchs documentés",
+          ),
           summary: documentedSummary(sorted.length, pointsPerGame),
           stats: [
             {
@@ -163,6 +231,16 @@ export const aggregateVerifiedBasketballStats = (
             },
             ...optionalStats,
           ],
+          career: {
+            games: sorted.length,
+            minutes: careerValue(sorted, (performance) => performance.minutes, " min"),
+            points: careerValue(sorted, (performance) => performance.points),
+            rebounds: careerValue(sorted, (performance) => performance.rebounds),
+            assists: careerValue(sorted, (performance) => performance.assists),
+            steals: careerValue(sorted, (performance) => performance.steals),
+            blocks: careerValue(sorted, (performance) => performance.blocks),
+            fieldGoals: fieldGoalValue(sorted),
+          },
         },
       };
     })

@@ -1,5 +1,6 @@
 import styles from "@/components/crm/AthletePassportBasketballPreview.module.css";
 import type {
+  AthletePassportBasketballCareerValue,
   AthletePassportBasketballStats,
   AthletePassportData,
 } from "@/types/athlete-passport";
@@ -40,6 +41,30 @@ export const basketballPositionLabel = (
 const displaySeason = (season: string): string =>
   season.replace(/(\d{4})-(\d{4})/, "$1–$2");
 
+function CareerMetric({
+  value,
+  totalLabel = "Total",
+}: {
+  value: AthletePassportBasketballCareerValue | null;
+  totalLabel?: string;
+}) {
+  if (!value) return <span className={styles.unavailable}>—</span>;
+  return (
+    <span className={styles.careerMetric}>
+      <span>
+        <strong>{value.total}</strong>
+        <small>{totalLabel}</small>
+      </span>
+      {value.average ? (
+        <span>
+          <strong>{value.average}</strong>
+          <small>Moy. / match</small>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function AthletePassportBasketballPreview({
   data,
   statistics,
@@ -47,6 +72,18 @@ export function AthletePassportBasketballPreview({
   data: AthletePassportData;
   statistics: AthletePassportBasketballStats[];
 }) {
+  const latestStatistics = statistics[0] ?? null;
+  const games = latestStatistics?.stats.find((stat) => stat.key === "gamesPlayed");
+  const points = latestStatistics?.stats.find((stat) => stat.key === "pointsPerGame");
+  const isSingleDocumentedMatch = games?.value === "1";
+  const detailStats = latestStatistics
+    ? isSingleDocumentedMatch
+      ? latestStatistics.stats.filter(
+          (stat) => stat.key !== "gamesPlayed" && stat.key !== "pointsPerGame",
+        )
+      : latestStatistics.stats
+    : [];
+
   return (
     <section className={styles.preview} aria-label={`Profil basket de ${data.athleteName}`}>
       <div className={styles.hero}>
@@ -71,22 +108,8 @@ export function AthletePassportBasketballPreview({
         <p className={styles.presentation}>{data.shortPresentation}</p>
       </div>
 
-      {statistics.map((summary) => {
-        const games = summary.stats.find((stat) => stat.key === "gamesPlayed");
-        const points = summary.stats.find((stat) => stat.key === "pointsPerGame");
-        const isSingleDocumentedMatch = games?.value === "1";
-        const detailStats = isSingleDocumentedMatch
-          ? summary.stats.filter(
-              (stat) => stat.key !== "gamesPlayed" && stat.key !== "pointsPerGame",
-            )
-          : summary.stats;
-
-        return (
-          <div
-            className={styles.statistics}
-            key={`${summary.season}-${summary.competition}`}
-            data-passport-statistics
-          >
+      {latestStatistics ? (
+        <div className={styles.statistics} data-passport-statistics>
             {isSingleDocumentedMatch && points ? (
               <div className={styles.singleMatch}>
                 <h4 className={styles.statisticsTitle}>Stats clés</h4>
@@ -95,17 +118,18 @@ export function AthletePassportBasketballPreview({
                   <span>{points.value === "1" ? "point" : "points"}</span>
                 </p>
                 <p className={styles.singleMatchContext}>
-                  Sur 1 match documenté · {summary.competition} · {displaySeason(summary.season)}
+                  Sur 1 match documenté · {latestStatistics.competition} ·{" "}
+                  {displaySeason(latestStatistics.season)}
                 </p>
               </div>
             ) : (
               <div className={styles.statisticsHeader}>
                 <div>
                   <h4 className={styles.statisticsTitle}>Stats clés</h4>
-                  <p className={styles.statisticsSummary}>{summary.summary}</p>
+                  <p className={styles.statisticsSummary}>{latestStatistics.summary}</p>
                 </div>
                 <p className={styles.context}>
-                  {summary.competition} · {displaySeason(summary.season)}
+                  {latestStatistics.competition} · {displaySeason(latestStatistics.season)}
                 </p>
               </div>
             )}
@@ -123,9 +147,78 @@ export function AthletePassportBasketballPreview({
                 ))}
               </div>
             ) : null}
+        </div>
+      ) : null}
+
+      {statistics.length > 0 ? (
+        <section className={styles.career} aria-labelledby="basketball-career-title">
+          <div className={styles.careerHeading}>
+            <p className={styles.careerNumber}>Fiche 02</p>
+            <div>
+              <h4 id="basketball-career-title">Parcours et statistiques de carrière</h4>
+              <p>
+                Saisons, clubs et compétitions documentés par des sources vérifiées.
+              </p>
+            </div>
           </div>
-        );
-      })}
+          <div className={styles.careerTableWrap}>
+            <table className={styles.careerTable}>
+              <thead>
+                <tr>
+                  <th>Saison</th>
+                  <th>Club</th>
+                  <th>Compétition</th>
+                  <th>Couverture</th>
+                  <th>Matchs</th>
+                  <th>Minutes</th>
+                  <th>Points</th>
+                  <th>Rebonds</th>
+                  <th>Passes</th>
+                  <th>Interceptions</th>
+                  <th>Contres</th>
+                  <th>Réussite aux tirs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {statistics.map((summary) => (
+                  <tr key={`${summary.season}-${summary.club}-${summary.competition}`}>
+                    <td data-label="Saison">
+                      <strong>{displaySeason(summary.season)}</strong>
+                    </td>
+                    <td data-label="Club">{summary.club}</td>
+                    <td data-label="Compétition">{summary.competition}</td>
+                    <td data-label="Couverture">{summary.coverageLabel}</td>
+                    <td data-label="Matchs">
+                      <strong>{summary.career.games}</strong>
+                    </td>
+                    <td data-label="Minutes" data-empty={!summary.career.minutes}>
+                      <CareerMetric value={summary.career.minutes} />
+                    </td>
+                    <td data-label="Points" data-empty={!summary.career.points}>
+                      <CareerMetric value={summary.career.points} />
+                    </td>
+                    <td data-label="Rebonds" data-empty={!summary.career.rebounds}>
+                      <CareerMetric value={summary.career.rebounds} />
+                    </td>
+                    <td data-label="Passes" data-empty={!summary.career.assists}>
+                      <CareerMetric value={summary.career.assists} />
+                    </td>
+                    <td data-label="Interceptions" data-empty={!summary.career.steals}>
+                      <CareerMetric value={summary.career.steals} />
+                    </td>
+                    <td data-label="Contres" data-empty={!summary.career.blocks}>
+                      <CareerMetric value={summary.career.blocks} />
+                    </td>
+                    <td data-label="Réussite aux tirs" data-empty={!summary.career.fieldGoals}>
+                      <CareerMetric value={summary.career.fieldGoals} totalLabel="Cumul vérifié" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
     </section>
   );
 }

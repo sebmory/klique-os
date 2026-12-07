@@ -39,10 +39,29 @@ export type AthletePassportBasketballStat = {
   value: string;
 };
 
+export type AthletePassportBasketballCareerValue = {
+  total: string;
+  average: string | null;
+};
+
+export type AthletePassportBasketballCareerStats = {
+  games: number;
+  minutes: AthletePassportBasketballCareerValue | null;
+  points: AthletePassportBasketballCareerValue | null;
+  rebounds: AthletePassportBasketballCareerValue | null;
+  assists: AthletePassportBasketballCareerValue | null;
+  steals: AthletePassportBasketballCareerValue | null;
+  blocks: AthletePassportBasketballCareerValue | null;
+  fieldGoals: AthletePassportBasketballCareerValue | null;
+};
+
 export type AthletePassportBasketballStats = {
   season: string;
+  club: string;
   competition: string;
-  coverage: "documented_matches";
+  coverage: "official_season" | "documented_matches";
+  coverageLabel: string;
   summary: string;
   stats: AthletePassportBasketballStat[];
+  career: AthletePassportBasketballCareerStats;
 };
