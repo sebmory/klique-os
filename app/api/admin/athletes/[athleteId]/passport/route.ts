@@ -11,12 +11,17 @@ import {
   toAthletePassportPrivateDto,
   type SaveAthletePassportResult,
 } from "@/lib/athlete-passports/repository";
+import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
 import {
   validateAthletePassportData,
   validateExpectedPassportVersion,
 } from "@/lib/athlete-passports/validation";
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
-import type { AthletePassportData, AthletePassportRecord } from "@/types/athlete-passport";
+import type {
+  AthletePassportBasketballStats,
+  AthletePassportData,
+  AthletePassportRecord,
+} from "@/types/athlete-passport";
 import type { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +42,10 @@ type HandlerDependencies = {
   getAccess: (request: Request) => Promise<AdminAccess | null>;
   requireEligibleAthlete: (workspaceId: string, athleteId: string) => Promise<EligiblePassportAthlete>;
   getPassport: (workspaceId: string, athleteId: string) => Promise<AthletePassportRecord | null>;
+  getBasketballStats: (
+    workspaceId: string,
+    athleteId: string,
+  ) => Promise<AthletePassportBasketballStats[]>;
   savePassport: (input: {
     workspaceId: string;
     athleteId: string;
@@ -59,6 +68,7 @@ const defaultDependencies: HandlerDependencies = {
   },
   requireEligibleAthlete: requireEligiblePassportAthlete,
   getPassport: AthletePassportRepository.get,
+  getBasketballStats: AthletePassportBasketballStatsRepository.list,
   savePassport: AthletePassportRepository.save,
 };
 
@@ -104,6 +114,9 @@ const buildPrefill = (eligible: EligiblePassportAthlete): AthletePassportData =>
   portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
 });
 
+const isBasketballPassport = (data: AthletePassportData): boolean =>
+  /\bbasket(?:ball)?\b/i.test(data.sport.normalize("NFKD").replace(/\p{Diacritic}/gu, ""));
+
 export const createAdminAthletePassportHandlers = (
   dependencies: HandlerDependencies = defaultDependencies,
 ) => ({
@@ -120,10 +133,17 @@ export const createAdminAthletePassportHandlers = (
         authorization.access.workspaceId,
         eligible.athleteId,
       );
+      const basketballStats = passport && isBasketballPassport(passport.data)
+        ? await dependencies.getBasketballStats(
+            authorization.access.workspaceId,
+            eligible.athleteId,
+          )
+        : [];
       return athletePassportPrivateJson({
         ok: true,
         passport: passport ? toAthletePassportPrivateDto(passport) : null,
         prefill: buildPrefill(eligible),
+        basketballStats,
       });
     } catch (error) {
       return athletePassportErrorResponse(error);
@@ -160,9 +180,16 @@ export const createAdminAthletePassportHandlers = (
           currentVersion: result.currentVersion,
         }, 409);
       }
+      const basketballStats = isBasketballPassport(result.passport.data)
+        ? await dependencies.getBasketballStats(
+            authorization.access.workspaceId,
+            eligible.athleteId,
+          )
+        : [];
       return athletePassportPrivateJson({
         ok: true,
         passport: toAthletePassportPrivateDto(result.passport),
+        basketballStats,
       }, result.status === "created" ? 201 : 200);
     } catch (error) {
       return athletePassportErrorResponse(error);

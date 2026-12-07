@@ -25,3 +25,22 @@ export type AthletePassportPrivateDto = Pick<
   AthletePassportRecord,
   "id" | "status" | "visibility" | "data" | "version" | "createdAt" | "updatedAt"
 >;
+
+export type AthletePassportBasketballStatKey =
+  | "gamesPlayed"
+  | "minutesPerGame"
+  | "pointsPerGame"
+  | "reboundsPerGame"
+  | "assistsPerGame";
+
+export type AthletePassportBasketballStat = {
+  key: AthletePassportBasketballStatKey;
+  label: string;
+  value: string;
+};
+
+export type AthletePassportBasketballStats = {
+  season: string;
+  competition: string;
+  stats: AthletePassportBasketballStat[];
+};

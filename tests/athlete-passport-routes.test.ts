@@ -66,11 +66,38 @@ const adminDependencies = (overrides: Record<string, unknown> = {}) => ({
   }),
   requireEligibleAthlete: vi.fn().mockResolvedValue(eligible),
   getPassport: vi.fn().mockResolvedValue(passport),
+  getBasketballStats: vi.fn().mockResolvedValue([]),
   savePassport: vi.fn().mockResolvedValue({ status: "updated", passport }),
   ...overrides,
 });
 
 describe("Athlete Passport private routes", () => {
+  it("returns verified basketball statistics only for a saved basketball Passport", async () => {
+    const basketballStats = [{
+      season: "2026-2027",
+      competition: "SB League Women",
+      stats: [
+        { key: "gamesPlayed" as const, label: "Matchs joués", value: "4" },
+        { key: "pointsPerGame" as const, label: "Points / match", value: "8,5" },
+      ],
+    }];
+    const mocks = adminDependencies({
+      getBasketballStats: vi.fn().mockResolvedValue(basketballStats),
+    });
+
+    const response = await createAdminAthletePassportHandlers(mocks).GET(
+      new Request("http://localhost/api/admin/athletes/athlete-session/passport"),
+      adminContext,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ basketballStats });
+    expect(mocks.getBasketballStats).toHaveBeenCalledWith(
+      "workspace-session",
+      "athlete-session",
+    );
+  });
+
   it("saves through the Admin route and returns a private DTO without author or workspace fields", async () => {
     const mocks = adminDependencies();
     const request = new Request("http://localhost/api/admin/athletes/athlete-session/passport", {

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
 import type {
+  AthletePassportBasketballStats,
   AthletePassportData,
   AthletePassportPrivateDto,
 } from "@/types/athlete-passport";
@@ -10,6 +12,7 @@ type PassportPayload = {
   ok?: boolean;
   passport?: AthletePassportPrivateDto | null;
   prefill?: AthletePassportData;
+  basketballStats?: AthletePassportBasketballStats[];
   error?: string;
   code?: string;
 };
@@ -48,6 +51,8 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [basketballStats, setBasketballStats] = useState<AthletePassportBasketballStats[]>([]);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const endpoint = `/api/admin/athletes/${encodeURIComponent(athleteId)}/passport`;
 
@@ -64,6 +69,8 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
         const loadedPassport = payload.passport ?? null;
         setPassport(loadedPassport);
         setData(loadedPassport?.data ?? payload.prefill ?? emptyData);
+        setBasketballStats(payload.basketballStats ?? []);
+        setPreviewOpen(false);
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Impossible de charger le Player Passport.");
       } finally {
@@ -101,6 +108,8 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
       }
       setPassport(payload.passport);
       setData(payload.passport.data);
+      setBasketballStats(payload.basketballStats ?? []);
+      setPreviewOpen(false);
       setSaved(true);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de sauvegarder le Player Passport.");
@@ -208,7 +217,32 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
             </button>
             {saved ? <span role="status" style={{ color: "#166534", fontWeight: 700 }}>Player Passport sauvegardé.</span> : null}
             {passport ? <span style={{ color: "#6b7280", fontSize: "0.78rem" }}>Version {passport.version}</span> : null}
+            {passport && /\bbasket(?:ball)?\b/i.test(passport.data.sport) ? (
+              <button
+                type="button"
+                onClick={() => setPreviewOpen((current) => !current)}
+                aria-expanded={previewOpen}
+                style={{
+                  border: "1px solid #111827",
+                  borderRadius: "999px",
+                  padding: "0.65rem 1rem",
+                  background: previewOpen ? "#f2d13d" : "#fff",
+                  color: "#111827",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                {previewOpen ? "Fermer l’aperçu" : "Aperçu du Passport"}
+              </button>
+            ) : null}
           </div>
+
+          {passport && previewOpen ? (
+            <AthletePassportBasketballPreview
+              data={passport.data}
+              statistics={basketballStats}
+            />
+          ) : null}
         </div>
       ) : null}
     </article>
