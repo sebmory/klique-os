@@ -61,6 +61,7 @@ export type AthletePassportCrmProjectReference = {
   longTerm: string;
   desiredAreas: string;
   heightWeight: string;
+  birthDate: string;
 };
 
 export type AthletePassportData = {

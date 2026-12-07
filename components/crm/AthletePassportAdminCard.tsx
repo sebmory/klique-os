@@ -54,6 +54,7 @@ const emptyProjectReference: AthletePassportCrmProjectReference = {
   longTerm: "",
   desiredAreas: "",
   heightWeight: "",
+  birthDate: "",
 };
 
 const fieldStyle = {
@@ -317,6 +318,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
             <AthletePassportBasketballPreview
               data={passport.data}
               statistics={basketballStats}
+              crmReference={projectReference}
               onClose={() => setPreviewOpen(false)}
             />
           ) : null}

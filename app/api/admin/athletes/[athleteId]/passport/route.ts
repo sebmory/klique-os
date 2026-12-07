@@ -158,6 +158,7 @@ const buildCrmProjectReference = (
   longTerm: String(eligible.athlete.longTerm ?? "").trim(),
   desiredAreas: String(eligible.athlete.desiredAreas ?? "").trim(),
   heightWeight: String(eligible.athlete.heightWeight ?? "").trim(),
+  birthDate: String(eligible.athlete.birthDate ?? "").trim(),
 });
 
 const toExistingDistinction = (

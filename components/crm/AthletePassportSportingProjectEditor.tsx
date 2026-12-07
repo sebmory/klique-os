@@ -121,6 +121,30 @@ export function AthletePassportSportingProjectEditor({
       <div
         style={{
           display: "grid",
+          gap: "0.3rem",
+          padding: "0.7rem 0.75rem",
+          borderLeft: "4px solid #f2d13d",
+          background: "#fffbeb",
+          color: "#4b5563",
+          fontSize: "0.74rem",
+        }}
+      >
+        <strong style={{ color: "#111827" }}>Identité affichée dans le Passport</strong>
+        <span>
+          {crmReference.birthDate
+            ? "L’âge est calculé depuis la date de naissance du CRM."
+            : "Date de naissance manquante : compléter le champ « Date de naissance » de la fiche CRM."}
+        </span>
+        <span>
+          {crmReference.heightWeight
+            ? "La taille est reprise du champ « Taille / Poids » du CRM."
+            : "Taille manquante : compléter le champ « Taille / Poids » de la fiche CRM."}
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
           gap: "0.7rem",
         }}

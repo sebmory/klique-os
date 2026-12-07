@@ -5,6 +5,7 @@ import styles from "@/components/crm/AthletePassportBasketballPreview.module.css
 import type {
   AthletePassportBasketballCareerValue,
   AthletePassportBasketballStats,
+  AthletePassportCrmProjectReference,
   AthletePassportData,
   AthletePassportHonour,
   AthletePassportHonourKind,
@@ -61,11 +62,6 @@ export const basketballPositionLabel = (
 const displaySeason = (season: string): string =>
   season.replace(/(\d{4})-(\d{4})/, "$1–$2");
 
-const displayDate = (date: string): string => {
-  const [year, month, day] = date.split("-");
-  return `${day}.${month}.${year}`;
-};
-
 const honourPeriodRank = (honour: AthletePassportHonour): number => {
   const years = honour.period.match(/\d{4}/g)?.map(Number) ?? [];
   return years.length > 0 ? Math.max(...years) : 0;
@@ -102,43 +98,89 @@ const careerMetricText = (
   return value.average ? `${value.total} · moy. ${value.average}` : value.total;
 };
 
-type ProjectEntry = { label: string; value: string };
 type HonourPageItem = {
   honour: AthletePassportHonour;
 };
 type CareerMetric = [label: string, value: string];
 
-const projectEntries = (data: AthletePassportData): ProjectEntry[] => {
-  const project = data.sportingProject;
-  const entries: ProjectEntry[] = [];
-  for (const [index, value] of splitText(project.soughtProjects, 220).entries()) {
-    entries.push({
-      label: index === 0 ? "Projets recherchés" : "Projets recherchés · suite",
-      value,
-    });
-  }
-  if (project.education) entries.push({ label: "Formation", value: project.education });
-  if (project.diploma) entries.push({ label: "Diplôme obtenu ou prévu", value: project.diploma });
-  if (project.languages) entries.push({ label: "Langues", value: project.languages });
-  if (project.source) entries.push({ label: "Source", value: project.source });
-  if (project.confirmedAt) {
-    entries.push({ label: "Confirmation", value: displayDate(project.confirmedAt) });
-  }
-  return entries;
+const emptyCrmReference: AthletePassportCrmProjectReference = {
+  objective: "",
+  longTerm: "",
+  desiredAreas: "",
+  heightWeight: "",
+  birthDate: "",
 };
 
-const paginateProjectEntries = (entries: ProjectEntry[]): ProjectEntry[][] => {
-  const pages: ProjectEntry[][] = [];
-  for (const entry of entries) {
-    const current = pages.at(-1);
-    const currentLength = current?.reduce((total, item) => total + item.value.length, 0) ?? 0;
-    if (!current || current.length >= 2 || currentLength + entry.value.length > 260) {
-      pages.push([entry]);
-    } else {
-      current.push(entry);
-    }
+type BirthDateParts = { year: number; month: number; day: number };
+
+const readFullBirthDate = (value: string): BirthDateParts | null => {
+  const cleaned = value.trim();
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/.exec(cleaned);
+  const europeanMatch = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:\s+.*)?$/.exec(cleaned);
+  const parts = isoMatch
+    ? { year: Number(isoMatch[1]), month: Number(isoMatch[2]), day: Number(isoMatch[3]) }
+    : europeanMatch
+      ? {
+          year: Number(europeanMatch[3]),
+          month: Number(europeanMatch[2]),
+          day: Number(europeanMatch[1]),
+        }
+      : null;
+  if (!parts) return null;
+  const parsed = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+  return parsed.getUTCFullYear() === parts.year
+    && parsed.getUTCMonth() === parts.month - 1
+    && parsed.getUTCDate() === parts.day
+    ? parts
+    : null;
+};
+
+export const basketballPassportAgeLabel = (
+  birthDate: string,
+  today = new Date(),
+): string | null => {
+  const cleaned = birthDate.trim();
+  const yearOnly = /^(\d{4})$/.exec(cleaned);
+  if (yearOnly) return `Génération ${yearOnly[1]}`;
+  const parts = readFullBirthDate(cleaned);
+  if (!parts) return null;
+  let age = today.getUTCFullYear() - parts.year;
+  const currentMonth = today.getUTCMonth() + 1;
+  const currentDay = today.getUTCDate();
+  if (
+    currentMonth < parts.month
+    || (currentMonth === parts.month && currentDay < parts.day)
+  ) {
+    age -= 1;
   }
-  return pages;
+  return age >= 0 ? `${age} ans` : null;
+};
+
+export const basketballPassportHeightLabel = (
+  heightWeight: string,
+): string | null => {
+  const cleaned = heightWeight.replace(/~/g, "").trim();
+  const centimetres = /(?:^|[^\d])(\d{2,3}(?:[.,]\d+)?)\s*cm\b/i.exec(cleaned);
+  if (centimetres) {
+    const height = Number(centimetres[1].replace(",", "."));
+    return height >= 100 && height <= 250 ? `${height} cm` : null;
+  }
+  const metres = /(?:^|[^\d])([12])[.,](\d{1,2})\s*m\b/i.exec(cleaned);
+  if (!metres) return null;
+  const height = Number(metres[1]) * 100
+    + Number(metres[2].padEnd(2, "0").slice(0, 2));
+  return height >= 100 && height <= 250 ? `${height} cm` : null;
+};
+
+const hasVisibleProject = (data: AthletePassportData): boolean => {
+  const project = data.sportingProject;
+  return Boolean(
+    project.availability.trim()
+    || project.soughtProjects.trim()
+    || project.education.trim()
+    || project.diploma.trim()
+    || project.languages.trim(),
+  );
 };
 
 const paginateHonours = (honours: AthletePassportHonour[]): HonourPageItem[][] => {
@@ -245,12 +287,24 @@ function Sheet({
 function ProfileMainPage({
   data,
   presentation,
+  crmReference,
+  confirmedTeam,
+  confirmedCompetition,
 }: {
   data: AthletePassportData;
   presentation: string;
+  crmReference: AthletePassportCrmProjectReference;
+  confirmedTeam: string;
+  confirmedCompetition: string;
 }) {
   const hasMeasurements = data.wingspanCm !== null || data.standingReachCm !== null;
   const availability = data.sportingProject.availability.trim();
+  const identityFacts = [
+    basketballPassportAgeLabel(crmReference.birthDate),
+    basketballPassportHeightLabel(crmReference.heightWeight),
+    basketballPositionLabel(data.positionDiscipline),
+  ].filter((value): value is string => Boolean(value));
+  const team = confirmedTeam && confirmedTeam !== data.clubTeam ? confirmedTeam : "";
   return (
     <div className={styles.profilePage}>
       <div className={styles.profilePortrait}>
@@ -263,8 +317,12 @@ function ProfileMainPage({
         <div className={styles.profileIdentity}>
           <p>Profil basket</p>
           <h3>{data.athleteName}</h3>
-          <strong>{data.clubTeam}</strong>
-          <span>{basketballPositionLabel(data.positionDiscipline)}</span>
+          {identityFacts.length > 0 ? (
+            <p className={styles.profileFacts}>{identityFacts.join(" · ")}</p>
+          ) : null}
+          {data.clubTeam ? <strong>{data.clubTeam}</strong> : null}
+          {team ? <span>Équipe · {team}</span> : null}
+          {confirmedCompetition ? <span>Compétition · {confirmedCompetition}</span> : null}
         </div>
       </div>
       <div className={styles.profileSummary}>
@@ -292,39 +350,45 @@ function ProfileMainPage({
   );
 }
 
-function TextContinuationPage({
-  title,
-  text,
-}: {
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className={styles.textPage}>
-      <p className={styles.pageEyebrow}>Profil basket</p>
-      <h3>{title}</h3>
-      <p>{text}</p>
-    </div>
-  );
-}
-
 function ProjectPage({
-  entries,
+  data,
 }: {
-  entries: ProjectEntry[];
+  data: AthletePassportData;
 }) {
+  const project = data.sportingProject;
+  const details = [
+    { label: "Formation", value: project.education.trim() },
+    { label: "Diplôme obtenu ou prévu", value: project.diploma.trim() },
+    { label: "Langues", value: project.languages.trim() },
+  ].filter((entry) => entry.value);
   return (
     <div className={styles.projectPage}>
       <p className={styles.pageEyebrow}>Profil basket</p>
       <h3>Projet sportif</h3>
-      <dl>
-        {entries.map((entry) => (
+      <div className={styles.projectLead}>
+        {project.soughtProjects.trim() ? (
+          <div>
+            <span>Projet recherché</span>
+            <strong>{project.soughtProjects.trim()}</strong>
+          </div>
+        ) : null}
+        {project.availability.trim() ? (
+          <p>
+            <span>Échéance / disponibilité</span>
+            <strong>{project.availability.trim()}</strong>
+          </p>
+        ) : null}
+      </div>
+      {details.length > 0 ? (
+        <dl>
+          {details.map((entry) => (
           <div key={`${entry.label}-${entry.value}`}>
             <dt>{entry.label}</dt>
             <dd>{entry.value}</dd>
           </div>
-        ))}
-      </dl>
+          ))}
+        </dl>
+      ) : null}
     </div>
   );
 }
@@ -486,12 +550,14 @@ function GalleryPage({
 export function AthletePassportBasketballPreview({
   data,
   statistics,
+  crmReference = emptyCrmReference,
   initialSection = "profile",
   initialPage = 0,
   onClose,
 }: {
   data: AthletePassportData;
   statistics: AthletePassportBasketballStats[];
+  crmReference?: AthletePassportCrmProjectReference;
   initialSection?: BasketballPassportSection;
   initialPage?: number;
   onClose?: () => void;
@@ -503,23 +569,19 @@ export function AthletePassportBasketballPreview({
       if (periodDifference !== 0) return periodDifference;
       return right.period.localeCompare(left.period, "fr");
     });
-  const presentationParts = splitText(data.shortPresentation, 180);
+  const latestStatistics = statistics[0];
   const profilePages: ReactNode[] = [
     <ProfileMainPage
       key="profile-main"
       data={data}
-      presentation={presentationParts[0] ?? ""}
+      presentation={data.shortPresentation.trim()}
+      crmReference={crmReference}
+      confirmedTeam={latestStatistics?.club.trim() ?? ""}
+      confirmedCompetition={latestStatistics?.competition.trim() ?? ""}
     />,
-    ...presentationParts.slice(1).map((text, index) => (
-      <TextContinuationPage
-        key={`profile-presentation-${index}`}
-        title={`Présentation${index === 0 ? " · suite" : ` · suite ${index + 2}`}`}
-        text={text}
-      />
-    )),
-    ...paginateProjectEntries(projectEntries(data)).map((entries, index) => (
-      <ProjectPage key={`profile-project-${index}`} entries={entries} />
-    )),
+    ...(hasVisibleProject(data)
+      ? [<ProjectPage key="profile-project" data={data} />]
+      : []),
   ];
   const pagesBySection: Record<BasketballPassportSection, ReactNode[]> = {
     profile: profilePages,

@@ -3,7 +3,11 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import {
+  AthletePassportBasketballPreview,
+  basketballPassportAgeLabel,
+  basketballPassportHeightLabel,
+} from "@/components/crm/AthletePassportBasketballPreview";
 import { AthletePassportSportingProjectEditor } from "@/components/crm/AthletePassportSportingProjectEditor";
 import {
   AthletePassportValidationError,
@@ -59,6 +63,7 @@ const EditorHarness = () => {
         longTerm: "",
         desiredAreas: "Projet universitaire",
         heightWeight: "178 cm / 68 kg",
+        birthDate: "13.03.2008",
       }}
       onProjectChange={setProject}
       onMeasurementsChange={setMeasurements}
@@ -131,28 +136,73 @@ describe("Athlete Passport sporting project", () => {
     expect(sourceInput?.value).toBe("Fiche CRM KLIQUE");
   });
 
-  it("renders only populated project and measurement fields", () => {
+  it("formats full birth dates, birth years and CRM height without exposing weight", () => {
+    const today = new Date("2026-12-07T12:00:00.000Z");
+    expect(basketballPassportAgeLabel("13.03.2008", today)).toBe("18 ans");
+    expect(basketballPassportAgeLabel("2008", today)).toBe("Génération 2008");
+    expect(basketballPassportAgeLabel("date inconnue", today)).toBeNull();
+    expect(basketballPassportHeightLabel("178 cm / 68 kg")).toBe("178 cm");
+    expect(basketballPassportHeightLabel("1,78 m / 68 kg")).toBe("178 cm");
+    expect(basketballPassportHeightLabel("68 kg")).toBeNull();
+  });
+
+  it("renders two populated Profile pages without project provenance", () => {
     const emptyMarkup = renderToStaticMarkup(
       <AthletePassportBasketballPreview data={passportData()} statistics={[]} />,
     );
     expect(emptyMarkup).not.toContain("Projet sportif");
     expect(emptyMarkup).not.toContain(">Mesures<");
 
+    const data = passportData({
+      positionDiscipline: "3,4,5",
+      sportingProject: {
+        availability: "Automne 2027",
+        soughtProjects: "Basket universitaire aux États-Unis",
+        education: "Maturité en cours",
+        diploma: "Maturité prévue en 2027",
+        languages: "Français, anglais",
+        source: "Entretien athlète",
+        confirmedAt: "2026-12-07",
+      },
+      wingspanCm: 184,
+    });
+    const crmReference = {
+      objective: "",
+      longTerm: "",
+      desiredAreas: "",
+      heightWeight: "178 cm / 68 kg",
+      birthDate: "13.03.2008",
+    };
+    const statistics = [{
+      season: "2026-2027",
+      club: "KLIQUE BC Génération",
+      competition: "NLB Women",
+      coverage: "documented_matches" as const,
+      coverageLabel: "1 match documenté",
+      summary: "",
+      stats: [],
+      career: {
+        games: 1,
+        minutes: null,
+        points: null,
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoals: null,
+      },
+    }];
     const profileMarkup = renderToStaticMarkup(
       <AthletePassportBasketballPreview
-        data={passportData({
-          sportingProject: {
-            ...emptyProject(),
-            availability: "Automne 2027",
-            education: "Bachelor en cours",
-            source: "Entretien athlète",
-            confirmedAt: "2026-12-07",
-          },
-          wingspanCm: 184,
-        })}
-        statistics={[]}
+        data={data}
+        statistics={statistics}
+        crmReference={crmReference}
       />,
     );
+    expect(profileMarkup).toContain("Profil · 1/2");
+    expect(profileMarkup).toContain("18 ans · 178 cm · Postes 3 · 4 · 5");
+    expect(profileMarkup).toContain("Équipe · KLIQUE BC Génération");
+    expect(profileMarkup).toContain("Compétition · NLB Women");
     expect(profileMarkup).toContain("Envergure");
     expect(profileMarkup).toContain("184 cm");
     expect(profileMarkup).not.toContain("Portée debout");
@@ -161,41 +211,22 @@ describe("Athlete Passport sporting project", () => {
 
     const projectPage = renderToStaticMarkup(
       <AthletePassportBasketballPreview
-        data={passportData({
-          sportingProject: {
-            ...emptyProject(),
-            availability: "Automne 2027",
-            education: "Bachelor en cours",
-            source: "Entretien athlète",
-            confirmedAt: "2026-12-07",
-          },
-        })}
+        data={data}
+        crmReference={crmReference}
         initialPage={1}
-        statistics={[]}
+        statistics={statistics}
       />,
     );
+    expect(projectPage).toContain("Profil · 2/2");
     expect(projectPage).toContain("Projet sportif");
-    expect(projectPage).toContain("Bachelor en cours");
-    expect(projectPage).toContain("Entretien athlète");
-    expect(projectPage).not.toContain("Automne 2027");
-    expect(projectPage).not.toContain("Diplôme obtenu ou prévu");
-    expect(projectPage).not.toContain(">Langues<");
-
-    const provenancePage = renderToStaticMarkup(
-      <AthletePassportBasketballPreview
-        data={passportData({
-          sportingProject: {
-            ...emptyProject(),
-            availability: "Automne 2027",
-            education: "Bachelor en cours",
-            source: "Entretien athlète",
-            confirmedAt: "2026-12-07",
-          },
-        })}
-        initialPage={2}
-        statistics={[]}
-      />,
-    );
-    expect(provenancePage).toContain("07.12.2026");
+    expect(projectPage).toContain("Basket universitaire aux États-Unis");
+    expect(projectPage).toContain("Automne 2027");
+    expect(projectPage).toContain("Maturité en cours");
+    expect(projectPage).toContain("Maturité prévue en 2027");
+    expect(projectPage).toContain("Français, anglais");
+    expect(projectPage).not.toContain("Entretien athlète");
+    expect(projectPage).not.toContain("07.12.2026");
+    expect(projectPage).not.toContain(">Source<");
+    expect(projectPage).not.toContain(">Confirmation<");
   });
 });

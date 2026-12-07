@@ -57,6 +57,7 @@ const eligible = {
     longTerm: "Évoluer au niveau professionnel.",
     desiredAreas: "Projet universitaire",
     heightWeight: "178 cm / 68 kg",
+    birthDate: "2008-03-13",
     profilePortraitUrl: "https://example.test/portrait.jpg",
     adhesionDate: "2026-01-01",
     palmares: "",
@@ -216,6 +217,7 @@ describe("Athlete Passport private routes", () => {
       longTerm: "Évoluer au niveau professionnel.",
       desiredAreas: "Projet universitaire",
       heightWeight: "178 cm / 68 kg",
+      birthDate: "2008-03-13",
     });
     expect(body.prefill.sportingProject).toEqual({
       availability: "",
