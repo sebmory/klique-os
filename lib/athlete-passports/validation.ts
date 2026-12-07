@@ -4,6 +4,7 @@ import type {
   AthletePassportHonour,
   AthletePassportHonourKind,
   AthletePassportSelectionParticipation,
+  AthletePassportSportingProject,
 } from "@/types/athlete-passport";
 
 export class AthletePassportValidationError extends Error {}
@@ -235,6 +236,66 @@ export const validateAthletePassportGallery = (
   return gallery;
 };
 
+export const validateAthletePassportSportingProject = (
+  value: unknown,
+): AthletePassportSportingProject => {
+  if (value === undefined) {
+    return {
+      availability: "",
+      soughtProjects: "",
+      education: "",
+      diploma: "",
+      languages: "",
+      source: "",
+      confirmedAt: null,
+    };
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new AthletePassportValidationError("Le projet sportif est invalide.");
+  }
+  const input = value as Record<string, unknown>;
+  const confirmedAt = readNullableText(
+    input.confirmedAt,
+    "La date de confirmation du projet sportif",
+    10,
+  );
+  const confirmedAtTime = confirmedAt === null
+    ? Number.NaN
+    : Date.parse(`${confirmedAt}T00:00:00.000Z`);
+  if (
+    confirmedAt !== null
+    && (
+      !/^\d{4}-\d{2}-\d{2}$/.test(confirmedAt)
+      || Number.isNaN(confirmedAtTime)
+      || new Date(confirmedAtTime).toISOString().slice(0, 10) !== confirmedAt
+    )
+  ) {
+    throw new AthletePassportValidationError(
+      "La date de confirmation du projet sportif est invalide.",
+    );
+  }
+  return {
+    availability: readText(input.availability ?? "", "La disponibilité", 200),
+    soughtProjects: readText(input.soughtProjects ?? "", "Les projets recherchés", 1500),
+    education: readText(input.education ?? "", "La formation", 500),
+    diploma: readText(input.diploma ?? "", "Le diplôme", 500),
+    languages: readText(input.languages ?? "", "Les langues", 500),
+    source: readText(input.source ?? "", "La source du projet sportif", 500),
+    confirmedAt,
+  };
+};
+
+const readMeasurementCm = (value: unknown, label: string): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const measurement = Number(value);
+  if (!Number.isInteger(measurement) || measurement < 50 || measurement > 400) {
+    throw new AthletePassportValidationError(
+      `${label} doit être un nombre entier compris entre 50 et 400 cm.`,
+    );
+  }
+  return measurement;
+};
+
 export const validateAthletePassportData = (value: unknown): AthletePassportData => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new AthletePassportValidationError("Les données du Player Passport sont invalides.");
@@ -253,6 +314,9 @@ export const validateAthletePassportData = (value: unknown): AthletePassportData
     portraitUrl,
     honours: validateAthletePassportHonours(input.honours),
     gallery: validateAthletePassportGallery(input.gallery),
+    sportingProject: validateAthletePassportSportingProject(input.sportingProject),
+    wingspanCm: readMeasurementCm(input.wingspanCm, "L’envergure"),
+    standingReachCm: readMeasurementCm(input.standingReachCm, "La portée debout"),
   };
 };
 

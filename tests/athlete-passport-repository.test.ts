@@ -25,6 +25,9 @@ const row = {
   portrait_url: "https://example.test/portrait.jpg",
   honours: [],
   gallery: [],
+  sporting_project: {},
+  wingspan_cm: null,
+  standing_reach_cm: null,
   version: 1,
   created_by_clerk_user_id: "admin-1",
   updated_by_clerk_user_id: "admin-1",
@@ -41,6 +44,17 @@ const data = {
   portraitUrl: row.portrait_url,
   honours: row.honours,
   gallery: row.gallery,
+  sportingProject: {
+    availability: "",
+    soughtProjects: "",
+    education: "",
+    diploma: "",
+    languages: "",
+    source: "",
+    confirmedAt: null,
+  },
+  wingspanCm: row.wingspan_cm,
+  standingReachCm: row.standing_reach_cm,
 };
 
 const normalizeSql = (sql: string) => sql.replace(/\s+/g, " ").trim();
@@ -85,10 +99,14 @@ describe("AthletePassportRepository", () => {
 
     expect(sql).toContain("honours = $7::jsonb");
     expect(sql).toContain("gallery = $8::jsonb");
-    expect(sql).toContain("version = $9 + 1");
-    expect(sql).toContain("AND version = $9");
+    expect(sql).toContain("sporting_project = $9::jsonb");
+    expect(sql).toContain("wingspan_cm = $10");
+    expect(sql).toContain("standing_reach_cm = $11");
+    expect(sql).toContain("version = $12 + 1");
+    expect(sql).toContain("AND version = $12");
     expect(values[6]).toBe("[]");
     expect(values[7]).toBe("[]");
+    expect(values[8]).toBe(JSON.stringify(data.sportingProject));
     expect(values.slice(-3)).toEqual(["admin-2", "workspace-1", "athlete-1"]);
     expect(result).toMatchObject({ status: "updated", passport: { version: 2 } });
   });

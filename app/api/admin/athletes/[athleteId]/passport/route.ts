@@ -25,6 +25,7 @@ import {
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
 import type {
   AthletePassportBasketballStats,
+  AthletePassportCrmProjectReference,
   AthletePassportData,
   AthletePassportExistingDistinction,
   AthletePassportRecord,
@@ -137,6 +138,26 @@ const buildPrefill = (eligible: EligiblePassportAthlete): AthletePassportData =>
   portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
   honours: [],
   gallery: [],
+  sportingProject: {
+    availability: "",
+    soughtProjects: "",
+    education: "",
+    diploma: "",
+    languages: "",
+    source: "",
+    confirmedAt: null,
+  },
+  wingspanCm: null,
+  standingReachCm: null,
+});
+
+const buildCrmProjectReference = (
+  eligible: EligiblePassportAthlete,
+): AthletePassportCrmProjectReference => ({
+  objective: String(eligible.athlete.objective ?? "").trim(),
+  longTerm: String(eligible.athlete.longTerm ?? "").trim(),
+  desiredAreas: String(eligible.athlete.desiredAreas ?? "").trim(),
+  heightWeight: String(eligible.athlete.heightWeight ?? "").trim(),
 });
 
 const toExistingDistinction = (
@@ -193,6 +214,7 @@ export const createAdminAthletePassportHandlers = (
         existingDistinctions: existingDistinctions.map(toExistingDistinction),
         existingPalmares: eligible.athlete.palmares.trim(),
         availableVisuals,
+        projectReference: buildCrmProjectReference(eligible),
       });
     } catch (error) {
       return athletePassportErrorResponse(error);

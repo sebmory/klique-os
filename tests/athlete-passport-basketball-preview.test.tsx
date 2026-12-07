@@ -20,6 +20,17 @@ const savedBasketballPassport: AthletePassportData = {
   portraitUrl: "https://example.test/portrait.jpg",
   honours: [],
   gallery: [],
+  sportingProject: {
+    availability: "",
+    soughtProjects: "",
+    education: "",
+    diploma: "",
+    languages: "",
+    source: "",
+    confirmedAt: null,
+  },
+  wingspanCm: null,
+  standingReachCm: null,
 };
 
 const verifiedPerformance = (

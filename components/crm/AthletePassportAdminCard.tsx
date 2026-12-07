@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
 import { AthletePassportHonoursEditor } from "@/components/crm/AthletePassportHonoursEditor";
 import { AthletePassportGalleryEditor } from "@/components/crm/AthletePassportGalleryEditor";
+import { AthletePassportSportingProjectEditor } from "@/components/crm/AthletePassportSportingProjectEditor";
 import type {
   AthletePassportBasketballStats,
+  AthletePassportCrmProjectReference,
   AthletePassportData,
   AthletePassportExistingDistinction,
   AthletePassportPrivateDto,
@@ -20,6 +22,7 @@ type PassportPayload = {
   existingDistinctions?: AthletePassportExistingDistinction[];
   existingPalmares?: string;
   availableVisuals?: AthletePassportVisualOption[];
+  projectReference?: AthletePassportCrmProjectReference;
   error?: string;
   code?: string;
 };
@@ -33,6 +36,24 @@ const emptyData: AthletePassportData = {
   portraitUrl: null,
   honours: [],
   gallery: [],
+  sportingProject: {
+    availability: "",
+    soughtProjects: "",
+    education: "",
+    diploma: "",
+    languages: "",
+    source: "",
+    confirmedAt: null,
+  },
+  wingspanCm: null,
+  standingReachCm: null,
+};
+
+const emptyProjectReference: AthletePassportCrmProjectReference = {
+  objective: "",
+  longTerm: "",
+  desiredAreas: "",
+  heightWeight: "",
 };
 
 const fieldStyle = {
@@ -66,6 +87,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
   >([]);
   const [existingPalmares, setExistingPalmares] = useState("");
   const [availableVisuals, setAvailableVisuals] = useState<AthletePassportVisualOption[]>([]);
+  const [projectReference, setProjectReference] = useState(emptyProjectReference);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const endpoint = `/api/admin/athletes/${encodeURIComponent(athleteId)}/passport`;
@@ -87,6 +109,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
         setExistingDistinctions(payload.existingDistinctions ?? []);
         setExistingPalmares(payload.existingPalmares ?? "");
         setAvailableVisuals(payload.availableVisuals ?? []);
+        setProjectReference(payload.projectReference ?? emptyProjectReference);
         setPreviewOpen(false);
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Impossible de charger le Player Passport.");
@@ -216,6 +239,20 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
 
           {/\bbasket(?:ball)?\b/i.test(data.sport) ? (
             <>
+              <AthletePassportSportingProjectEditor
+                project={data.sportingProject}
+                wingspanCm={data.wingspanCm}
+                standingReachCm={data.standingReachCm}
+                crmReference={projectReference}
+                onProjectChange={(sportingProject) => {
+                  setSaved(false);
+                  setData((current) => ({ ...current, sportingProject }));
+                }}
+                onMeasurementsChange={(measurements) => {
+                  setSaved(false);
+                  setData((current) => ({ ...current, ...measurements }));
+                }}
+              />
               <AthletePassportHonoursEditor
                 honours={data.honours}
                 existingDistinctions={existingDistinctions}

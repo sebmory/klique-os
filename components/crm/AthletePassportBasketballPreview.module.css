@@ -129,6 +129,81 @@
   background: rgba(255, 255, 255, 0.3);
 }
 
+.profileDetails {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.55fr) minmax(0, 1.45fr);
+  gap: 1rem;
+  padding: clamp(1.5rem, 4cqi, 2.5rem);
+  border-top: 1px solid rgba(17, 16, 13, 0.16);
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.measurements,
+.sportingProject {
+  padding: 1rem;
+  border-top: 6px solid var(--passport-yellow);
+  background: rgba(255, 255, 255, 0.64);
+}
+
+.measurements h4,
+.sportingProject h4 {
+  margin: 0 0 0.9rem;
+  font: 900 1rem / 1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.measurements dl,
+.sportingProject dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.sportingProject dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.measurements div,
+.sportingProject div {
+  min-width: 0;
+}
+
+.measurements dt,
+.sportingProject dt {
+  color: rgba(17, 16, 13, 0.56);
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.measurements dd,
+.sportingProject dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+  font-weight: 780;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.measurements dd {
+  font: 900 1.45rem / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.projectProvenance {
+  display: flex;
+  gap: 0.55rem 1rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(17, 16, 13, 0.12);
+  color: rgba(17, 16, 13, 0.6);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
 .statisticsHeader {
   display: flex;
   align-items: baseline;
@@ -533,6 +608,14 @@
   .context {
     text-align: left;
   }
+
+  .profileDetails {
+    grid-template-columns: 1fr;
+  }
+
+  .sportingProject dl {
+    grid-template-columns: 1fr;
+  }
 }
 
 @container (max-width: 760px) {
@@ -642,6 +725,14 @@
   }
 
   .honourDetails {
+    grid-template-columns: 1fr;
+  }
+
+  .profileDetails {
+    grid-template-columns: 1fr;
+  }
+
+  .sportingProject dl {
     grid-template-columns: 1fr;
   }
 

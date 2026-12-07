@@ -3,6 +3,7 @@ import { createContentStorageClient } from "@/lib/content-storage/db";
 import {
   validateAthletePassportGallery,
   validateAthletePassportHonours,
+  validateAthletePassportSportingProject,
 } from "@/lib/athlete-passports/validation";
 import type {
   AthletePassportData,
@@ -24,6 +25,9 @@ type AthletePassportRow = {
   portrait_url: string | null;
   honours: unknown;
   gallery: unknown;
+  sporting_project: unknown;
+  wingspan_cm: number | string | null;
+  standing_reach_cm: number | string | null;
   version: number;
   created_by_clerk_user_id: string;
   updated_by_clerk_user_id: string;
@@ -36,6 +40,7 @@ const passportColumns = `
   athlete_name, sport, club_team, position_discipline, short_presentation, portrait_url,
   honours,
   gallery,
+  sporting_project, wingspan_cm, standing_reach_cm,
   version, created_by_clerk_user_id, updated_by_clerk_user_id, created_at, updated_at
 `;
 
@@ -64,6 +69,15 @@ const mapPassport = (row: AthletePassportRow): AthletePassportRecord => ({
     gallery: validateAthletePassportGallery(
       typeof row.gallery === "string" ? JSON.parse(row.gallery) : row.gallery,
     ),
+    sportingProject: validateAthletePassportSportingProject(
+      typeof row.sporting_project === "string"
+        ? JSON.parse(row.sporting_project)
+        : row.sporting_project,
+    ),
+    wingspanCm: row.wingspan_cm === null ? null : Number(row.wingspan_cm),
+    standingReachCm: row.standing_reach_cm === null
+      ? null
+      : Number(row.standing_reach_cm),
   },
   version: Number(row.version),
   createdByClerkUserId: row.created_by_clerk_user_id,
@@ -116,13 +130,15 @@ export const AthletePassportRepository = {
           athlete_name, sport, club_team, position_discipline, short_presentation, portrait_url,
           honours,
           gallery,
+          sporting_project, wingspan_cm, standing_reach_cm,
           version, created_by_clerk_user_id, updated_by_clerk_user_id
         ) VALUES (
           $1::uuid, $2, $3, 'draft', 'private',
           $4, $5, $6, $7, $8, $9,
           $10::jsonb,
           $11::jsonb,
-          1, $12, $12
+          $12::jsonb, $13, $14,
+          1, $15, $15
         )
         ON CONFLICT (workspace_id, athlete_id) DO NOTHING
         RETURNING ${passportColumns}
@@ -138,6 +154,9 @@ export const AthletePassportRepository = {
         input.data.portraitUrl,
         JSON.stringify(input.data.honours),
         JSON.stringify(input.data.gallery),
+        JSON.stringify(input.data.sportingProject),
+        input.data.wingspanCm,
+        input.data.standingReachCm,
         input.actorClerkUserId,
       ]) as AthletePassportRow[];
       if (rows[0]) return { status: "created", passport: mapPassport(rows[0]) };
@@ -152,12 +171,15 @@ export const AthletePassportRepository = {
             portrait_url = $6,
             honours = $7::jsonb,
             gallery = $8::jsonb,
-            version = $9 + 1,
-            updated_by_clerk_user_id = $10,
+            sporting_project = $9::jsonb,
+            wingspan_cm = $10,
+            standing_reach_cm = $11,
+            version = $12 + 1,
+            updated_by_clerk_user_id = $13,
             updated_at = NOW()
-        WHERE workspace_id = $11
-          AND athlete_id = $12
-          AND version = $9
+        WHERE workspace_id = $14
+          AND athlete_id = $15
+          AND version = $12
         RETURNING ${passportColumns}
       `, [
         input.data.athleteName,
@@ -168,6 +190,9 @@ export const AthletePassportRepository = {
         input.data.portraitUrl,
         JSON.stringify(input.data.honours),
         JSON.stringify(input.data.gallery),
+        JSON.stringify(input.data.sportingProject),
+        input.data.wingspanCm,
+        input.data.standingReachCm,
         input.expectedVersion,
         input.actorClerkUserId,
         input.workspaceId,

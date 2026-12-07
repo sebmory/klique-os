@@ -46,6 +46,23 @@ export type AthletePassportVisualOption = {
   height: number | null;
 };
 
+export type AthletePassportSportingProject = {
+  availability: string;
+  soughtProjects: string;
+  education: string;
+  diploma: string;
+  languages: string;
+  source: string;
+  confirmedAt: string | null;
+};
+
+export type AthletePassportCrmProjectReference = {
+  objective: string;
+  longTerm: string;
+  desiredAreas: string;
+  heightWeight: string;
+};
+
 export type AthletePassportData = {
   athleteName: string;
   sport: string;
@@ -55,6 +72,9 @@ export type AthletePassportData = {
   portraitUrl: string | null;
   honours: AthletePassportHonour[];
   gallery: AthletePassportGalleryItem[];
+  sportingProject: AthletePassportSportingProject;
+  wingspanCm: number | null;
+  standingReachCm: number | null;
 };
 
 export type AthletePassportRecord = {

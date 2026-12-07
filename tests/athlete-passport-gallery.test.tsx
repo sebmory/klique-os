@@ -55,6 +55,17 @@ const passportData = (gallery: AthletePassportGalleryItem[]): AthletePassportDat
   portraitUrl: null,
   honours: [],
   gallery,
+  sportingProject: {
+    availability: "",
+    soughtProjects: "",
+    education: "",
+    diploma: "",
+    languages: "",
+    source: "",
+    confirmedAt: null,
+  },
+  wingspanCm: null,
+  standingReachCm: null,
 });
 
 let container: HTMLDivElement;

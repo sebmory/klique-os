@@ -23,6 +23,17 @@ const passport: AthletePassportRecord = {
     portraitUrl: "https://example.test/portrait.jpg",
     honours: [],
     gallery: [],
+    sportingProject: {
+      availability: "",
+      soughtProjects: "",
+      education: "",
+      diploma: "",
+      languages: "",
+      source: "",
+      confirmedAt: null,
+    },
+    wingspanCm: null,
+    standingReachCm: null,
   },
   version: 1,
   createdByClerkUserId: "admin-session",
@@ -42,6 +53,10 @@ const eligible = {
     sport: "Basketball",
     club: "KLIQUE BC",
     position: "Meneur",
+    objective: "Intégrer un projet compétitif.",
+    longTerm: "Évoluer au niveau professionnel.",
+    desiredAreas: "Projet universitaire",
+    heightWeight: "178 cm / 68 kg",
     profilePortraitUrl: "https://example.test/portrait.jpg",
     adhesionDate: "2026-01-01",
     palmares: "",
@@ -185,6 +200,34 @@ describe("Athlete Passport private routes", () => {
       "athlete-session",
       eligible,
     );
+  });
+
+  it("returns CRM project references without copying them into the Passport prefill", async () => {
+    const response = await createAdminAthletePassportHandlers(
+      adminDependencies({ getPassport: vi.fn().mockResolvedValue(null) }),
+    ).GET(
+      new Request("http://localhost/api/admin/athletes/athlete-session/passport"),
+      adminContext,
+    );
+    const body = await response.json();
+
+    expect(body.projectReference).toEqual({
+      objective: "Intégrer un projet compétitif.",
+      longTerm: "Évoluer au niveau professionnel.",
+      desiredAreas: "Projet universitaire",
+      heightWeight: "178 cm / 68 kg",
+    });
+    expect(body.prefill.sportingProject).toEqual({
+      availability: "",
+      soughtProjects: "",
+      education: "",
+      diploma: "",
+      languages: "",
+      source: "",
+      confirmedAt: null,
+    });
+    expect(body.prefill.wingspanCm).toBeNull();
+    expect(body.prefill.standingReachCm).toBeNull();
   });
 
   it("saves through the Admin route and returns a private DTO without author or workspace fields", async () => {

@@ -13,6 +13,10 @@ const galleryMigration = readFileSync(
   "db/migrations/20261207_athlete_passport_gallery_v3.sql",
   "utf8",
 ).replace(/\s+/g, " ");
+const sportingProjectMigration = readFileSync(
+  "db/migrations/20261207_athlete_passport_sporting_project_v4.sql",
+  "utf8",
+).replace(/\s+/g, " ");
 
 describe("Athlete Passport schema", () => {
   it("creates one private versioned draft per workspace athlete", () => {
@@ -59,5 +63,26 @@ describe("Athlete Passport schema", () => {
     expect(galleryMigration).toContain("CHECK (jsonb_typeof(gallery) = 'array')");
     expect(galleryMigration).not.toContain("share_token");
     expect(galleryMigration).not.toContain("published");
+  });
+
+  it("adds the optional sporting project and two distinct centimeter measures", () => {
+    expect(sportingProjectMigration).toContain(
+      "ADD COLUMN IF NOT EXISTS sporting_project JSONB NOT NULL DEFAULT '{}'::jsonb",
+    );
+    expect(sportingProjectMigration).toContain(
+      "ADD COLUMN IF NOT EXISTS wingspan_cm SMALLINT NULL",
+    );
+    expect(sportingProjectMigration).toContain(
+      "ADD COLUMN IF NOT EXISTS standing_reach_cm SMALLINT NULL",
+    );
+    expect(sportingProjectMigration).toContain(
+      "CHECK (jsonb_typeof(sporting_project) = 'object')",
+    );
+    expect(sportingProjectMigration).toContain(
+      "wingspan_cm IS NULL OR wingspan_cm BETWEEN 50 AND 400",
+    );
+    expect(sportingProjectMigration).toContain(
+      "standing_reach_cm IS NULL OR standing_reach_cm BETWEEN 50 AND 400",
+    );
   });
 });

@@ -43,6 +43,11 @@ export const basketballPositionLabel = (
 const displaySeason = (season: string): string =>
   season.replace(/(\d{4})-(\d{4})/, "$1–$2");
 
+const displayDate = (date: string): string => {
+  const [year, month, day] = date.split("-");
+  return `${day}.${month}.${year}`;
+};
+
 const honourKindLabels: Record<AthletePassportHonourKind, string> = {
   selection: "Sélection",
   team_title: "Titre collectif",
@@ -103,6 +108,17 @@ export function AthletePassportBasketballPreview({
       if (periodDifference !== 0) return periodDifference;
       return right.period.localeCompare(left.period, "fr");
     });
+  const project = data.sportingProject;
+  const hasSportingProject = Boolean(
+    project.availability
+    || project.soughtProjects
+    || project.education
+    || project.diploma
+    || project.languages
+    || project.source
+    || project.confirmedAt,
+  );
+  const hasMeasurements = data.wingspanCm !== null || data.standingReachCm !== null;
 
   return (
     <section className={styles.preview} aria-label={`Profil basket de ${data.athleteName}`}>
@@ -127,6 +143,60 @@ export function AthletePassportBasketballPreview({
         </div>
         <p className={styles.presentation}>{data.shortPresentation}</p>
       </div>
+
+      {hasSportingProject || hasMeasurements ? (
+        <section className={styles.profileDetails} aria-label="Compléments du profil basket">
+          {hasMeasurements ? (
+            <div className={styles.measurements}>
+              <h4>Mesures</h4>
+              <dl>
+                {data.wingspanCm !== null ? (
+                  <div>
+                    <dt>Envergure</dt>
+                    <dd>{data.wingspanCm} cm</dd>
+                  </div>
+                ) : null}
+                {data.standingReachCm !== null ? (
+                  <div>
+                    <dt>Portée debout</dt>
+                    <dd>{data.standingReachCm} cm</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
+          ) : null}
+          {hasSportingProject ? (
+            <div className={styles.sportingProject}>
+              <h4>Projet sportif</h4>
+              <dl>
+                {project.availability ? (
+                  <div><dt>Disponibilité</dt><dd>{project.availability}</dd></div>
+                ) : null}
+                {project.soughtProjects ? (
+                  <div><dt>Projets recherchés</dt><dd>{project.soughtProjects}</dd></div>
+                ) : null}
+                {project.education ? (
+                  <div><dt>Formation</dt><dd>{project.education}</dd></div>
+                ) : null}
+                {project.diploma ? (
+                  <div><dt>Diplôme obtenu ou prévu</dt><dd>{project.diploma}</dd></div>
+                ) : null}
+                {project.languages ? (
+                  <div><dt>Langues</dt><dd>{project.languages}</dd></div>
+                ) : null}
+              </dl>
+              {project.source || project.confirmedAt ? (
+                <p className={styles.projectProvenance}>
+                  {project.source ? <span>Source · {project.source}</span> : null}
+                  {project.confirmedAt ? (
+                    <span>Confirmé le {displayDate(project.confirmedAt)}</span>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {latestStatistics ? (
         <div className={styles.statistics} data-passport-statistics>
