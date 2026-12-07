@@ -1,4 +1,9 @@
-import type { AthletePassportData } from "@/types/athlete-passport";
+import type {
+  AthletePassportData,
+  AthletePassportHonour,
+  AthletePassportHonourKind,
+  AthletePassportSelectionParticipation,
+} from "@/types/athlete-passport";
 
 export class AthletePassportValidationError extends Error {}
 
@@ -21,6 +26,169 @@ const readText = (
   return text;
 };
 
+const readNullableText = (
+  value: unknown,
+  label: string,
+  maxLength: number,
+): string | null => {
+  if (value === null || value === undefined || value === "") return null;
+  return readText(value, label, maxLength);
+};
+
+const honourKinds = new Set<AthletePassportHonourKind>([
+  "selection",
+  "team_title",
+  "individual_distinction",
+]);
+
+const selectionParticipations = new Set<AthletePassportSelectionParticipation>([
+  "callup",
+  "participated",
+]);
+
+const validateHonour = (value: unknown, index: number): AthletePassportHonour => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new AthletePassportValidationError(`L’entrée de palmarès ${index + 1} est invalide.`);
+  }
+  const input = value as Record<string, unknown>;
+  const kind = input.kind;
+  if (typeof kind !== "string" || !honourKinds.has(kind as AthletePassportHonourKind)) {
+    throw new AthletePassportValidationError(`Le type de l’entrée ${index + 1} est invalide.`);
+  }
+  const status = input.status;
+  if (status !== "draft" && status !== "validated") {
+    throw new AthletePassportValidationError(`Le statut de l’entrée ${index + 1} est invalide.`);
+  }
+  const selectionParticipation = input.selectionParticipation === null
+    || input.selectionParticipation === undefined
+    || input.selectionParticipation === ""
+    ? null
+    : input.selectionParticipation;
+  if (
+    selectionParticipation !== null
+    && (
+      typeof selectionParticipation !== "string"
+      || !selectionParticipations.has(
+        selectionParticipation as AthletePassportSelectionParticipation,
+      )
+    )
+  ) {
+    throw new AthletePassportValidationError(
+      `La participation de l’entrée ${index + 1} est invalide.`,
+    );
+  }
+  const confirmedSelectionCount = input.confirmedSelectionCount === null
+    || input.confirmedSelectionCount === undefined
+    || input.confirmedSelectionCount === ""
+    ? null
+    : Number(input.confirmedSelectionCount);
+  if (
+    confirmedSelectionCount !== null
+    && (
+      !Number.isInteger(confirmedSelectionCount)
+      || confirmedSelectionCount < 1
+      || confirmedSelectionCount > 1000
+    )
+  ) {
+    throw new AthletePassportValidationError(
+      `Le nombre de sélections confirmées de l’entrée ${index + 1} est invalide.`,
+    );
+  }
+
+  const honour: AthletePassportHonour = {
+    id: readText(input.id, `L’identifiant de l’entrée ${index + 1}`, 100, true),
+    kind: kind as AthletePassportHonourKind,
+    period: readText(input.period, `L’année ou saison de l’entrée ${index + 1}`, 40),
+    teamSelection: readText(
+      input.teamSelection,
+      `L’équipe ou sélection de l’entrée ${index + 1}`,
+      200,
+    ),
+    category: readText(input.category, `La catégorie de l’entrée ${index + 1}`, 80),
+    competition: readText(
+      input.competition,
+      `La compétition de l’entrée ${index + 1}`,
+      200,
+    ),
+    fact: readText(input.fact, `Le fait précis de l’entrée ${index + 1}`, 600),
+    source: readText(input.source, `La source de l’entrée ${index + 1}`, 500),
+    status,
+    selectionParticipation:
+      selectionParticipation as AthletePassportSelectionParticipation | null,
+    confirmedSelectionCount,
+    sourceDistinctionId: readNullableText(
+      input.sourceDistinctionId,
+      `La distinction source de l’entrée ${index + 1}`,
+      100,
+    ),
+  };
+
+  if (honour.kind !== "selection") {
+    if (honour.selectionParticipation !== null || honour.confirmedSelectionCount !== null) {
+      throw new AthletePassportValidationError(
+        `La participation est réservée aux sélections pour l’entrée ${index + 1}.`,
+      );
+    }
+  } else {
+    if (honour.status === "validated" && honour.selectionParticipation === null) {
+      throw new AthletePassportValidationError(
+        `La convocation ou participation de l’entrée ${index + 1} doit être précisée.`,
+      );
+    }
+    if (
+      honour.selectionParticipation !== "participated"
+      && honour.confirmedSelectionCount !== null
+    ) {
+      throw new AthletePassportValidationError(
+        `Un nombre de sélections exige une participation effective pour l’entrée ${index + 1}.`,
+      );
+    }
+  }
+
+  if (honour.status === "validated") {
+    const required = [
+      honour.period,
+      honour.teamSelection,
+      honour.category,
+      honour.competition,
+      honour.fact,
+      honour.source,
+    ];
+    if (required.some((field) => !field)) {
+      throw new AthletePassportValidationError(
+        `Tous les champs de l’entrée validée ${index + 1} sont obligatoires.`,
+      );
+    }
+  }
+  return honour;
+};
+
+export const validateAthletePassportHonours = (
+  value: unknown,
+): AthletePassportHonour[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new AthletePassportValidationError("Les sélections et le palmarès sont invalides.");
+  }
+  if (value.length > 100) {
+    throw new AthletePassportValidationError(
+      "Le Player Passport ne peut pas contenir plus de 100 entrées de palmarès.",
+    );
+  }
+  const honours = value.map(validateHonour);
+  if (new Set(honours.map((honour) => honour.id)).size !== honours.length) {
+    throw new AthletePassportValidationError("Deux entrées de palmarès ont le même identifiant.");
+  }
+  const sourceIds = honours.flatMap((honour) =>
+    honour.sourceDistinctionId ? [honour.sourceDistinctionId] : []);
+  if (new Set(sourceIds).size !== sourceIds.length) {
+    throw new AthletePassportValidationError(
+      "Une distinction existante ne peut être réutilisée qu’une seule fois.",
+    );
+  }
+  return honours;
+};
+
 export const validateAthletePassportData = (value: unknown): AthletePassportData => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new AthletePassportValidationError("Les données du Player Passport sont invalides.");
@@ -37,6 +205,7 @@ export const validateAthletePassportData = (value: unknown): AthletePassportData
     positionDiscipline: readText(input.positionDiscipline, "Le poste ou la discipline", 200),
     shortPresentation: readText(input.shortPresentation, "La présentation courte", 1200),
     portraitUrl,
+    honours: validateAthletePassportHonours(input.honours),
   };
 };
 

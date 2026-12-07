@@ -329,6 +329,113 @@
   color: rgba(17, 16, 13, 0.4);
 }
 
+.honours {
+  padding: clamp(1.5rem, 4cqi, 2.5rem);
+  border-top: 1px solid rgba(17, 16, 13, 0.16);
+  background:
+    linear-gradient(150deg, rgba(242, 209, 61, 0.11), transparent 44%),
+    #ede8da;
+}
+
+.honoursList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.honour {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1rem;
+  border-top: 6px solid var(--passport-yellow);
+  background: rgba(255, 255, 255, 0.67);
+}
+
+.honourTopline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.honourTopline strong {
+  font: 900 1.15rem / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.honourTopline span {
+  color: rgba(17, 16, 13, 0.62);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.045em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.honour h5 {
+  margin: 0;
+  font: 900 clamp(1.2rem, 2.8cqi, 1.7rem) / 1.02 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+}
+
+.honourDetails {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.honourDetails div {
+  min-width: 0;
+}
+
+.honourDetails dt {
+  color: rgba(17, 16, 13, 0.55);
+  font-size: 0.61rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.honourDetails dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.selectionProof {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.selectionProof span,
+.selectionProof strong {
+  padding: 0.35rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 850;
+}
+
+.selectionProof span {
+  background: var(--passport-ink);
+  color: #fff;
+}
+
+.selectionProof strong {
+  background: var(--passport-yellow);
+}
+
+.honourSource {
+  margin: 0;
+  color: rgba(17, 16, 13, 0.62);
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 760px) {
   .hero {
     min-height: 0;
@@ -463,5 +570,17 @@
 
   .careerMetric {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .honours {
+    padding: 1.25rem;
+  }
+
+  .honoursList {
+    grid-template-columns: 1fr;
+  }
+
+  .honourDetails {
+    grid-template-columns: 1fr;
   }
 }

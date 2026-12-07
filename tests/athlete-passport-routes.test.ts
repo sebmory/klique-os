@@ -21,6 +21,7 @@ const passport: AthletePassportRecord = {
     positionDiscipline: "Meneur",
     shortPresentation: "Présentation privée.",
     portraitUrl: "https://example.test/portrait.jpg",
+    honours: [],
   },
   version: 1,
   createdByClerkUserId: "admin-session",
@@ -42,6 +43,7 @@ const eligible = {
     position: "Meneur",
     profilePortraitUrl: "https://example.test/portrait.jpg",
     adhesionDate: "2026-01-01",
+    palmares: "",
   },
   membership: {
     origin: "neon" as const,
@@ -67,6 +69,7 @@ const adminDependencies = (overrides: Record<string, unknown> = {}) => ({
   requireEligibleAthlete: vi.fn().mockResolvedValue(eligible),
   getPassport: vi.fn().mockResolvedValue(passport),
   getBasketballStats: vi.fn().mockResolvedValue([]),
+  getExistingDistinctions: vi.fn().mockResolvedValue([]),
   savePassport: vi.fn().mockResolvedValue({ status: "updated", passport }),
   ...overrides,
 });
@@ -112,6 +115,50 @@ describe("Athlete Passport private routes", () => {
     );
   });
 
+  it("returns reusable existing distinctions without exposing their workspace record", async () => {
+    const existingDistinction = {
+      id: "distinction-1",
+      workspaceId: "workspace-session",
+      athleteId: "athlete-session",
+      type: "Athlète KLIQUE du mois",
+      awardMonth: 10,
+      awardYear: 2026,
+      awardedAt: "2026-10-31T12:00:00.000Z",
+      description: "Distinction validée.",
+      createdAt: "2026-10-31T12:00:00.000Z",
+      updatedAt: "2026-10-31T12:00:00.000Z",
+    };
+    const getExistingDistinctions = vi.fn().mockResolvedValue([existingDistinction]);
+    const mocks = adminDependencies({
+      requireEligibleAthlete: vi.fn().mockResolvedValue({
+        ...eligible,
+        athlete: { ...eligible.athlete, palmares: "Championne régionale." },
+      }),
+      getExistingDistinctions,
+    });
+
+    const response = await createAdminAthletePassportHandlers(mocks).GET(
+      new Request("http://localhost/api/admin/athletes/athlete-session/passport"),
+      adminContext,
+    );
+    const body = await response.json();
+
+    expect(body.existingDistinctions).toEqual([{
+      id: "distinction-1",
+      type: "Athlète KLIQUE du mois",
+      awardMonth: 10,
+      awardYear: 2026,
+      description: "Distinction validée.",
+    }]);
+    expect(body.existingDistinctions[0]).not.toHaveProperty("workspaceId");
+    expect(body.existingDistinctions[0]).not.toHaveProperty("athleteId");
+    expect(body.existingPalmares).toBe("Championne régionale.");
+    expect(getExistingDistinctions).toHaveBeenCalledWith(
+      "athlete-session",
+      "workspace-session",
+    );
+  });
+
   it("saves through the Admin route and returns a private DTO without author or workspace fields", async () => {
     const mocks = adminDependencies();
     const request = new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
@@ -130,6 +177,51 @@ describe("Athlete Passport private routes", () => {
     expect(body.passport).not.toHaveProperty("athleteId");
     expect(body.passport).not.toHaveProperty("createdByClerkUserId");
     expect(body.passport).not.toHaveProperty("updatedByClerkUserId");
+  });
+
+  it("refuses an existing distinction reference outside the athlete workspace", async () => {
+    const getExistingDistinctions = vi.fn().mockResolvedValue([]);
+    const savePassport = vi.fn();
+    const mocks = adminDependencies({ getExistingDistinctions, savePassport });
+    const request = new Request("http://localhost/api/admin/athletes/athlete-session/passport", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: 1,
+        data: {
+          ...passport.data,
+          honours: [{
+            id: "honour-1",
+            kind: "individual_distinction",
+            period: "2026",
+            teamSelection: "KLIQUE BC",
+            category: "Senior",
+            competition: "Distinctions KLIQUE",
+            fact: "Distinction validée.",
+            source: "Distinction KLIQUE existante",
+            status: "validated",
+            selectionParticipation: null,
+            confirmedSelectionCount: null,
+            sourceDistinctionId: "another-athlete-distinction",
+          }],
+        },
+      }),
+    });
+
+    const response = await createAdminAthletePassportHandlers(mocks).PUT(
+      request,
+      adminContext,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: "Une distinction réutilisée n’appartient pas à cet athlète dans ce workspace.",
+    });
+    expect(getExistingDistinctions).toHaveBeenCalledWith(
+      "athlete-session",
+      "workspace-session",
+    );
+    expect(savePassport).not.toHaveBeenCalled();
   });
 
   it.each([

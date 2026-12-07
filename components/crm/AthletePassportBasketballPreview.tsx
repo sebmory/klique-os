@@ -3,6 +3,8 @@ import type {
   AthletePassportBasketballCareerValue,
   AthletePassportBasketballStats,
   AthletePassportData,
+  AthletePassportHonour,
+  AthletePassportHonourKind,
 } from "@/types/athlete-passport";
 
 const initials = (name: string): string =>
@@ -40,6 +42,17 @@ export const basketballPositionLabel = (
 
 const displaySeason = (season: string): string =>
   season.replace(/(\d{4})-(\d{4})/, "$1–$2");
+
+const honourKindLabels: Record<AthletePassportHonourKind, string> = {
+  selection: "Sélection",
+  team_title: "Titre collectif",
+  individual_distinction: "Distinction individuelle",
+};
+
+const honourPeriodRank = (honour: AthletePassportHonour): number => {
+  const years = honour.period.match(/\d{4}/g)?.map(Number) ?? [];
+  return years.length > 0 ? Math.max(...years) : 0;
+};
 
 function CareerMetric({
   value,
@@ -83,6 +96,13 @@ export function AthletePassportBasketballPreview({
         )
       : latestStatistics.stats
     : [];
+  const validatedHonours = data.honours
+    .filter((honour) => honour.status === "validated")
+    .sort((left, right) => {
+      const periodDifference = honourPeriodRank(right) - honourPeriodRank(left);
+      if (periodDifference !== 0) return periodDifference;
+      return right.period.localeCompare(left.period, "fr");
+    });
 
   return (
     <section className={styles.preview} aria-label={`Profil basket de ${data.athleteName}`}>
@@ -216,6 +236,64 @@ export function AthletePassportBasketballPreview({
                 ))}
               </tbody>
             </table>
+          </div>
+        </section>
+      ) : null}
+
+      {validatedHonours.length > 0 ? (
+        <section className={styles.honours} aria-labelledby="basketball-honours-title">
+          <div className={styles.careerHeading}>
+            <p className={styles.careerNumber}>Fiche 03</p>
+            <div>
+              <h4 id="basketball-honours-title">Sélections et palmarès</h4>
+              <p>Faits validés et sourcés, du plus récent au plus ancien.</p>
+            </div>
+          </div>
+          <div className={styles.honoursList}>
+            {validatedHonours.map((honour) => (
+              <article className={styles.honour} key={honour.id}>
+                <div className={styles.honourTopline}>
+                  <strong>{honour.period}</strong>
+                  <span>{honourKindLabels[honour.kind]}</span>
+                </div>
+                <h5>{honour.fact}</h5>
+                <dl className={styles.honourDetails}>
+                  <div>
+                    <dt>Équipe / sélection</dt>
+                    <dd>{honour.teamSelection}</dd>
+                  </div>
+                  <div>
+                    <dt>Catégorie</dt>
+                    <dd>{honour.category}</dd>
+                  </div>
+                  <div>
+                    <dt>Compétition</dt>
+                    <dd>{honour.competition}</dd>
+                  </div>
+                </dl>
+                {honour.kind === "selection" && honour.selectionParticipation ? (
+                  <div className={styles.selectionProof}>
+                    <span>
+                      {honour.selectionParticipation === "participated"
+                        ? "Participation effective"
+                        : "Convocation"}
+                    </span>
+                    {honour.selectionParticipation === "participated"
+                    && honour.confirmedSelectionCount !== null ? (
+                        <strong>
+                          {honour.confirmedSelectionCount}{" "}
+                          {honour.confirmedSelectionCount === 1
+                            ? "sélection confirmée"
+                            : "sélections confirmées"}
+                        </strong>
+                      ) : null}
+                  </div>
+                ) : null}
+                <p className={styles.honourSource}>
+                  <strong>Source</strong> · {honour.source}
+                </p>
+              </article>
+            ))}
           </div>
         </section>
       ) : null}

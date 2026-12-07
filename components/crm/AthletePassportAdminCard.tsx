@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import { AthletePassportHonoursEditor } from "@/components/crm/AthletePassportHonoursEditor";
 import type {
   AthletePassportBasketballStats,
   AthletePassportData,
+  AthletePassportExistingDistinction,
   AthletePassportPrivateDto,
 } from "@/types/athlete-passport";
 
@@ -13,6 +15,8 @@ type PassportPayload = {
   passport?: AthletePassportPrivateDto | null;
   prefill?: AthletePassportData;
   basketballStats?: AthletePassportBasketballStats[];
+  existingDistinctions?: AthletePassportExistingDistinction[];
+  existingPalmares?: string;
   error?: string;
   code?: string;
 };
@@ -24,6 +28,7 @@ const emptyData: AthletePassportData = {
   positionDiscipline: "",
   shortPresentation: "",
   portraitUrl: null,
+  honours: [],
 };
 
 const fieldStyle = {
@@ -52,6 +57,10 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [basketballStats, setBasketballStats] = useState<AthletePassportBasketballStats[]>([]);
+  const [existingDistinctions, setExistingDistinctions] = useState<
+    AthletePassportExistingDistinction[]
+  >([]);
+  const [existingPalmares, setExistingPalmares] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const endpoint = `/api/admin/athletes/${encodeURIComponent(athleteId)}/passport`;
@@ -70,6 +79,8 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
         setPassport(loadedPassport);
         setData(loadedPassport?.data ?? payload.prefill ?? emptyData);
         setBasketballStats(payload.basketballStats ?? []);
+        setExistingDistinctions(payload.existingDistinctions ?? []);
+        setExistingPalmares(payload.existingPalmares ?? "");
         setPreviewOpen(false);
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Impossible de charger le Player Passport.");
@@ -196,6 +207,18 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
               {data.portraitUrl ? "Portrait CRM référencé automatiquement." : "Aucun portrait CRM disponible."}
             </span>
           </div>
+
+          {/\bbasket(?:ball)?\b/i.test(data.sport) ? (
+            <AthletePassportHonoursEditor
+              honours={data.honours}
+              existingDistinctions={existingDistinctions}
+              existingPalmares={existingPalmares}
+              onChange={(honours) => {
+                setSaved(false);
+                setData((current) => ({ ...current, honours }));
+              }}
+            />
+          ) : null}
 
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
             <button

@@ -18,6 +18,7 @@ const savedBasketballPassport: AthletePassportData = {
   positionDiscipline: "3,4,5",
   shortPresentation: "Une joueuse engagée, intense et tournée vers le collectif.",
   portraitUrl: "https://example.test/portrait.jpg",
+  honours: [],
 };
 
 const verifiedPerformance = (

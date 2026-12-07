@@ -5,6 +5,10 @@ const migration = readFileSync(
   "db/migrations/20261207_athlete_passports_v1.sql",
   "utf8",
 ).replace(/\s+/g, " ");
+const honoursMigration = readFileSync(
+  "db/migrations/20261207_athlete_passport_honours_v2.sql",
+  "utf8",
+).replace(/\s+/g, " ");
 
 describe("Athlete Passport schema", () => {
   it("creates one private versioned draft per workspace athlete", () => {
@@ -33,5 +37,14 @@ describe("Athlete Passport schema", () => {
     expect(migration).not.toContain("share_token");
     expect(migration).not.toContain("agent_id");
     expect(migration).not.toContain("published");
+  });
+
+  it("adds structured private honours without changing Passport identity", () => {
+    expect(honoursMigration).toContain(
+      "ADD COLUMN IF NOT EXISTS honours JSONB NOT NULL DEFAULT '[]'::jsonb",
+    );
+    expect(honoursMigration).toContain("CHECK (jsonb_typeof(honours) = 'array')");
+    expect(honoursMigration).not.toContain("share_token");
+    expect(honoursMigration).not.toContain("published");
   });
 });

@@ -1,3 +1,35 @@
+export type AthletePassportHonourKind =
+  | "selection"
+  | "team_title"
+  | "individual_distinction";
+
+export type AthletePassportSelectionParticipation =
+  | "callup"
+  | "participated";
+
+export type AthletePassportHonour = {
+  id: string;
+  kind: AthletePassportHonourKind;
+  period: string;
+  teamSelection: string;
+  category: string;
+  competition: string;
+  fact: string;
+  source: string;
+  status: "draft" | "validated";
+  selectionParticipation: AthletePassportSelectionParticipation | null;
+  confirmedSelectionCount: number | null;
+  sourceDistinctionId: string | null;
+};
+
+export type AthletePassportExistingDistinction = {
+  id: string;
+  type: string;
+  awardMonth: number;
+  awardYear: number;
+  description: string | null;
+};
+
 export type AthletePassportData = {
   athleteName: string;
   sport: string;
@@ -5,6 +37,7 @@ export type AthletePassportData = {
   positionDiscipline: string;
   shortPresentation: string;
   portraitUrl: string | null;
+  honours: AthletePassportHonour[];
 };
 
 export type AthletePassportRecord = {

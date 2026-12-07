@@ -3,6 +3,10 @@ import {
   type EligiblePassportAthlete,
 } from "@/lib/athlete-passports/access";
 import {
+  listAthleteDistinctions,
+  type AthleteDistinctionRecord,
+} from "@/lib/athlete-distinctions/service";
+import {
   athletePassportErrorResponse,
   athletePassportPrivateJson,
 } from "@/lib/athlete-passports/http";
@@ -13,6 +17,7 @@ import {
 } from "@/lib/athlete-passports/repository";
 import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
 import {
+  AthletePassportValidationError,
   validateAthletePassportData,
   validateExpectedPassportVersion,
 } from "@/lib/athlete-passports/validation";
@@ -20,6 +25,7 @@ import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
 import type {
   AthletePassportBasketballStats,
   AthletePassportData,
+  AthletePassportExistingDistinction,
   AthletePassportRecord,
 } from "@/types/athlete-passport";
 import type { NextResponse } from "next/server";
@@ -46,6 +52,10 @@ type HandlerDependencies = {
     workspaceId: string,
     athleteId: string,
   ) => Promise<AthletePassportBasketballStats[]>;
+  getExistingDistinctions: (
+    athleteId: string,
+    workspaceId: string,
+  ) => Promise<AthleteDistinctionRecord[]>;
   savePassport: (input: {
     workspaceId: string;
     athleteId: string;
@@ -69,6 +79,7 @@ const defaultDependencies: HandlerDependencies = {
   requireEligibleAthlete: requireEligiblePassportAthlete,
   getPassport: AthletePassportRepository.get,
   getBasketballStats: AthletePassportBasketballStatsRepository.list,
+  getExistingDistinctions: listAthleteDistinctions,
   savePassport: AthletePassportRepository.save,
 };
 
@@ -112,6 +123,17 @@ const buildPrefill = (eligible: EligiblePassportAthlete): AthletePassportData =>
   positionDiscipline: eligible.athlete.position.trim(),
   shortPresentation: "",
   portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,
+  honours: [],
+});
+
+const toExistingDistinction = (
+  distinction: AthleteDistinctionRecord,
+): AthletePassportExistingDistinction => ({
+  id: distinction.id,
+  type: distinction.type,
+  awardMonth: distinction.awardMonth,
+  awardYear: distinction.awardYear,
+  description: distinction.description,
 });
 
 const isBasketballPassport = (data: AthletePassportData): boolean =>
@@ -129,10 +151,16 @@ export const createAdminAthletePassportHandlers = (
         authorization.access.workspaceId,
         athleteId,
       );
-      const passport = await dependencies.getPassport(
-        authorization.access.workspaceId,
-        eligible.athleteId,
-      );
+      const [passport, existingDistinctions] = await Promise.all([
+        dependencies.getPassport(
+          authorization.access.workspaceId,
+          eligible.athleteId,
+        ),
+        dependencies.getExistingDistinctions(
+          eligible.athleteId,
+          authorization.access.workspaceId,
+        ),
+      ]);
       const basketballStats = passport && isBasketballPassport(passport.data)
         ? await dependencies.getBasketballStats(
             authorization.access.workspaceId,
@@ -144,6 +172,8 @@ export const createAdminAthletePassportHandlers = (
         passport: passport ? toAthletePassportPrivateDto(passport) : null,
         prefill: buildPrefill(eligible),
         basketballStats,
+        existingDistinctions: existingDistinctions.map(toExistingDistinction),
+        existingPalmares: eligible.athlete.palmares.trim(),
       });
     } catch (error) {
       return athletePassportErrorResponse(error);
@@ -161,6 +191,20 @@ export const createAdminAthletePassportHandlers = (
       );
       const body = await request.json() as Record<string, unknown>;
       const submittedData = validateAthletePassportData(body.data);
+      const sourceDistinctionIds = submittedData.honours.flatMap((honour) =>
+        honour.sourceDistinctionId ? [honour.sourceDistinctionId] : []);
+      if (sourceDistinctionIds.length > 0) {
+        const existingDistinctions = await dependencies.getExistingDistinctions(
+          eligible.athleteId,
+          authorization.access.workspaceId,
+        );
+        const allowedIds = new Set(existingDistinctions.map((distinction) => distinction.id));
+        if (sourceDistinctionIds.some((id) => !allowedIds.has(id))) {
+          throw new AthletePassportValidationError(
+            "Une distinction réutilisée n’appartient pas à cet athlète dans ce workspace.",
+          );
+        }
+      }
       const data: AthletePassportData = {
         ...submittedData,
         portraitUrl: eligible.athlete.profilePortraitUrl?.trim() || null,

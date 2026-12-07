@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createContentStorageClient } from "@/lib/content-storage/db";
+import { validateAthletePassportHonours } from "@/lib/athlete-passports/validation";
 import type {
   AthletePassportData,
   AthletePassportPrivateDto,
@@ -18,6 +19,7 @@ type AthletePassportRow = {
   position_discipline: string;
   short_presentation: string;
   portrait_url: string | null;
+  honours: unknown;
   version: number;
   created_by_clerk_user_id: string;
   updated_by_clerk_user_id: string;
@@ -28,6 +30,7 @@ type AthletePassportRow = {
 const passportColumns = `
   id, workspace_id, athlete_id, status, visibility,
   athlete_name, sport, club_team, position_discipline, short_presentation, portrait_url,
+  honours,
   version, created_by_clerk_user_id, updated_by_clerk_user_id, created_at, updated_at
 `;
 
@@ -50,6 +53,9 @@ const mapPassport = (row: AthletePassportRow): AthletePassportRecord => ({
     positionDiscipline: row.position_discipline,
     shortPresentation: row.short_presentation,
     portraitUrl: row.portrait_url,
+    honours: validateAthletePassportHonours(
+      typeof row.honours === "string" ? JSON.parse(row.honours) : row.honours,
+    ),
   },
   version: Number(row.version),
   createdByClerkUserId: row.created_by_clerk_user_id,
@@ -100,11 +106,13 @@ export const AthletePassportRepository = {
         INSERT INTO athlete_passports (
           id, workspace_id, athlete_id, status, visibility,
           athlete_name, sport, club_team, position_discipline, short_presentation, portrait_url,
+          honours,
           version, created_by_clerk_user_id, updated_by_clerk_user_id
         ) VALUES (
           $1::uuid, $2, $3, 'draft', 'private',
           $4, $5, $6, $7, $8, $9,
-          1, $10, $10
+          $10::jsonb,
+          1, $11, $11
         )
         ON CONFLICT (workspace_id, athlete_id) DO NOTHING
         RETURNING ${passportColumns}
@@ -118,6 +126,7 @@ export const AthletePassportRepository = {
         input.data.positionDiscipline,
         input.data.shortPresentation,
         input.data.portraitUrl,
+        JSON.stringify(input.data.honours),
         input.actorClerkUserId,
       ]) as AthletePassportRow[];
       if (rows[0]) return { status: "created", passport: mapPassport(rows[0]) };
@@ -130,12 +139,13 @@ export const AthletePassportRepository = {
             position_discipline = $4,
             short_presentation = $5,
             portrait_url = $6,
-            version = $7 + 1,
-            updated_by_clerk_user_id = $8,
+            honours = $7::jsonb,
+            version = $8 + 1,
+            updated_by_clerk_user_id = $9,
             updated_at = NOW()
-        WHERE workspace_id = $9
-          AND athlete_id = $10
-          AND version = $7
+        WHERE workspace_id = $10
+          AND athlete_id = $11
+          AND version = $8
         RETURNING ${passportColumns}
       `, [
         input.data.athleteName,
@@ -144,6 +154,7 @@ export const AthletePassportRepository = {
         input.data.positionDiscipline,
         input.data.shortPresentation,
         input.data.portraitUrl,
+        JSON.stringify(input.data.honours),
         input.expectedVersion,
         input.actorClerkUserId,
         input.workspaceId,
