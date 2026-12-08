@@ -3,11 +3,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import { downloadBasketballPerformanceChartsPng } from "@/lib/athlete-passports/basketball-performance-export";
 import type {
   AthletePassportBasketballCareerValue,
   AthletePassportBasketballStats,
   AthletePassportData,
 } from "@/types/athlete-passport";
+
+vi.mock("@/lib/athlete-passports/basketball-performance-export", () => ({
+  downloadBasketballPerformanceChartsPng: vi.fn().mockResolvedValue(undefined),
+}));
 
 const data: AthletePassportData = {
   athleteName: "Mila Benjak",
@@ -237,6 +242,51 @@ describe("basketball Passport competition navigation", () => {
     expect(container.textContent).toContain("Lionnes de Genève");
     expect(container.textContent).toContain("58 pts · 5 matchs");
     expect(container.textContent).toContain("PNG de la fiche Carrière");
+    expect(container.textContent).toContain("Exporter les graphiques en PNG");
+    expect(container.querySelectorAll(
+      'figure[aria-label^="Points match par match"] button',
+    )).toHaveLength(5);
+    expect(container.textContent).toContain("Meilleure marque documentée");
+    expect(container.textContent).toContain("18 points");
+    expect(container.textContent).toContain(
+      "Repère documenté, pas un record de carrière complet.",
+    );
+
+    const rivaMatch = container.querySelector(
+      'button[aria-label*="Riva Basket"][aria-label*="12 points"]',
+    );
+    expect(rivaMatch).toBeInstanceOf(HTMLButtonElement);
+    await act(async () => {
+      (rivaMatch as HTMLButtonElement).click();
+    });
+    expect(container.querySelector(
+      'li[data-game-id="game-3"][data-selected="true"]',
+    )).not.toBeNull();
+    expect(rivaMatch?.getAttribute("aria-pressed")).toBe("true");
+
+    await clickButton(container, "Exporter les graphiques en PNG");
+    expect(downloadBasketballPerformanceChartsPng).toHaveBeenCalledWith(
+      expect.objectContaining({
+        athleteName: "Mila Benjak",
+        competition: "NLB Women",
+        season: "2026–2027",
+        currentSeason: true,
+        coverageLabel: "5 matchs officiels",
+        establishedParticipationCount: 5,
+        documentedScoringCount: 5,
+        evolution: expect.arrayContaining([
+          expect.objectContaining({ season: "2026–2027", selected: true }),
+          expect.objectContaining({ season: "2025–2026", selected: false }),
+        ]),
+        matches: expect.arrayContaining([
+          expect.objectContaining({
+            gameId: "game-1",
+            opponent: "Lionnes de Genève",
+            points: 18,
+          }),
+        ]),
+      }),
+    );
 
     const seasonSelect = container.querySelectorAll("select")[1] as HTMLSelectElement;
     await act(async () => {

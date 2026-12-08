@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AthletePassportBasketballPreview,
   basketballPassportCurrentCompetitions,
+  basketballPassportDocumentedScoring,
   basketballPassportIsCurrentSeason,
   basketballPassportPointsChartData,
   basketballPassportSeasonLabel,
@@ -13,7 +14,10 @@ import {
   parseVerifiedBasketballPerformance,
   type VerifiedBasketballPerformance,
 } from "@/lib/athlete-passports/basketball-stats";
-import type { AthletePassportData } from "@/types/athlete-passport";
+import type {
+  AthletePassportBasketballStats,
+  AthletePassportData,
+} from "@/types/athlete-passport";
 
 const savedBasketballPassport: AthletePassportData = {
   athleteName: "Alex Exemple",
@@ -38,6 +42,69 @@ const savedBasketballPassport: AthletePassportData = {
 };
 
 describe("basketball Passport seasons", () => {
+  it("orders established games and keeps ties, zero and missing points distinct", () => {
+    const summary: AthletePassportBasketballStats = {
+      season: "2026/2027",
+      club: "KLIQUE BC",
+      competition: "NLB Women",
+      coverage: "official_season",
+      coverageLabel: "4 matchs officiels",
+      summary: "",
+      stats: [],
+      career: {
+        games: 4,
+        minutes: null,
+        points: { total: "24", average: "6" },
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoals: null,
+      },
+      gameDetails: {
+        establishedParticipationCount: 4,
+        namedWithoutEstablishedParticipationCount: 0,
+        games: [{
+          gameId: "missing",
+          date: "2026-10-20",
+          opponent: "Club D",
+          side: "away",
+          points: null,
+        }, {
+          gameId: "tie-two",
+          date: "2026-10-15",
+          opponent: "Club C",
+          side: "home",
+          points: 12,
+        }, {
+          gameId: "zero",
+          date: "2026-10-01",
+          opponent: "Club A",
+          side: "home",
+          points: 0,
+        }, {
+          gameId: "tie-one",
+          date: "2026-10-08",
+          opponent: "Club B",
+          side: "away",
+          points: 12,
+        }],
+      },
+    };
+
+    expect(basketballPassportDocumentedScoring(summary)).toMatchObject({
+      games: [
+        { gameId: "zero", points: 0 },
+        { gameId: "tie-one", points: 12 },
+        { gameId: "tie-two", points: 12 },
+        { gameId: "missing", points: null },
+      ],
+      documentedCount: 3,
+      bestPoints: 12,
+      bestGames: [{ gameId: "tie-one" }, { gameId: "tie-two" }],
+    });
+  });
+
   it("normalizes official season separators and marks only the active season", () => {
     expect(basketballPassportSeasonLabel("2026/2027")).toBe("2026–2027");
     expect(basketballPassportIsCurrentSeason(
