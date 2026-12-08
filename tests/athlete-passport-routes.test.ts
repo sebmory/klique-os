@@ -401,6 +401,7 @@ describe("Athlete Passport private routes", () => {
   it("resolves athlete ownership only from the active server session", async () => {
     const requireEligibleAthlete = vi.fn().mockResolvedValue(eligible);
     const getPassport = vi.fn().mockResolvedValue(passport);
+    const getBasketballStats = vi.fn().mockResolvedValue([]);
     const handlers = createAthletePassportHandlers({
       getAccess: vi.fn().mockResolvedValue({
         role: "athlete",
@@ -410,6 +411,7 @@ describe("Athlete Passport private routes", () => {
       }),
       requireEligibleAthlete,
       getPassport,
+      getBasketballStats,
     });
 
     const response = await handlers.GET(new Request(
@@ -419,6 +421,17 @@ describe("Athlete Passport private routes", () => {
     expect(response.status).toBe(200);
     expect(requireEligibleAthlete).toHaveBeenCalledWith("workspace-session", "athlete-session");
     expect(getPassport).toHaveBeenCalledWith("workspace-session", "athlete-session");
+    expect(getBasketballStats).toHaveBeenCalledWith("workspace-session", "athlete-session");
+    expect(await response.json()).toMatchObject({
+      basketballStats: [],
+      projectReference: {
+        objective: "Intégrer un projet compétitif.",
+        longTerm: "Évoluer au niveau professionnel.",
+        desiredAreas: "Projet universitaire",
+        heightWeight: "178 cm / 68 kg",
+        birthDate: "2008-03-13",
+      },
+    });
   });
 
   it("refuses partner access before reading any Passport", async () => {
@@ -432,6 +445,7 @@ describe("Athlete Passport private routes", () => {
       }),
       requireEligibleAthlete: vi.fn(),
       getPassport,
+      getBasketballStats: vi.fn(),
     }).GET(new Request("http://localhost/api/athlete/passport"));
 
     expect(response.status).toBe(403);

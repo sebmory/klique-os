@@ -1,10 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AthletePassportPrivateDto } from "@/types/athlete-passport";
+import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import type {
+  AthletePassportBasketballStats,
+  AthletePassportCrmProjectReference,
+  AthletePassportPrivateDto,
+} from "@/types/athlete-passport";
 
 type PassportPayload = {
   passport?: AthletePassportPrivateDto | null;
+  basketballStats?: AthletePassportBasketballStats[];
+  projectReference?: AthletePassportCrmProjectReference;
   error?: string;
 };
 
@@ -14,6 +21,15 @@ export function AthletePassportSelfCard() {
   const [passport, setPassport] = useState<AthletePassportPrivateDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [basketballStats, setBasketballStats] = useState<AthletePassportBasketballStats[]>([]);
+  const [projectReference, setProjectReference] = useState<AthletePassportCrmProjectReference>({
+    objective: "",
+    longTerm: "",
+    desiredAreas: "",
+    heightWeight: "",
+    birthDate: "",
+  });
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -25,7 +41,11 @@ export function AthletePassportSelfCard() {
         });
         const payload = await response.json() as PassportPayload;
         if (!response.ok) throw new Error(payload.error || "Impossible de charger ton Player Passport.");
-        if (active) setPassport(payload.passport ?? null);
+        if (active) {
+          setPassport(payload.passport ?? null);
+          setBasketballStats(payload.basketballStats ?? []);
+          if (payload.projectReference) setProjectReference(payload.projectReference);
+        }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Impossible de charger ton Player Passport.");
       } finally {
@@ -72,8 +92,25 @@ export function AthletePassportSelfCard() {
               <div><dt style={{ color: "#6b7280", fontSize: "0.76rem", fontWeight: 800 }}>Club / équipe</dt><dd style={{ margin: "0.1rem 0 0", color: "#111827" }}>{value(passport.data.clubTeam)}</dd></div>
               <div><dt style={{ color: "#6b7280", fontSize: "0.76rem", fontWeight: 800 }}>Présentation</dt><dd style={{ margin: "0.1rem 0 0", color: "#111827", whiteSpace: "pre-wrap" }}>{value(passport.data.shortPresentation)}</dd></div>
             </dl>
+            {/\bbasket(?:ball)?\b/i.test(passport.data.sport) ? (
+              <button
+                type="button"
+                onClick={() => setViewerOpen(true)}
+                style={{ justifySelf: "start" }}
+              >
+                Ouvrir mon Player Passport
+              </button>
+            ) : null}
           </div>
         </div>
+      ) : null}
+      {passport && viewerOpen ? (
+        <AthletePassportBasketballPreview
+          data={passport.data}
+          statistics={basketballStats}
+          crmReference={projectReference}
+          onClose={() => setViewerOpen(false)}
+        />
       ) : null}
     </section>
   );

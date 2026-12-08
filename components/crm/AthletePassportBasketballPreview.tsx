@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import styles from "@/components/crm/AthletePassportBasketballPreview.module.css";
 import type {
   AthletePassportBasketballCareerValue,
@@ -75,33 +75,20 @@ const chunk = <Item,>(items: Item[], size: number): Item[][] => {
   return chunks;
 };
 
-const splitText = (value: string, maxLength: number): string[] => {
-  const text = value.trim();
-  if (!text) return [];
-  const parts: string[] = [];
-  let remaining = text;
-  while (remaining.length > maxLength) {
-    const candidate = remaining.slice(0, maxLength + 1);
-    const boundary = Math.max(candidate.lastIndexOf("\n"), candidate.lastIndexOf(" "));
-    const splitAt = boundary > maxLength * 0.6 ? boundary : maxLength;
-    parts.push(remaining.slice(0, splitAt).trim());
-    remaining = remaining.slice(splitAt).trim();
-  }
-  if (remaining) parts.push(remaining);
-  return parts;
-};
-
-const careerMetricText = (
-  value: AthletePassportBasketballCareerValue | null,
-): string | null => {
-  if (!value) return null;
-  return value.average ? `${value.total} · moy. ${value.average}` : value.total;
-};
-
 type HonourPageItem = {
   honour: AthletePassportHonour;
 };
-type CareerMetric = [label: string, value: string];
+type CareerMetric = {
+  label: string;
+  total: string;
+  average: string | null;
+};
+
+type CareerPage = {
+  season: string;
+  summaries: AthletePassportBasketballStats[];
+  continuation: boolean;
+};
 
 const emptyCrmReference: AthletePassportCrmProjectReference = {
   objective: "",
@@ -203,34 +190,59 @@ const paginateHonours = (honours: AthletePassportHonour[]): HonourPageItem[][] =
   return pages;
 };
 
-const careerMetrics = (summary: AthletePassportBasketballStats): CareerMetric[] => [
-  ["Matchs", String(summary.career.games)],
-  ["Minutes", careerMetricText(summary.career.minutes)],
-  ["Points", careerMetricText(summary.career.points)],
-  ["Rebonds", careerMetricText(summary.career.rebounds)],
-  ["Passes", careerMetricText(summary.career.assists)],
-  ["Interceptions", careerMetricText(summary.career.steals)],
-  ["Contres", careerMetricText(summary.career.blocks)],
-  ["Tirs", careerMetricText(summary.career.fieldGoals)],
-].filter((metric): metric is CareerMetric => Boolean(metric[1]));
+const careerMetric = (
+  label: string,
+  value: AthletePassportBasketballCareerValue | null,
+): CareerMetric | null => value
+  ? { label, total: value.total, average: value.average }
+  : null;
 
-const careerKeyMetric = (
-  summary: AthletePassportBasketballStats,
-): CareerMetric => {
-  const preferred = [
-    ["Points", summary.career.points],
-    ["Minutes", summary.career.minutes],
-    ["Rebonds", summary.career.rebounds],
-    ["Passes", summary.career.assists],
-  ] as const;
-  for (const [label, value] of preferred) {
-    if (!value) continue;
-    if (label === "Points" && summary.career.games === 1) {
-      return [label, value.total];
-    }
-    return [label, careerMetricText(value) ?? value.total];
+const careerMetrics = (summary: AthletePassportBasketballStats): CareerMetric[] => [
+  { label: "Matchs", total: String(summary.career.games), average: null },
+  careerMetric("Minutes", summary.career.minutes),
+  careerMetric("Points", summary.career.points),
+  careerMetric("Rebonds", summary.career.rebounds),
+  careerMetric("Passes", summary.career.assists),
+  careerMetric("Interceptions", summary.career.steals),
+  careerMetric("Contres", summary.career.blocks),
+  careerMetric("Tirs", summary.career.fieldGoals),
+].filter((metric): metric is CareerMetric => metric !== null);
+
+const paginateCareer = (
+  statistics: AthletePassportBasketballStats[],
+): CareerPage[] => {
+  const seasons = new Map<string, AthletePassportBasketballStats[]>();
+  for (const summary of statistics) {
+    seasons.set(summary.season, [...(seasons.get(summary.season) ?? []), summary]);
   }
-  return ["Matchs", String(summary.career.games)];
+  const pages: CareerPage[] = [];
+  for (const [season, summaries] of seasons) {
+    let pageSummaries: AthletePassportBasketballStats[] = [];
+    let pageWeight = 0;
+    for (const summary of summaries) {
+      const metricCount = careerMetrics(summary).length;
+      const summaryWeight = 5 + Math.ceil(metricCount * 1.1);
+      if (pageSummaries.length > 0 && pageWeight + summaryWeight > 20) {
+        pages.push({
+          season,
+          summaries: pageSummaries,
+          continuation: pages.some((page) => page.season === season),
+        });
+        pageSummaries = [];
+        pageWeight = 0;
+      }
+      pageSummaries.push(summary);
+      pageWeight += summaryWeight;
+    }
+    if (pageSummaries.length > 0) {
+      pages.push({
+        season,
+        summaries: pageSummaries,
+        continuation: pages.some((page) => page.season === season),
+      });
+    }
+  }
+  return pages;
 };
 
 function Sheet({
@@ -389,70 +401,44 @@ function ProjectPage({
   );
 }
 
-function CareerSinglePage({
-  summary,
-}: {
-  summary: AthletePassportBasketballStats;
-}) {
-  const [keyLabel, keyValue] = careerKeyMetric(summary);
-  const secondaryMetrics = careerMetrics(summary)
-    .filter(([label]) => label !== keyLabel && label !== "Matchs");
-  return (
-    <div className={styles.careerPage}>
-      <p className={styles.pageEyebrow}>Parcours documenté</p>
-      <h3>Carrière</h3>
-      <section className={styles.careerFeature}>
-        <h4>{summary.club}</h4>
-        <p>{summary.competition}</p>
-        <div className={styles.careerKeyMetric}>
-          <strong>{keyValue}</strong>
-          <span>{keyLabel}</span>
-        </div>
-        <p className={styles.careerCoverage}>
-          Sur {summary.coverageLabel} · {summary.competition} · {displaySeason(summary.season)}
-        </p>
-        {secondaryMetrics.length > 0 ? (
-          <dl className={styles.careerFeatureMetrics}>
-            {secondaryMetrics.map(([label, value]) => (
-              <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-            ))}
-          </dl>
-        ) : null}
-      </section>
-    </div>
-  );
-}
-
-function CareerTablePage({
+function CareerSeasonPage({
+  season,
   summaries,
+  continuation,
 }: {
+  season: string;
   summaries: AthletePassportBasketballStats[];
+  continuation: boolean;
 }) {
   return (
     <div className={styles.careerPage}>
-      <p className={styles.pageEyebrow}>Parcours documenté</p>
-      <h3>Carrière</h3>
-      <div className={styles.careerTable}>
-        <div className={styles.careerTableHeader} aria-hidden="true">
-          <span>Saison</span>
-          <span>Club et compétition</span>
-          <span>Couverture</span>
-          <span>Chiffres</span>
-        </div>
+      <p className={styles.pageEyebrow}>
+        {continuation ? "Parcours documenté · suite" : "Parcours documenté"}
+      </p>
+      <div className={styles.careerHeading}>
+        <h3>Carrière</h3>
+        <strong>{displaySeason(season)}</strong>
+      </div>
+      <div className={styles.careerSeason}>
         {summaries.map((summary) => (
           <section
-            className={styles.careerTableRow}
+            className={styles.careerSeasonEntry}
             key={`${summary.season}-${summary.club}-${summary.competition}`}
           >
-            <strong>{displaySeason(summary.season)}</strong>
-            <div className={styles.careerTableIdentity}>
+            <header>
               <h4>{summary.club}</h4>
               <p>{summary.competition}</p>
-            </div>
-            <p className={styles.careerTableCoverage}>{summary.coverageLabel}</p>
-            <dl className={styles.careerTableMetrics}>
-              {careerMetrics(summary).map(([label, value]) => (
-                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              <span>{summary.coverageLabel}</span>
+            </header>
+            <dl className={styles.careerMetrics}>
+              {careerMetrics(summary).map((metric) => (
+                <div key={metric.label}>
+                  <dt>{metric.label}</dt>
+                  <dd>
+                    <strong>{metric.total}</strong>
+                    {metric.average ? <span>Moy. {metric.average}</span> : null}
+                  </dd>
+                </div>
               ))}
             </dl>
           </section>
@@ -584,11 +570,14 @@ export function AthletePassportBasketballPreview({
   ];
   const pagesBySection: Record<BasketballPassportSection, ReactNode[]> = {
     profile: profilePages,
-    career: statistics.length === 1
-      ? [<CareerSinglePage key="career-single" summary={statistics[0]} />]
-      : chunk(statistics, 3).map((summaries, index) => (
-          <CareerTablePage key={`career-${index}`} summaries={summaries} />
-        )),
+    career: paginateCareer(statistics).map((page, index) => (
+      <CareerSeasonPage
+        key={`career-${page.season}-${index}`}
+        season={page.season}
+        summaries={page.summaries}
+        continuation={page.continuation}
+      />
+    )),
     honours: paginateHonours(validatedHonours).map((items, index) => (
       <HonoursPage key={`honours-${index}`} items={items} />
     )),
@@ -611,10 +600,28 @@ export function AthletePassportBasketballPreview({
     setPageIndex(0);
   };
 
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose?.();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [onClose]);
+
   return (
-    <section className={styles.viewer} aria-label={`Passport basket de ${data.athleteName}`}>
+    <section
+      className={styles.viewer}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Passport basket de ${data.athleteName}`}
+    >
       <div className={styles.viewerToolbar}>
-        <button type="button" onClick={onClose}>← Retour à l’éditeur</button>
+        <button type="button" onClick={onClose} autoFocus>Fermer le Passport</button>
         <nav aria-label="Fiches du Player Passport">
           {availableSections.map((section) => (
             <button
@@ -628,15 +635,17 @@ export function AthletePassportBasketballPreview({
           ))}
         </nav>
       </div>
-      <Sheet
-        section={activeSection}
-        pageIndex={activePageIndex}
-        pageCount={pages.length}
-        onPrevious={() => setPageIndex((current) => Math.max(0, current - 1))}
-        onNext={() => setPageIndex((current) => Math.min(pages.length - 1, current + 1))}
-      >
-        {pages[activePageIndex]}
-      </Sheet>
+      <div className={styles.sheetStage}>
+        <Sheet
+          section={activeSection}
+          pageIndex={activePageIndex}
+          pageCount={pages.length}
+          onPrevious={() => setPageIndex((current) => Math.max(0, current - 1))}
+          onNext={() => setPageIndex((current) => Math.min(pages.length - 1, current + 1))}
+        >
+          {pages[activePageIndex]}
+        </Sheet>
+      </div>
     </section>
   );
 }

@@ -250,7 +250,7 @@ describe("Athlete Passport basketball preview", () => {
     expect(withStatistics).toContain("2026–2027");
     expect(withStatistics).toContain("2 matchs documentés");
     expect(withStatistics).toContain("KLIQUE BC");
-    expect(withStatistics).toContain("16 · moy. 8");
+    expect(withStatistics).toContain("<strong>16</strong><span>Moy. 8</span>");
     expect(withStatistics).not.toContain(">Passes<");
   });
 
@@ -285,13 +285,13 @@ describe("Athlete Passport basketball preview", () => {
       />,
     );
 
-    expect(markup).toContain("<strong>16</strong><span>Points</span>");
+    expect(markup).toContain("<dt>Points</dt><dd><strong>16</strong></dd>");
     expect(markup).not.toContain("<strong>16 points</strong>");
     expect(markup).toContain("Nyon Basket Féminin");
     expect(markup).toContain("NLB Women");
     expect(markup).toContain("2026–2027");
     expect(markup).toContain("1 match documenté");
-    expect(markup).toContain(">7</dd>");
+    expect(markup).toContain("<dt>Rebonds</dt><dd><strong>7</strong></dd>");
     expect(markup).toContain(">Rebonds</dt>");
     expect(markup).not.toContain("Points / match");
   });

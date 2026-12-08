@@ -84,6 +84,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  document.body.style.overflow = "";
 });
 
 describe("Basketball Passport viewer", () => {
@@ -103,6 +104,8 @@ describe("Basketball Passport viewer", () => {
     });
 
     expect(container.querySelectorAll("[data-passport-sheet]")).toHaveLength(1);
+    expect(container.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
+    expect(document.body.style.overflow).toBe("hidden");
     expect(container.textContent).toContain("Alex Exemple");
     for (const label of ["Profil", "Carrière", "Palmarès", "En images"]) {
       expect(Array.from(container.querySelectorAll("nav button"))
@@ -117,12 +120,13 @@ describe("Basketball Passport viewer", () => {
 
     await clickNav("Carrière");
     expect(container.textContent).toContain("NLB Women");
-    expect(container.textContent).toContain("Coupe Suisse");
-    expect(container.textContent).toContain("Carrière · 1/1");
+    expect(container.textContent).not.toContain("Coupe Suisse");
+    expect(container.textContent).toContain("Carrière · 1/2");
     const next = container.querySelector('button[aria-label="Page suivante"]');
-    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect((next as HTMLButtonElement).disabled).toBe(false);
     await act(async () => (next as HTMLButtonElement)?.click());
-    expect(container.textContent).toContain("NLB Women");
+    expect(container.textContent).not.toContain("NLB Women");
+    expect(container.textContent).toContain("Coupe Suisse");
 
     await clickNav("Palmarès");
     expect(container.textContent).toContain("Victoire en finale.");
@@ -133,9 +137,27 @@ describe("Basketball Passport viewer", () => {
     expect(container.textContent).toContain("Crédit · KLIQUE");
     expect(container.textContent).not.toContain("Victoire en finale.");
 
-    const back = Array.from(container.querySelectorAll("button"))
-      .find((button) => button.textContent?.includes("Retour à l’éditeur"));
-    await act(async () => back?.click());
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("restores the previous body scroll state when the overlay closes", async () => {
+    document.body.style.overflow = "clip";
+    await act(async () => {
+      root.render(
+        <AthletePassportBasketballPreview
+          data={data}
+          statistics={[]}
+          onClose={() => undefined}
+        />,
+      );
+    });
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await act(async () => root.unmount());
+    expect(document.body.style.overflow).toBe("clip");
+    root = createRoot(container);
   });
 });

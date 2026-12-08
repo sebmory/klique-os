@@ -7,8 +7,12 @@ import {
   AthletePassportRepository,
   toAthletePassportPrivateDto,
 } from "@/lib/athlete-passports/repository";
+import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
-import type { AthletePassportRecord } from "@/types/athlete-passport";
+import type {
+  AthletePassportBasketballStats,
+  AthletePassportRecord,
+} from "@/types/athlete-passport";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,6 +28,10 @@ type HandlerDependencies = {
   getAccess: (request: Request) => Promise<AthleteAccess | null>;
   requireEligibleAthlete: typeof requireEligiblePassportAthlete;
   getPassport: (workspaceId: string, athleteId: string) => Promise<AthletePassportRecord | null>;
+  getBasketballStats: (
+    workspaceId: string,
+    athleteId: string,
+  ) => Promise<AthletePassportBasketballStats[]>;
 };
 
 const defaultDependencies: HandlerDependencies = {
@@ -33,7 +41,11 @@ const defaultDependencies: HandlerDependencies = {
   },
   requireEligibleAthlete: requireEligiblePassportAthlete,
   getPassport: AthletePassportRepository.get,
+  getBasketballStats: AthletePassportBasketballStatsRepository.list,
 };
+
+const isBasketballPassport = (passport: AthletePassportRecord | null): boolean =>
+  Boolean(passport && /\bbasket(?:ball)?\b/i.test(passport.data.sport));
 
 export const createAthletePassportHandlers = (
   dependencies: HandlerDependencies = defaultDependencies,
@@ -52,9 +64,20 @@ export const createAthletePassportHandlers = (
 
       const eligible = await dependencies.requireEligibleAthlete(workspaceId, athleteId);
       const passport = await dependencies.getPassport(workspaceId, eligible.athleteId);
+      const basketballStats = isBasketballPassport(passport)
+        ? await dependencies.getBasketballStats(workspaceId, eligible.athleteId)
+        : [];
       return athletePassportPrivateJson({
         ok: true,
         passport: passport ? toAthletePassportPrivateDto(passport) : null,
+        basketballStats,
+        projectReference: {
+          objective: String(eligible.athlete.objective ?? "").trim(),
+          longTerm: String(eligible.athlete.longTerm ?? "").trim(),
+          desiredAreas: String(eligible.athlete.desiredAreas ?? "").trim(),
+          heightWeight: String(eligible.athlete.heightWeight ?? "").trim(),
+          birthDate: String(eligible.athlete.birthDate ?? "").trim(),
+        },
       });
     } catch (error) {
       return athletePassportErrorResponse(error);
