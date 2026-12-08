@@ -812,11 +812,19 @@ export const downloadBasketballPassportPdf = async (
   const pages = buildBasketballPassportExportPages(input);
   if (pages.length === 0) throw new Error("Aucune fiche n’est disponible pour l’export PDF.");
   const {
+    beginText,
+    endText,
     PDFDocument,
     PDFName,
     PDFString,
+    popGraphicsState,
+    pushGraphicsState,
+    setFontAndSize,
+    setTextMatrix,
+    setTextRenderingMode,
+    showText,
     StandardFonts,
-    rgb,
+    TextRenderingMode,
   } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Player Passport · ${input.data.athleteName}`);
@@ -831,15 +839,20 @@ export const downloadBasketballPassportPdf = async (
     const png = await pdf.embedPng(await (await canvasBlob(rendered.canvas)).arrayBuffer());
     const page = pdf.addPage([640, 800]);
     page.drawImage(png, { x: 0, y: 0, width: 640, height: 800 });
+    const regularKey = page.node.newFontDictionary(regular.name, regular.ref);
+    const boldKey = page.node.newFontDictionary(bold.name, bold.ref);
     for (const run of rendered.textRuns) {
-      page.drawText(pdfSafeText(run.text), {
-        x: run.x * scale,
-        y: 800 - run.baselineY * scale,
-        size: run.size * scale,
-        font: run.bold ? bold : regular,
-        color: rgb(0, 0, 0),
-        opacity: 0.001,
-      });
+      const font = run.bold ? bold : regular;
+      page.pushOperators(
+        pushGraphicsState(),
+        beginText(),
+        setTextRenderingMode(TextRenderingMode.Invisible),
+        setFontAndSize(run.bold ? boldKey : regularKey, run.size * scale),
+        setTextMatrix(1, 0, 0, 1, run.x * scale, 800 - run.baselineY * scale),
+        showText(font.encodeText(pdfSafeText(run.text))),
+        endText(),
+        popGraphicsState(),
+      );
     }
     const annotations = rendered.linkRuns
       .filter((link) => isHttpUrl(link.href))
