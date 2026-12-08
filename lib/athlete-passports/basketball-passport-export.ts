@@ -543,6 +543,54 @@ const renderExportPage = async (
   context.textBaseline = "alphabetic";
   const textRuns: TextRun[] = [];
   const linkRuns: LinkRun[] = [];
+  const setFont = (size: number, bold: boolean) => {
+    context.font = `${bold ? 900 : 700} ${size}px "Arial Narrow", Arial, sans-serif`;
+  };
+  const wrapMeasuredText = (
+    value: string,
+    maxWidth: number,
+    size: number,
+    bold = false,
+  ): string[] => {
+    setFont(size, bold);
+    const lines: string[] = [];
+    for (const paragraph of value.replace(/\r/g, "").split("\n")) {
+      const words = paragraph.trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) {
+        if (lines.length > 0) lines.push("");
+        continue;
+      }
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (context.measureText(candidate).width <= maxWidth) {
+          line = candidate;
+          continue;
+        }
+        if (line) {
+          lines.push(line);
+          line = "";
+        }
+        if (context.measureText(word).width <= maxWidth) {
+          line = word;
+          continue;
+        }
+        let fragment = "";
+        for (const character of Array.from(word)) {
+          const nextFragment = `${fragment}${character}`;
+          if (fragment && context.measureText(nextFragment).width > maxWidth) {
+            lines.push(fragment);
+            fragment = character;
+          } else {
+            fragment = nextFragment;
+          }
+        }
+        line = fragment;
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  };
   const drawText = (
     text: string,
     x: number,
@@ -552,7 +600,7 @@ const renderExportPage = async (
   ) => {
     if (!text) return;
     const bold = options.bold ?? false;
-    context.font = `${bold ? 900 : 700} ${size}px "Arial Narrow", Arial, sans-serif`;
+    setFont(size, bold);
     context.fillStyle = options.color ?? "#11100d";
     context.textAlign = options.align ?? "left";
     context.fillText(text, x, baselineY);
@@ -672,15 +720,16 @@ const renderExportPage = async (
     drawText(displaySeason(page.season), 1035, 179, 24, { bold: true, align: "center" });
     let y = 250;
     for (const summary of page.summaries) {
+      const clubLines = wrapMeasuredText(summary.club.toUpperCase(), 540, 38, true);
+      const competitionLines = wrapMeasuredText(summary.competition, 540, 22, true);
+      const coverageLines = wrapMeasuredText(summary.coverageLabel, 380, 18);
+      const clubStartY = y + 70;
+      const clubEndY = clubStartY + clubLines.length * 44;
+      const competitionStartY = clubEndY + 2;
+      const competitionEndY = competitionStartY + competitionLines.length * 30;
+      const coverageStartY = y + 58;
+      const coverageEndY = coverageStartY + coverageLines.length * 27;
       context.fillStyle = "rgba(255, 255, 255, 0.66)";
-      context.fillRect(60, y, 1080, 470);
-      context.fillStyle = "#f2d13d";
-      context.fillRect(60, y, 1080, 10);
-      drawText(summary.club.toUpperCase(), 90, y + 70, 38, { bold: true });
-      drawText(summary.competition, 90, y + 110, 22, { bold: true, color: "#68645b" });
-      drawLines(wrapText(summary.coverageLabel, 48), 700, y + 58, 18, 27, {
-        color: "#68645b",
-      });
       const metrics = [
         { label: "Matchs", value: String(summary.career.games), average: null },
         { label: "Minutes", value: summary.career.minutes?.total, average: summary.career.minutes?.average },
@@ -691,11 +740,25 @@ const renderExportPage = async (
         { label: "Contres", value: summary.career.blocks?.total, average: summary.career.blocks?.average },
         { label: "Tirs", value: summary.career.fieldGoals?.total, average: summary.career.fieldGoals?.average },
       ].filter((metric) => metric.value);
+      const metricsStartY = Math.max(competitionEndY, coverageEndY) + 52;
+      const metricRows = Math.ceil(metrics.length / 4);
+      const blockHeight = metricsStartY - y + Math.max(0, metricRows - 1) * 120 + 100;
+      context.fillRect(60, y, 1080, blockHeight);
+      context.fillStyle = "#f2d13d";
+      context.fillRect(60, y, 1080, 10);
+      drawLines(clubLines, 90, clubStartY, 38, 44, { bold: true });
+      drawLines(competitionLines, 90, competitionStartY, 22, 30, {
+        bold: true,
+        color: "#68645b",
+      });
+      drawLines(coverageLines, 720, coverageStartY, 18, 27, {
+        color: "#68645b",
+      });
       metrics.forEach((metric, index) => {
         const column = index % 4;
         const row = Math.floor(index / 4);
         const x = 90 + column * 255;
-        const metricY = y + 190 + row * 120;
+        const metricY = metricsStartY + row * 120;
         context.strokeStyle = "rgba(17, 16, 13, 0.2)";
         context.beginPath();
         context.moveTo(x, metricY - 30);
@@ -705,45 +768,55 @@ const renderExportPage = async (
         drawText(metric.value ?? "", x, metricY + 38, 30, { bold: true });
         if (metric.average) drawText(`Moy. ${metric.average}`, x, metricY + 70, 18, { color: "#68645b" });
       });
-      y += 505;
+      y += blockHeight + 35;
     }
   } else if (page.kind === "honours") {
     drawText(page.continuation ? "PALMARÈS · SUITE" : "PALMARÈS", 60, 185, 64, { bold: true });
     let y = 255;
     for (const honour of page.honours) {
-      const competitionLines = wrapText(honour.competition, 34);
-      const factLines = wrapText(honour.fact, 48);
-      const height =
-        100
-        + (competitionLines.length + factLines.length) * 34
-        + (honour.kind === "selection" && honour.selectionParticipation ? 34 : 0);
-      context.fillStyle = "rgba(255, 255, 255, 0.66)";
-      context.fillRect(150, y, 990, height);
-      context.fillStyle = "#f2d13d";
-      context.fillRect(132, y, 6, height);
-      drawText(honour.period, 60, y + 34, 22, { bold: true, color: "#68645b" });
-      let textY = drawLines(competitionLines, 180, y + 40, 22, 32, { bold: true });
-      textY = drawLines(factLines, 180, textY + 14, 28, 36, { bold: true });
-      drawText(
-        [
-          honour.teamSelection,
-          honour.category,
-          honour.kind === "team_title" ? "" : honourKindLabels[honour.kind],
-        ].filter(Boolean).join(" · "),
-        180,
-        textY + 22,
-        18,
-        { color: "#68645b" },
-      );
-      if (honour.kind === "selection" && honour.selectionParticipation) {
-        const proof = honour.selectionParticipation === "participated"
+      const cardX = 245;
+      const cardWidth = 895;
+      const contentX = 275;
+      const contentWidth = 835;
+      const periodLines = wrapMeasuredText(honour.period, 145, 22, true);
+      const competitionLines = wrapMeasuredText(honour.competition, contentWidth, 22, true);
+      const factLines = wrapMeasuredText(honour.fact, contentWidth, 28, true);
+      const meta = [
+        honour.teamSelection,
+        honour.category,
+        honour.kind === "team_title" ? "" : honourKindLabels[honour.kind],
+      ].filter(Boolean).join(" · ");
+      const metaLines = wrapMeasuredText(meta, contentWidth, 18);
+      const proof = honour.kind === "selection" && honour.selectionParticipation
+        ? honour.selectionParticipation === "participated"
           ? "Participation effective"
-          : "Convocation";
-        const count = honour.confirmedSelectionCount === null
-          ? ""
-          : ` · ${honour.confirmedSelectionCount} sélection${honour.confirmedSelectionCount === 1 ? "" : "s"} confirmée${honour.confirmedSelectionCount === 1 ? "" : "s"}`;
-        drawText(`${proof}${count}`, 180, textY + 52, 18, { bold: true });
-      }
+          : "Convocation"
+        : "";
+      const count = honour.confirmedSelectionCount === null
+        ? ""
+        : ` · ${honour.confirmedSelectionCount} sélection${honour.confirmedSelectionCount === 1 ? "" : "s"} confirmée${honour.confirmedSelectionCount === 1 ? "" : "s"}`;
+      const proofLines = proof
+        ? wrapMeasuredText(`${proof}${count}`, contentWidth, 18, true)
+        : [];
+      const competitionStartY = y + 40;
+      const competitionEndY = competitionStartY + competitionLines.length * 32;
+      const factStartY = competitionEndY + 14;
+      const factEndY = factStartY + factLines.length * 36;
+      const metaStartY = factEndY + 16;
+      const metaEndY = metaStartY + metaLines.length * 26;
+      const proofStartY = metaEndY + (proofLines.length > 0 ? 8 : 0);
+      const proofEndY = proofStartY + proofLines.length * 26;
+      const periodEndY = y + 34 + periodLines.length * 28;
+      const height = Math.max(110, Math.max(proofEndY, metaEndY, periodEndY) - y + 28);
+      context.fillStyle = "rgba(255, 255, 255, 0.66)";
+      context.fillRect(cardX, y, cardWidth, height);
+      context.fillStyle = "#f2d13d";
+      context.fillRect(cardX - 18, y, 6, height);
+      drawLines(periodLines, 60, y + 34, 22, 28, { bold: true, color: "#68645b" });
+      drawLines(competitionLines, contentX, competitionStartY, 22, 32, { bold: true });
+      drawLines(factLines, contentX, factStartY, 28, 36, { bold: true });
+      drawLines(metaLines, contentX, metaStartY, 18, 26, { color: "#68645b" });
+      drawLines(proofLines, contentX, proofStartY, 18, 26, { bold: true });
       y += height + 24;
     }
   } else {
