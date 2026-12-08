@@ -270,7 +270,7 @@ function Sheet({
         <span>KLIQUE · Player Passport</span>
         <span>Privé</span>
       </header>
-      <div className={styles.sheetBody}>{children}</div>
+      <div className={styles.sheetBody} data-passport-scroll>{children}</div>
       <footer className={styles.sheetFooter}>
         <span>{sectionLabels[section]} · {pageIndex + 1}/{pageCount}</span>
         <div>
@@ -637,6 +637,7 @@ export function AthletePassportBasketballPreview({
       </div>
       <div className={styles.sheetStage}>
         <Sheet
+          key={`${activeSection}-${activePageIndex}`}
           section={activeSection}
           pageIndex={activePageIndex}
           pageCount={pages.length}

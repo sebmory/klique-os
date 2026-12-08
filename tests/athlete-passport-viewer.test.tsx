@@ -104,6 +104,7 @@ describe("Basketball Passport viewer", () => {
     });
 
     expect(container.querySelectorAll("[data-passport-sheet]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-passport-scroll]")).toHaveLength(1);
     expect(container.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
     expect(document.body.style.overflow).toBe("hidden");
     expect(container.textContent).toContain("Alex Exemple");
