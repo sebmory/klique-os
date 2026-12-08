@@ -1,6 +1,11 @@
 import { createContentStorageClient } from "@/lib/content-storage/db";
+import {
+  AthletePassportBasketballHistoryRepository,
+  isBasketballHistorySchemaMissingError,
+} from "@/lib/athlete-passports/basketball-history-repository";
 import type {
   AthletePassportBasketballCareerValue,
+  AthletePassportBasketballHistoricalSummary,
   AthletePassportBasketballStat,
   AthletePassportBasketballStats,
 } from "@/types/athlete-passport";
@@ -162,6 +167,80 @@ const perGameStat = (
 const countLabel = (value: number, singular: string, plural: string): string =>
   `${value} ${value === 1 ? singular : plural}`;
 
+const officialCareerValue = (
+  metric: AthletePassportBasketballHistoricalSummary["metrics"]["points"],
+  suffix = "",
+): AthletePassportBasketballCareerValue | null => metric.total === null
+  ? null
+  : {
+      total: `${numberFormatter.format(metric.total)}${suffix}`,
+      average: metric.average === null
+        ? null
+        : `${numberFormatter.format(metric.average)}${suffix}`,
+    };
+
+const officialFieldGoals = (
+  summary: AthletePassportBasketballHistoricalSummary,
+): AthletePassportBasketballCareerValue | null => {
+  const made = summary.metrics.fieldGoalsMade.total;
+  const attempted = summary.metrics.fieldGoalsAttempted.total;
+  if (made === null || attempted === null) return null;
+  return {
+    total: `${numberFormatter.format(made)}/${numberFormatter.format(attempted)}${
+      attempted > 0 ? ` · ${numberFormatter.format(made / attempted * 100)} %` : ""
+    }`,
+    average: null,
+  };
+};
+
+export const mapOfficialBasketballStats = (
+  summaries: AthletePassportBasketballHistoricalSummary[],
+): AthletePassportBasketballStats[] => summaries.map((summary) => {
+  const pointsPerGame = summary.metrics.points.average;
+  const coverageLabel = [
+    countLabel(summary.officialGameCount, "match officiel", "matchs officiels"),
+    countLabel(
+      summary.namedSheetCount,
+      "feuille nominative disponible",
+      "feuilles nominatives disponibles",
+    ),
+  ].join(" · ");
+  const optionalStats = [
+    perGameStat("minutesPerGame", "Minutes / match", summary.metrics.minutes.average, " min"),
+    perGameStat("pointsPerGame", "Points / match", pointsPerGame),
+    perGameStat("reboundsPerGame", "Rebonds / match", summary.metrics.rebounds.average),
+    perGameStat("assistsPerGame", "Passes / match", summary.metrics.assists.average),
+  ].filter((stat): stat is AthletePassportBasketballStat => stat !== null);
+  return {
+    season: summary.season,
+    club: summary.team,
+    competition: summary.competition,
+    coverage: "official_season",
+    coverageLabel,
+    summary: pointsPerGame === null
+      ? coverageLabel
+      : `${coverageLabel} · ${numberFormatter.format(pointsPerGame)} points / match`,
+    stats: [
+      {
+        key: "gamesPlayed",
+        label: summary.officialGameCount === 1 ? "Match officiel" : "Matchs officiels",
+        value: String(summary.officialGameCount),
+      },
+      ...optionalStats,
+    ],
+    career: {
+      games: summary.officialGameCount,
+      minutes: officialCareerValue(summary.metrics.minutes, " min"),
+      points: officialCareerValue(summary.metrics.points),
+      rebounds: officialCareerValue(summary.metrics.rebounds),
+      assists: officialCareerValue(summary.metrics.assists),
+      steals: officialCareerValue(summary.metrics.steals),
+      blocks: officialCareerValue(summary.metrics.blocks),
+      fieldGoals: officialFieldGoals(summary),
+    },
+  };
+});
+
 const documentedSummary = (
   games: number,
   pointsPerGame: number | null,
@@ -253,6 +332,15 @@ export const AthletePassportBasketballStatsRepository = {
     workspaceId: string,
     athleteId: string,
   ): Promise<AthletePassportBasketballStats[]> {
+    try {
+      const official = await AthletePassportBasketballHistoryRepository.listSummaries(
+        workspaceId,
+        athleteId,
+      );
+      if (official.length > 0) return mapOfficialBasketballStats(official);
+    } catch (error) {
+      if (!isBasketballHistorySchemaMissingError(error)) throw error;
+    }
     const sql = createContentStorageClient();
     const rows = await sql.query(`
       SELECT candidate.excerpt, candidate.event_date_from

@@ -5,6 +5,7 @@ import { AthletePassportBasketballPreview } from "@/components/crm/AthletePasspo
 import { AthletePassportHonoursEditor } from "@/components/crm/AthletePassportHonoursEditor";
 import { AthletePassportGalleryEditor } from "@/components/crm/AthletePassportGalleryEditor";
 import { AthletePassportSportingProjectEditor } from "@/components/crm/AthletePassportSportingProjectEditor";
+import { AthletePassportBasketballHistoricalImport } from "@/components/crm/AthletePassportBasketballHistoricalImport";
 import type {
   AthletePassportBasketballStats,
   AthletePassportCrmProjectReference,
@@ -159,6 +160,13 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
     }
   };
 
+  const reloadBasketballStats = async () => {
+    const response = await fetch(endpoint, { credentials: "include", cache: "no-store" });
+    const payload = await response.json() as PassportPayload;
+    if (!response.ok) throw new Error(payload.error || "Impossible de recharger la carrière.");
+    setBasketballStats(payload.basketballStats ?? []);
+  };
+
   return (
     <article className="crm-person-card-shell">
       <header style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", alignItems: "center" }}>
@@ -254,6 +262,12 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
                   setData((current) => ({ ...current, ...measurements }));
                 }}
               />
+              {passport ? (
+                <AthletePassportBasketballHistoricalImport
+                  athleteId={athleteId}
+                  onImported={reloadBasketballStats}
+                />
+              ) : null}
               <AthletePassportHonoursEditor
                 honours={data.honours}
                 existingDistinctions={existingDistinctions}

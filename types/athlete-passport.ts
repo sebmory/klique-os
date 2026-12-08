@@ -136,3 +136,52 @@ export type AthletePassportBasketballStats = {
   stats: AthletePassportBasketballStat[];
   career: AthletePassportBasketballCareerStats;
 };
+
+export type AthletePassportBasketballOfficialMetric = {
+  total: number | null;
+  average: number | null;
+};
+
+export type AthletePassportBasketballHistoricalPhase = {
+  leagueHoldingId: string;
+  name: string;
+  officialGameCount: number;
+};
+
+export type AthletePassportBasketballHistoricalSummary = {
+  seasonId: string;
+  season: string;
+  leagueId: string;
+  competition: string;
+  teamId: string;
+  team: string;
+  officialGameCount: number;
+  namedSheetCount: number;
+  establishedParticipationCount: number;
+  phases: AthletePassportBasketballHistoricalPhase[];
+  metrics: {
+    minutes: AthletePassportBasketballOfficialMetric;
+    points: AthletePassportBasketballOfficialMetric;
+    rebounds: AthletePassportBasketballOfficialMetric;
+    assists: AthletePassportBasketballOfficialMetric;
+    steals: AthletePassportBasketballOfficialMetric;
+    blocks: AthletePassportBasketballOfficialMetric;
+    fieldGoalsMade: AthletePassportBasketballOfficialMetric;
+    fieldGoalsAttempted: AthletePassportBasketballOfficialMetric;
+  };
+};
+
+export type AthletePassportBasketballHistoricalPreview = {
+  sourceUrl: string;
+  officialPersonId: string;
+  officialName: string;
+  birthYear: string | null;
+  summaries: AthletePassportBasketballHistoricalSummary[];
+  collectedAt: string;
+};
+
+export type AthletePassportBasketballOfficialBinding = {
+  officialPersonId: string;
+  officialName: string;
+  confirmedAt: string;
+};
