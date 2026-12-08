@@ -243,7 +243,32 @@ const paginateCareer = (
     continuation: boolean;
   }> = [];
   for (const [season, summaries] of seasons) {
-    for (const pageSummaries of chunk(summaries, 2)) {
+    let pageSummaries: AthletePassportBasketballStats[] = [];
+    let pageWeight = 0;
+    for (const summary of summaries) {
+      const metricCount = 1 + [
+        summary.career.minutes,
+        summary.career.points,
+        summary.career.rebounds,
+        summary.career.assists,
+        summary.career.steals,
+        summary.career.blocks,
+        summary.career.fieldGoals,
+      ].filter(Boolean).length;
+      const summaryWeight = 5 + Math.ceil(metricCount * 1.1);
+      if (pageSummaries.length > 0 && pageWeight + summaryWeight > 22) {
+        pages.push({
+          season,
+          summaries: pageSummaries,
+          continuation: pages.some((page) => page.season === season),
+        });
+        pageSummaries = [];
+        pageWeight = 0;
+      }
+      pageSummaries.push(summary);
+      pageWeight += summaryWeight;
+    }
+    if (pageSummaries.length > 0) {
       pages.push({
         season,
         summaries: pageSummaries,

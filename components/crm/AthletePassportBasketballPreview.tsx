@@ -357,7 +357,7 @@ const paginateCareer = (
     for (const summary of summaries) {
       const metricCount = careerMetrics(summary).length;
       const summaryWeight = 5 + Math.ceil(metricCount * 1.1);
-      if (pageSummaries.length > 0 && pageWeight + summaryWeight > 20) {
+      if (pageSummaries.length > 0 && pageWeight + summaryWeight > 22) {
         pages.push({
           season,
           summaries: pageSummaries,
@@ -620,7 +620,7 @@ function CareerSeasonPage({
         <h3>Carrière</h3>
         <strong>{basketballPassportSeasonLabel(season)}</strong>
       </div>
-      <div className={styles.careerSeason}>
+      <div className={styles.careerSeason} data-count={summaries.length}>
         {summaries.map((summary) => (
           <section
             className={styles.careerSeasonEntry}
@@ -650,6 +650,14 @@ function CareerSeasonPage({
             <button
               type="button"
               className={styles.careerExploreButton}
+              aria-label={[
+                "Explorer les performances",
+                basketballPassportLeagueShortLabel(
+                  summary.officialLeagueId,
+                  summary.competition,
+                ),
+                basketballPassportSeasonLabel(summary.season),
+              ].join(" · ")}
               onClick={() => onExplore(summary)}
             >
               Explorer les performances
@@ -778,6 +786,8 @@ function PerformanceExplorer({
   const maximum = Math.max(0, ...points.flatMap((point) => (
     point.average === null ? [] : [point.average]
   )));
+  const axisMaximum = maximum > 0 ? maximum : 1;
+  const midpoint = axisMaximum / 2;
 
   const selectCompetition = (nextCompetitionKey: string) => {
     const nextStatistics = statistics.filter(
@@ -846,8 +856,11 @@ function PerformanceExplorer({
             <p>{competition}</p>
           </figcaption>
           <div className={styles.performanceChartScale}>
-            <span aria-hidden="true">{pointsAverageFormatter.format(maximum)}</span>
-            <span aria-hidden="true">0</span>
+            <div className={styles.performanceChartAxis} aria-hidden="true">
+              <span>{pointsAverageFormatter.format(axisMaximum)}</span>
+              <span>{pointsAverageFormatter.format(midpoint)}</span>
+              <span>0</span>
+            </div>
             <div
               className={styles.performanceChartColumns}
               style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}

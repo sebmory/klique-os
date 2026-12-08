@@ -206,15 +206,25 @@ describe("basketball Passport competition navigation", () => {
 
     const sheet = container.querySelector('[data-passport-sheet="career"]');
     expect(sheet?.textContent).toContain("2026–2027");
+    expect(sheet?.querySelector('[data-count="2"]')).not.toBeNull();
+    expect(sheet?.textContent).toContain("SB League Women");
     expect(sheet?.textContent).toContain("NLB Women");
     expect(sheet?.textContent).toContain("11,6");
     expect(sheet?.textContent).toContain("5");
-    expect(container.querySelector('button[aria-label="Page précédente : LNA"]')).not.toBeNull();
+    expect((
+      container.querySelector('button[aria-label="Page précédente"]') as HTMLButtonElement
+    ).disabled).toBe(true);
     expect(container.querySelector(
-      'button[aria-label="Page suivante : LNA · 2025–2026"]',
+      'button[aria-label="Page suivante : 2025–2026"]',
     )).not.toBeNull();
 
-    await clickButton(container, "Explorer les performances");
+    const lnbExplorer = container.querySelector(
+      'button[aria-label="Explorer les performances · LNB · 2026–2027"]',
+    );
+    expect(lnbExplorer).toBeInstanceOf(HTMLButtonElement);
+    await act(async () => {
+      (lnbExplorer as HTMLButtonElement).click();
+    });
 
     expect(container.querySelector('[data-passport-sheet="career"]')).toBeNull();
     expect(container.querySelectorAll(

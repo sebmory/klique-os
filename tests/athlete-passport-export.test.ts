@@ -3,7 +3,10 @@ import {
   buildBasketballPassportExportPages,
   selectBasketballPassportExportPages,
 } from "@/lib/athlete-passports/basketball-passport-export";
-import type { AthletePassportData } from "@/types/athlete-passport";
+import type {
+  AthletePassportBasketballStats,
+  AthletePassportData,
+} from "@/types/athlete-passport";
 
 const repeatedPresentation = "Une présentation visible et suffisamment longue pour nécessiter une continuation. ";
 
@@ -46,6 +49,29 @@ const data: AthletePassportData = {
   wingspanCm: 182,
   standingReachCm: 229,
 };
+
+const careerSummary = (
+  competition: string,
+  detailed: boolean,
+): AthletePassportBasketballStats => ({
+  season: "2026/2027",
+  club: "KLIQUE BC",
+  competition,
+  coverage: "official_season",
+  coverageLabel: "5 matchs officiels",
+  summary: "",
+  stats: [],
+  career: {
+    games: 5,
+    minutes: detailed ? { total: "100 min", average: "20 min" } : null,
+    points: { total: "50", average: "10" },
+    rebounds: detailed ? { total: "20", average: "4" } : null,
+    assists: detailed ? { total: "10", average: "2" } : null,
+    steals: detailed ? { total: "5", average: "1" } : null,
+    blocks: detailed ? { total: "2", average: "0,4" } : null,
+    fieldGoals: detailed ? { total: "20/40", average: null } : null,
+  },
+});
 
 describe("Basketball Passport exports", () => {
   it("builds complete continuation pages without internal Admin sources", () => {
@@ -99,5 +125,38 @@ describe("Basketball Passport exports", () => {
       section: "gallery",
       pageIndex: 0,
     })).toHaveLength(1);
+  });
+
+  it("uses the same compact Career grouping as the reader", () => {
+    const pages = buildBasketballPassportExportPages({
+      data,
+      statistics: [
+        careerSummary("SB League Women", true),
+        careerSummary("NLB Women", false),
+        careerSummary("Coupe Suisse", true),
+      ],
+      crmReference: {
+        objective: "",
+        longTerm: "",
+        desiredAreas: "",
+        heightWeight: "",
+        birthDate: "",
+      },
+    });
+    const careerPages = pages.filter((page) => page.kind === "career");
+
+    expect(careerPages).toHaveLength(2);
+    expect(careerPages[0]).toMatchObject({
+      sourcePageIndex: 0,
+      summaries: [
+        { competition: "SB League Women" },
+        { competition: "NLB Women" },
+      ],
+    });
+    expect(careerPages[1]).toMatchObject({
+      sourcePageIndex: 1,
+      continuation: true,
+      summaries: [{ competition: "Coupe Suisse" }],
+    });
   });
 });
