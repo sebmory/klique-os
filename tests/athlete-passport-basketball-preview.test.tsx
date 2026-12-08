@@ -2,6 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   AthletePassportBasketballPreview,
+  basketballPassportCurrentCompetitions,
+  basketballPassportIsCurrentSeason,
+  basketballPassportPointsChartData,
+  basketballPassportSeasonLabel,
   basketballPositionLabel,
 } from "@/components/crm/AthletePassportBasketballPreview";
 import {
@@ -32,6 +36,127 @@ const savedBasketballPassport: AthletePassportData = {
   wingspanCm: null,
   standingReachCm: null,
 };
+
+describe("basketball Passport seasons", () => {
+  it("normalizes official season separators and marks only the active season", () => {
+    expect(basketballPassportSeasonLabel("2026/2027")).toBe("2026–2027");
+    expect(basketballPassportIsCurrentSeason(
+      "2026/2027",
+      new Date("2026-12-08T12:00:00.000Z"),
+    )).toBe(true);
+    expect(basketballPassportIsCurrentSeason(
+      "2025/2026",
+      new Date("2026-12-08T12:00:00.000Z"),
+    )).toBe(false);
+  });
+
+  it("builds separate chronological points charts from existing Career averages", () => {
+    const statistic = (
+      season: string,
+      competition: string,
+      games: number,
+      average: string | null,
+    ) => ({
+      season,
+      club: "KLIQUE BC",
+      competition,
+      coverage: "official_season" as const,
+      coverageLabel: `${games} matchs officiels`,
+      summary: "",
+      stats: [],
+      career: {
+        games,
+        minutes: null,
+        points: average === null ? null : { total: "0", average },
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoals: null,
+      },
+    });
+    const statistics = [
+      statistic("2026/2027", "NLB Women", 5, "11,6"),
+      statistic("2026/2027", "SB League Women", 8, "2,6"),
+      statistic("2025/2026", "NLB Women", 26, "8,8"),
+      statistic("2024/2025", "NLB Women", 22, "8,0"),
+      statistic("2023/2024", "NLB Women", 21, "7,2"),
+    ];
+
+    expect(basketballPassportPointsChartData(
+      statistics,
+      "NLB Women",
+      new Date("2026-12-08T12:00:00.000Z"),
+    )).toEqual([
+      { season: "2023/2024", average: 7.2, averageLabel: "7,2", games: 21, current: false },
+      { season: "2024/2025", average: 8, averageLabel: "8,0", games: 22, current: false },
+      { season: "2025/2026", average: 8.8, averageLabel: "8,8", games: 26, current: false },
+      { season: "2026/2027", average: 11.6, averageLabel: "11,6", games: 5, current: true },
+    ]);
+    expect(basketballPassportPointsChartData([
+      statistic("2024/2025", "Test League", 4, null),
+      statistic("2023/2024", "Test League", 3, "0,0"),
+    ], "Test League")).toEqual([
+      { season: "2023/2024", average: 0, averageLabel: "0,0", games: 3, current: false },
+      { season: "2024/2025", average: null, averageLabel: null, games: 4, current: false },
+    ]);
+  });
+
+  it("builds and deduplicates current official competition links from league identifiers", () => {
+    const statistic = (
+      officialLeagueId: string,
+      competition: string,
+      club: string,
+    ) => ({
+      season: "2026/2027",
+      club,
+      competition,
+      officialSeasonId: "31",
+      officialLeagueId,
+      officialTeamId: club,
+      coverage: "official_season" as const,
+      coverageLabel: "1 match officiel",
+      summary: "",
+      stats: [],
+      career: {
+        games: 1,
+        minutes: null,
+        points: { total: "1", average: "1,0" },
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoals: null,
+      },
+    });
+
+    expect(basketballPassportCurrentCompetitions([
+      statistic("7", "NLB Women", "11"),
+      statistic("6", "SB League Women", "10"),
+      statistic("6", "SB League Women", "12"),
+      {
+        ...statistic("7", "NLB Women", "11"),
+        season: "2025/2026",
+        officialSeasonId: "30",
+      },
+    ], new Date("2026-12-08T12:00:00.000Z"))).toEqual([
+      {
+        season: "2026/2027",
+        officialSeasonId: "31",
+        officialLeagueId: "6",
+        shortLabel: "LNA",
+        competition: "SB League Women",
+      },
+      {
+        season: "2026/2027",
+        officialSeasonId: "31",
+        officialLeagueId: "7",
+        shortLabel: "LNB",
+        competition: "NLB Women",
+      },
+    ]);
+  });
+});
 
 const verifiedPerformance = (
   overrides: Partial<VerifiedBasketballPerformance>,
@@ -98,6 +223,7 @@ describe("Athlete Passport basketball preview", () => {
         blocks: { total: "1", average: "0,5" },
         fieldGoals: { total: "6/15 · 40 %", average: null },
       },
+      gameDetails: null,
     }]);
   });
 
@@ -128,6 +254,7 @@ describe("Athlete Passport basketball preview", () => {
         blocks: null,
         fieldGoals: null,
       },
+      gameDetails: null,
     }]);
   });
 
@@ -242,6 +369,23 @@ describe("Athlete Passport basketball preview", () => {
             blocks: null,
             fieldGoals: null,
           },
+          gameDetails: {
+            establishedParticipationCount: 2,
+            namedWithoutEstablishedParticipationCount: 1,
+            games: [{
+              gameId: "game-zero",
+              date: "2026-10-10",
+              opponent: "Club Zéro",
+              side: "home",
+              points: 0,
+            }, {
+              gameId: "game-null",
+              date: "2026-10-18",
+              opponent: "Club Inconnu",
+              side: "away",
+              points: null,
+            }],
+          },
         }]}
       />,
     );
@@ -251,6 +395,12 @@ describe("Athlete Passport basketball preview", () => {
     expect(withStatistics).toContain("2 matchs documentés");
     expect(withStatistics).toContain("KLIQUE BC");
     expect(withStatistics).toContain("<strong>16</strong><span>Moy. 8</span>");
+    expect(withStatistics).toContain("Matchs de la saison");
+    expect(withStatistics).toContain("2 participations confirmées sur 2 matchs officiels");
+    expect(withStatistics).toContain("1 feuille nominative sans preuve de participation");
+    expect(withStatistics).toContain("Club Zéro");
+    expect(withStatistics).toContain(">0<small> pts</small>");
+    expect(withStatistics).toContain('aria-label="Points indisponibles">—');
     expect(withStatistics).not.toContain(">Passes<");
   });
 
@@ -294,5 +444,6 @@ describe("Athlete Passport basketball preview", () => {
     expect(markup).toContain("<dt>Rebonds</dt><dd><strong>7</strong></dd>");
     expect(markup).toContain(">Rebonds</dt>");
     expect(markup).not.toContain("Points / match");
+    expect(markup).not.toContain("Matchs de la saison");
   });
 });
