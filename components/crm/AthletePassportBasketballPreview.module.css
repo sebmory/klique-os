@@ -24,18 +24,26 @@
 }
 
 .viewerToolbar {
-  display: flex;
+  display: grid;
   min-width: 0;
   width: min(100%, 900px);
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
   color: #fff;
+}
+
+.viewerActions {
+  display: flex;
+  min-width: 0;
+  gap: 0.35rem;
+  flex-wrap: wrap;
 }
 
 .viewerToolbar nav {
   display: flex;
   min-width: 0;
+  justify-self: end;
   gap: 0.35rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -58,6 +66,23 @@
   border-color: var(--passport-yellow);
   background: var(--passport-yellow);
   color: var(--passport-ink);
+}
+
+.viewerToolbar button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.exportError {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid rgba(254, 202, 202, 0.5);
+  border-radius: 8px;
+  background: #7f1d1d;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 750;
 }
 
 .viewerToolbar button:focus-visible,
@@ -656,11 +681,16 @@
 
   .viewerToolbar {
     align-items: flex-start;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .viewerActions {
+    width: 100%;
   }
 
   .viewerToolbar nav {
     width: 100%;
+    justify-self: start;
   }
 
   .viewerToolbar nav button {
@@ -668,7 +698,7 @@
   }
 
   .sheet {
-    width: min(100%, calc((100dvh - 9.25rem) * 0.8));
+    width: min(100%, calc((100dvh - 11rem) * 0.8));
     border-radius: 10px;
   }
 

@@ -3,10 +3,19 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import {
+  downloadBasketballPassportPdf,
+  downloadBasketballPassportPng,
+} from "@/lib/athlete-passports/basketball-passport-export";
 import type {
   AthletePassportBasketballStats,
   AthletePassportData,
 } from "@/types/athlete-passport";
+
+vi.mock("@/lib/athlete-passports/basketball-passport-export", () => ({
+  downloadBasketballPassportPdf: vi.fn().mockResolvedValue(undefined),
+  downloadBasketballPassportPng: vi.fn().mockResolvedValue(undefined),
+}));
 
 const data: AthletePassportData = {
   athleteName: "Alex Exemple",
@@ -85,6 +94,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   document.body.style.overflow = "";
+  vi.clearAllMocks();
 });
 
 describe("Basketball Passport viewer", () => {
@@ -105,6 +115,8 @@ describe("Basketball Passport viewer", () => {
 
     expect(container.querySelectorAll("[data-passport-sheet]")).toHaveLength(1);
     expect(container.querySelectorAll("[data-passport-scroll]")).toHaveLength(1);
+    expect(container.textContent).toContain("PDF complet");
+    expect(container.textContent).toContain("PNG de cette fiche");
     expect(container.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
     expect(document.body.style.overflow).toBe("hidden");
     expect(container.textContent).toContain("Alex Exemple");
@@ -142,6 +154,34 @@ describe("Basketball Passport viewer", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("exports the complete Passport or the open sheet from the shared viewer", async () => {
+    await act(async () => {
+      root.render(
+        <AthletePassportBasketballPreview
+          data={data}
+          statistics={[summary("2026-2027", "NLB Women")]}
+        />,
+      );
+    });
+    const clickButton = async (label: string) => {
+      const button = Array.from(container.querySelectorAll("button"))
+        .find((candidate) => candidate.textContent === label);
+      await act(async () => (button as HTMLButtonElement | undefined)?.click());
+    };
+
+    await clickButton("PDF complet");
+    expect(downloadBasketballPassportPdf).toHaveBeenCalledOnce();
+
+    const career = Array.from(container.querySelectorAll("nav button"))
+      .find((candidate) => candidate.textContent === "Carrière");
+    await act(async () => (career as HTMLButtonElement | undefined)?.click());
+    await clickButton("PNG de cette fiche");
+    expect(downloadBasketballPassportPng).toHaveBeenCalledWith(
+      expect.any(Object),
+      { section: "career", pageIndex: 0 },
+    );
   });
 
   it("restores the previous body scroll state when the overlay closes", async () => {

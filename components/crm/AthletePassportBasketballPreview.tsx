@@ -589,6 +589,8 @@ export function AthletePassportBasketballPreview({
     .filter((section) => pagesBySection[section].length > 0);
   const [requestedSection, setRequestedSection] = useState(initialSection);
   const [pageIndex, setPageIndex] = useState(initialPage);
+  const [exporting, setExporting] = useState<"pdf" | "png" | null>(null);
+  const [exportError, setExportError] = useState("");
   const activeSection = availableSections.includes(requestedSection)
     ? requestedSection
     : "profile";
@@ -598,6 +600,36 @@ export function AthletePassportBasketballPreview({
   const selectSection = (section: BasketballPassportSection) => {
     setRequestedSection(section);
     setPageIndex(0);
+  };
+
+  const exportPassport = async (format: "pdf" | "png") => {
+    setExporting(format);
+    setExportError("");
+    try {
+      const exporter = await import("@/lib/athlete-passports/basketball-passport-export");
+      const input = {
+        data,
+        statistics,
+        crmReference,
+        exportedAt: new Date(),
+      };
+      if (format === "pdf") {
+        await exporter.downloadBasketballPassportPdf(input);
+      } else {
+        await exporter.downloadBasketballPassportPng(input, {
+          section: activeSection,
+          pageIndex: activePageIndex,
+        });
+      }
+    } catch (error) {
+      setExportError(
+        error instanceof Error
+          ? error.message
+          : "Impossible de générer l’export du Player Passport.",
+      );
+    } finally {
+      setExporting(null);
+    }
   };
 
   useEffect(() => {
@@ -621,7 +653,23 @@ export function AthletePassportBasketballPreview({
       aria-label={`Passport basket de ${data.athleteName}`}
     >
       <div className={styles.viewerToolbar}>
-        <button type="button" onClick={onClose} autoFocus>Fermer le Passport</button>
+        <div className={styles.viewerActions}>
+          <button type="button" onClick={onClose} autoFocus>Fermer le Passport</button>
+          <button
+            type="button"
+            onClick={() => void exportPassport("pdf")}
+            disabled={exporting !== null}
+          >
+            {exporting === "pdf" ? "Création du PDF…" : "PDF complet"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void exportPassport("png")}
+            disabled={exporting !== null}
+          >
+            {exporting === "png" ? "Création du PNG…" : "PNG de cette fiche"}
+          </button>
+        </div>
         <nav aria-label="Fiches du Player Passport">
           {availableSections.map((section) => (
             <button
@@ -634,6 +682,7 @@ export function AthletePassportBasketballPreview({
             </button>
           ))}
         </nav>
+        {exportError ? <p className={styles.exportError} role="alert">{exportError}</p> : null}
       </div>
       <div className={styles.sheetStage}>
         <Sheet
