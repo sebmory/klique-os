@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createBasketballHistoricalImportHandlers,
 } from "@/app/api/admin/athletes/[athleteId]/passport/historical-import/route";
+import { SwissBasketballHistoryError } from "@/lib/athlete-passports/swiss-basketball-history";
 import type {
   AthletePassportBasketballHistoricalPreview,
   AthletePassportRecord,
@@ -23,6 +24,7 @@ const preview: AthletePassportBasketballHistoricalPreview = {
     namedSheetCount: 2,
     establishedParticipationCount: 1,
     phases: [{ leagueHoldingId: "100", name: "Phase régulière", officialGameCount: 3 }],
+    games: [],
     metrics: {
       minutes: { total: null, average: null },
       points: { total: 15, average: 5 },
@@ -141,5 +143,27 @@ describe("Player Passport basketball historical import route", () => {
         confirmedAt: "2026-10-02T08:00:00.000Z",
       },
     });
+  });
+
+  it("does not replace a previous import when official sheet collection fails", async () => {
+    const mocks = dependencies();
+    mocks.collectPreview.mockRejectedValue(
+      new SwissBasketballHistoryError("une feuille officielle est indisponible."),
+    );
+    const response = await createBasketballHistoricalImportHandlers(mocks).POST(
+      new Request("http://localhost/import", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "save",
+          officialPersonId: "71375",
+          confirmedOfficialPersonId: "71375",
+          confirmedOfficialName: "Alex Exemple",
+        }),
+      }),
+      context,
+    );
+
+    expect(response.status).toBe(502);
+    expect(mocks.saveImport).not.toHaveBeenCalled();
   });
 });

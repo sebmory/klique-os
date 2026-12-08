@@ -1,21 +1,30 @@
 import { createHash } from "node:crypto";
 import type {
   AthletePassportBasketballHistoricalPreview,
+  AthletePassportBasketballHistoricalGame,
   AthletePassportBasketballHistoricalSummary,
   AthletePassportBasketballOfficialMetric,
+  AthletePassportBasketballParticipationEvidence,
 } from "@/types/athlete-passport";
 
 const BASE_URL = "https://swiss.basketball/basketplan/";
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_GAME_SHEETS = 120;
+const MAX_GAME_SHEETS = 160;
 const GAME_SHEET_CONCURRENCY = 6;
 
 export const BASKETBALL_HISTORY_PILOT_SCOPE = {
   federationId: "12",
-  seasonIds: ["30", "31"],
-  leagueIds: ["6", "7"],
+  seasonIdsByLeagueId: {
+    "6": ["30", "31"],
+    "7": ["28", "29", "30", "31"],
+  },
 } as const;
+
+type HistoricalScope = {
+  federationId: string;
+  seasonIdsByLeagueId: Readonly<Record<string, readonly string[]>>;
+};
 
 type Dependencies = {
   fetch: typeof fetch;
@@ -34,6 +43,14 @@ type Phase = {
   officialGameCount: number;
   metrics: Record<MetricKey, number | null>;
 };
+
+type ScheduledGame = Omit<
+  AthletePassportBasketballHistoricalGame,
+  | "namedOnSheet"
+  | "participationStatus"
+  | "participationEvidence"
+  | "points"
+>;
 
 type MetricKey =
   | "minutes"
@@ -91,6 +108,11 @@ const attributes = (value: string): Record<string, string> => {
 const integer = (value: string | undefined): number | null => {
   if (!value || !/^-?\d+$/.test(value)) return null;
   return Number.parseInt(value, 10);
+};
+
+const nonNegativeInteger = (value: string | undefined): number | null => {
+  const parsed = integer(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
 };
 
 const metricSum = (block: string, tag: string): number | null => {
@@ -170,7 +192,7 @@ const parsePerson = (xml: string): {
 
 export const parseSwissBasketballHistoricalPhases = (
   xml: string,
-  scope: { seasonIds: readonly string[]; leagueIds: readonly string[] },
+  scope: Pick<HistoricalScope, "seasonIdsByLeagueId">,
 ): Phase[] => {
   const phases: Phase[] = [];
   for (const seasonMatch of xml.matchAll(
@@ -178,7 +200,7 @@ export const parseSwissBasketballHistoricalPhases = (
   )) {
     const seasonItem = attributes(seasonMatch[1]);
     const seasonId = childId(seasonMatch[2], "seasonId");
-    if (!seasonId || !scope.seasonIds.includes(seasonId)) continue;
+    if (!seasonId) continue;
     for (const phaseMatch of seasonMatch[2].matchAll(
       /<PersonOverViewLeagueHolding\b([^>]*)>([\s\S]*?)<\/PersonOverViewLeagueHolding>/g,
     )) {
@@ -189,7 +211,7 @@ export const parseSwissBasketballHistoricalPhases = (
       const officialGameCount = integer(item.gameCount);
       if (
         !leagueId
-        || !scope.leagueIds.includes(leagueId)
+        || !scope.seasonIdsByLeagueId[leagueId]?.includes(seasonId)
         || !leagueHoldingId
         || !teamId
         || officialGameCount === null
@@ -218,29 +240,51 @@ export const parseSwissBasketballHistoricalPhases = (
   return phases;
 };
 
-const scheduleGameIds = (xml: string, teamId: string): string[] =>
+const scheduleGames = (xml: string, phase: Phase): ScheduledGame[] =>
   [...xml.matchAll(/<GameRSS\b([^>]*)>([\s\S]*?)<\/GameRSS>/g)]
-    .filter((match) => {
+    .map((match): ScheduledGame | null => {
       const item = attributes(match[1]);
-      if (!item.id) return false;
       const home = match[2].match(/<homeTeam\b([^>]*)\/?/);
       const guest = match[2].match(/<guestTeam\b([^>]*)\/?/);
-      return [home, guest].some((team) => team && attributes(team[1]).id === teamId);
+      if (!item.id || !home || !guest) return null;
+      const homeTeam = attributes(home[1]);
+      const guestTeam = attributes(guest[1]);
+      const side = homeTeam.id === phase.teamId
+        ? "home"
+        : guestTeam.id === phase.teamId
+          ? "away"
+          : null;
+      if (!side) return null;
+      const opponent = side === "home" ? guestTeam : homeTeam;
+      return {
+        gameId: item.id,
+        seasonId: phase.seasonId,
+        season: phase.season,
+        leagueId: phase.leagueId,
+        competition: phase.competition,
+        leagueHoldingId: phase.leagueHoldingId,
+        teamId: phase.teamId,
+        team: phase.team,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(item.date ?? "") ? item.date : null,
+        opponentTeamId: opponent.id && /^\d+$/.test(opponent.id) ? opponent.id : null,
+        opponent: opponent.name?.trim() || "Adversaire non renseigné",
+        side,
+      };
     })
-    .map((match) => attributes(match[1]).id)
-    .filter(Boolean);
+    .filter((game): game is ScheduledGame => game !== null);
 
 const inspectGameSheet = (
   xml: string,
   officialPersonId: string,
-): { named: boolean; established: boolean } => {
+  game: ScheduledGame,
+): AthletePassportBasketballHistoricalGame | null => {
   const rows = [...xml.matchAll(/<PersonGameRow\b([^>]*)\/?>/g)]
     .map((match) => attributes(match[1]))
     .filter((row) => row.playerId === officialPersonId);
-  if (rows.length === 0) return { named: false, established: false };
+  if (rows.length === 0) return null;
   if (rows.length > 1) fail("une feuille contient plusieurs lignes pour le même identifiant joueur.");
   const row = rows[0];
-  const reliableParticipationFields = [
+  const reliableParticipationFields: AthletePassportBasketballParticipationEvidence["field"][] = [
     "points",
     "min",
     "assists",
@@ -251,12 +295,15 @@ const inspectGameSheet = (
     "threePointsSuccess",
     "freeThrowPointsSuccess",
   ];
+  const participationEvidence = reliableParticipationFields
+    .map((field) => ({ field, value: Number(row[field]) }))
+    .find((evidence) => Number.isFinite(evidence.value) && evidence.value > 0) ?? null;
   return {
-    named: true,
-    established: reliableParticipationFields.some((field) => {
-      const value = Number(row[field]);
-      return Number.isFinite(value) && value > 0;
-    }),
+    ...game,
+    namedOnSheet: true,
+    participationStatus: participationEvidence ? "established" : "not_established",
+    participationEvidence,
+    points: nonNegativeInteger(row.points),
   };
 };
 
@@ -295,7 +342,8 @@ const aggregateMetric = (
 
 const aggregate = (
   phases: Phase[],
-  sheets: Map<string, { named: number; established: number }>,
+  gamesByPhase: Map<string, ScheduledGame[]>,
+  sheetByGame: Map<string, AthletePassportBasketballHistoricalGame | null>,
 ): AthletePassportBasketballHistoricalSummary[] => {
   const groups = new Map<string, Phase[]>();
   for (const phase of phases) {
@@ -305,16 +353,15 @@ const aggregate = (
   return [...groups.values()].map((group) => {
     const first = group[0];
     const officialGameCount = group.reduce((sum, phase) => sum + phase.officialGameCount, 0);
-    const sheetCounts = group.reduce(
-      (total, phase) => {
-        const value = sheets.get(phase.leagueHoldingId);
-        return {
-          named: total.named + (value?.named ?? 0),
-          established: total.established + (value?.established ?? 0),
-        };
-      },
-      { named: 0, established: 0 },
-    );
+    const namedGames = [...new Map(group.flatMap((phase) => (
+      (gamesByPhase.get(phase.leagueHoldingId) ?? [])
+        .map((game) => sheetByGame.get(game.gameId) ?? null)
+        .filter((game): game is AthletePassportBasketballHistoricalGame => game !== null)
+        .map((game) => [game.gameId, game] as const)
+    ))).values()].sort((left, right) => (
+      (left.date ?? "9999-12-31").localeCompare(right.date ?? "9999-12-31")
+      || left.gameId.localeCompare(right.gameId)
+    ));
     const metric = (key: MetricKey) => aggregateMetric(group, key, officialGameCount);
     return {
       seasonId: first.seasonId,
@@ -324,13 +371,16 @@ const aggregate = (
       teamId: first.teamId,
       team: first.team,
       officialGameCount,
-      namedSheetCount: sheetCounts.named,
-      establishedParticipationCount: sheetCounts.established,
+      namedSheetCount: namedGames.length,
+      establishedParticipationCount: namedGames.filter(
+        (game) => game.participationStatus === "established",
+      ).length,
       phases: group.map((phase) => ({
         leagueHoldingId: phase.leagueHoldingId,
         name: phase.name,
         officialGameCount: phase.officialGameCount,
       })),
+      games: namedGames,
       metrics: {
         minutes: metric("minutes"),
         points: metric("points"),
@@ -350,11 +400,7 @@ const aggregate = (
 export const collectSwissBasketballHistoricalPreview = async (
   officialPersonIdInput: string,
   options: {
-    scope?: {
-      federationId: string;
-      seasonIds: readonly string[];
-      leagueIds: readonly string[];
-    };
+    scope?: HistoricalScope;
     dependencies?: Partial<Dependencies>;
   } = {},
 ): Promise<AthletePassportBasketballHistoricalPreview> => {
@@ -372,40 +418,35 @@ export const collectSwissBasketballHistoricalPreview = async (
   const phases = parseSwissBasketballHistoricalPhases(xml, scope);
   if (phases.length === 0) fail("aucun bilan LNA/LNB ne correspond aux saisons pilotes.");
 
-  const gamesByPhase = new Map<string, string[]>();
+  const gamesByPhase = new Map<string, ScheduledGame[]>();
+  const scheduledGames = new Map<string, ScheduledGame>();
   for (const phase of phases) {
     const schedule = await fetchXml(scheduleUrl(federationId, phase), dependencies);
-    gamesByPhase.set(phase.leagueHoldingId, scheduleGameIds(schedule, phase.teamId));
+    const games = scheduleGames(schedule, phase);
+    gamesByPhase.set(phase.leagueHoldingId, games);
+    for (const game of games) scheduledGames.set(game.gameId, game);
   }
-  const gameIds = [...new Set([...gamesByPhase.values()].flat())];
-  if (gameIds.length > MAX_GAME_SHEETS) fail("le nombre de feuilles à relire dépasse la limite autorisée.");
-  const sheetResults = await mapWithConcurrency(gameIds, GAME_SHEET_CONCURRENCY, async (gameId) => ({
-    gameId,
+  if (scheduledGames.size > MAX_GAME_SHEETS) {
+    fail("le nombre de feuilles à relire dépasse la limite autorisée.");
+  }
+  const sheetResults = await mapWithConcurrency(
+    [...scheduledGames.values()],
+    GAME_SHEET_CONCURRENCY,
+    async (game) => ({
+    gameId: game.gameId,
     result: inspectGameSheet(
-      await fetchXml(gameUrl(gameId), dependencies),
+      await fetchXml(gameUrl(game.gameId), dependencies),
       officialPersonId,
+      game,
     ),
   }));
   const sheetByGame = new Map(sheetResults.map(({ gameId, result }) => [gameId, result]));
-  const sheetCounts = new Map<string, { named: number; established: number }>();
-  for (const [phaseId, ids] of gamesByPhase) {
-    sheetCounts.set(phaseId, ids.reduce(
-      (total, id) => {
-        const value = sheetByGame.get(id);
-        return {
-          named: total.named + (value?.named ? 1 : 0),
-          established: total.established + (value?.established ? 1 : 0),
-        };
-      },
-      { named: 0, established: 0 },
-    ));
-  }
   return {
     sourceUrl,
     officialPersonId,
     officialName: person.officialName,
     birthYear: person.birthYear,
-    summaries: aggregate(phases, sheetCounts),
+    summaries: aggregate(phases, gamesByPhase, sheetByGame),
     collectedAt: dependencies.now().toISOString(),
   };
 };
@@ -413,3 +454,7 @@ export const collectSwissBasketballHistoricalPreview = async (
 export const hashBasketballHistoricalSummary = (
   summary: AthletePassportBasketballHistoricalSummary,
 ): string => createHash("sha256").update(JSON.stringify(summary)).digest("hex");
+
+export const hashBasketballHistoricalGame = (
+  game: AthletePassportBasketballHistoricalGame,
+): string => createHash("sha256").update(JSON.stringify(game)).digest("hex");

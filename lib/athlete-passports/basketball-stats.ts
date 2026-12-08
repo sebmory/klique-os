@@ -35,6 +35,11 @@ const numberFormatter = new Intl.NumberFormat("fr-CH", {
   minimumFractionDigits: 0,
 });
 
+const officialAverageFormatter = new Intl.NumberFormat("fr-CH", {
+  maximumFractionDigits: 1,
+  minimumFractionDigits: 1,
+});
+
 const clean = (value: string): string => value.trim();
 
 const parseNumber = (value: string | undefined): number | null => {
@@ -176,7 +181,7 @@ const officialCareerValue = (
       total: `${numberFormatter.format(metric.total)}${suffix}`,
       average: metric.average === null
         ? null
-        : `${numberFormatter.format(metric.average)}${suffix}`,
+        : `${officialAverageFormatter.format(metric.average)}${suffix}`,
     };
 
 const officialFieldGoals = (
@@ -215,6 +220,9 @@ export const mapOfficialBasketballStats = (
     season: summary.season,
     club: summary.team,
     competition: summary.competition,
+    officialSeasonId: summary.seasonId,
+    officialLeagueId: summary.leagueId,
+    officialTeamId: summary.teamId,
     coverage: "official_season",
     coverageLabel,
     summary: pointsPerGame === null
@@ -238,6 +246,22 @@ export const mapOfficialBasketballStats = (
       blocks: officialCareerValue(summary.metrics.blocks),
       fieldGoals: officialFieldGoals(summary),
     },
+    gameDetails: summary.games == null
+      ? null
+      : {
+          establishedParticipationCount: summary.establishedParticipationCount,
+          namedWithoutEstablishedParticipationCount:
+            summary.namedSheetCount - summary.establishedParticipationCount,
+          games: summary.games
+            .filter((game) => game.participationStatus === "established")
+            .map((game) => ({
+              gameId: game.gameId,
+              date: game.date,
+              opponent: game.opponent,
+              side: game.side,
+              points: game.points,
+            })),
+        },
   };
 });
 
@@ -320,6 +344,7 @@ export const aggregateVerifiedBasketballStats = (
             blocks: careerValue(sorted, (performance) => performance.blocks),
             fieldGoals: fieldGoalValue(sorted),
           },
+          gameDetails: null,
         },
       };
     })

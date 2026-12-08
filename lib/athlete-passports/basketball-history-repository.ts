@@ -1,6 +1,10 @@
 import { createContentStorageClient } from "@/lib/content-storage/db";
-import { hashBasketballHistoricalSummary } from "@/lib/athlete-passports/swiss-basketball-history";
+import {
+  hashBasketballHistoricalGame,
+  hashBasketballHistoricalSummary,
+} from "@/lib/athlete-passports/swiss-basketball-history";
 import type {
+  AthletePassportBasketballHistoricalGame,
   AthletePassportBasketballHistoricalPreview,
   AthletePassportBasketballHistoricalSummary,
   AthletePassportBasketballOfficialBinding,
@@ -18,10 +22,43 @@ type SummaryRow = {
   established_participation_count: number | string;
   phases: AthletePassportBasketballHistoricalSummary["phases"] | string;
   metrics: AthletePassportBasketballHistoricalSummary["metrics"] | string;
+  game_details_imported_at: string | Date | null;
+};
+
+type GameRow = {
+  game_id: string;
+  season_id: string;
+  season_name: string;
+  league_id: string;
+  league_name: string;
+  league_holding_id: string;
+  team_id: string;
+  team_name: string;
+  event_date: string | Date | null;
+  opponent_team_id: string | null;
+  opponent_name: string;
+  side: AthletePassportBasketballHistoricalGame["side"];
+  named_on_sheet: boolean;
+  participation_status: AthletePassportBasketballHistoricalGame["participationStatus"];
+  participation_evidence:
+    | AthletePassportBasketballHistoricalGame["participationEvidence"]
+    | string;
+  points: number | string | null;
 };
 
 const jsonValue = <T>(value: T | string): T =>
   typeof value === "string" ? JSON.parse(value) as T : value;
+
+const dateValue = (value: string | Date | null): string | null => {
+  if (value === null) return null;
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value.slice(0, 10);
+};
+
+const scopeKey = (value: {
+  seasonId: string;
+  leagueId: string;
+  teamId: string;
+}): string => `${value.seasonId}\u0000${value.leagueId}\u0000${value.teamId}`;
 
 export const AthletePassportBasketballHistoryRepository = {
   async listSummaries(
@@ -33,11 +70,46 @@ export const AthletePassportBasketballHistoryRepository = {
       SELECT
         season_id, season_name, league_id, league_name, team_id, team_name,
         official_game_count, named_sheet_count, established_participation_count,
-        phases, metrics
+        phases, metrics, game_details_imported_at
       FROM athlete_passport_basketball_official_summaries
       WHERE workspace_id = $1 AND athlete_id = $2
       ORDER BY season_id DESC, league_id, team_id
     `, [workspaceId, athleteId]) as SummaryRow[];
+    const gameRows = await sql.query(`
+      SELECT
+        game_id, season_id, season_name, league_id, league_name, league_holding_id,
+        team_id, team_name, event_date::text AS event_date,
+        opponent_team_id, opponent_name, side,
+        named_on_sheet, participation_status, participation_evidence, points
+      FROM athlete_passport_basketball_official_games
+      WHERE workspace_id = $1 AND athlete_id = $2
+      ORDER BY event_date ASC NULLS LAST, game_id
+    `, [workspaceId, athleteId]) as GameRow[];
+    const gamesByScope = new Map<string, AthletePassportBasketballHistoricalGame[]>();
+    for (const row of gameRows) {
+      const game: AthletePassportBasketballHistoricalGame = {
+        gameId: row.game_id,
+        seasonId: row.season_id,
+        season: row.season_name,
+        leagueId: row.league_id,
+        competition: row.league_name,
+        leagueHoldingId: row.league_holding_id,
+        teamId: row.team_id,
+        team: row.team_name,
+        date: dateValue(row.event_date),
+        opponentTeamId: row.opponent_team_id,
+        opponent: row.opponent_name,
+        side: row.side,
+        namedOnSheet: row.named_on_sheet as true,
+        participationStatus: row.participation_status,
+        participationEvidence: row.participation_evidence === null
+          ? null
+          : jsonValue(row.participation_evidence),
+        points: row.points === null ? null : Number(row.points),
+      };
+      const key = scopeKey(game);
+      gamesByScope.set(key, [...(gamesByScope.get(key) ?? []), game]);
+    }
     return rows.map((row) => ({
       seasonId: row.season_id,
       season: row.season_name,
@@ -49,6 +121,13 @@ export const AthletePassportBasketballHistoryRepository = {
       namedSheetCount: Number(row.named_sheet_count),
       establishedParticipationCount: Number(row.established_participation_count),
       phases: jsonValue(row.phases),
+      games: row.game_details_imported_at === null
+        ? null
+        : gamesByScope.get(scopeKey({
+            seasonId: row.season_id,
+            leagueId: row.league_id,
+            teamId: row.team_id,
+          })) ?? [],
       metrics: jsonValue(row.metrics),
     }));
   },
@@ -62,6 +141,9 @@ export const AthletePassportBasketballHistoryRepository = {
   }): Promise<void> {
     if (input.preview.summaries.length === 0) {
       throw new Error("Aucun bilan officiel à enregistrer.");
+    }
+    if (input.preview.summaries.some((summary) => !Array.isArray(summary.games))) {
+      throw new Error("Les détails des rencontres doivent être collectés avant l’enregistrement.");
     }
     const sql = createContentStorageClient();
     const queries = [
@@ -108,13 +190,13 @@ export const AthletePassportBasketballHistoryRepository = {
           workspace_id, athlete_id, official_person_id,
           season_id, season_name, league_id, league_name, team_id, team_name,
           official_game_count, named_sheet_count, established_participation_count,
-          phases, metrics, source_url, source_hash,
+          phases, metrics, game_details_imported_at, source_url, source_hash,
           imported_by_clerk_user_id, imported_at
         ) VALUES (
           $1, $2, $3,
           $4, $5, $6, $7, $8, $9,
           $10, $11, $12,
-          $13::jsonb, $14::jsonb, $15, $16,
+          $13::jsonb, $14::jsonb, NOW(), $15, $16,
           $17, NOW()
         )
         ON CONFLICT (workspace_id, athlete_id, season_id, league_id, team_id) DO UPDATE
@@ -127,6 +209,7 @@ export const AthletePassportBasketballHistoryRepository = {
             established_participation_count = EXCLUDED.established_participation_count,
             phases = EXCLUDED.phases,
             metrics = EXCLUDED.metrics,
+            game_details_imported_at = EXCLUDED.game_details_imported_at,
             source_url = EXCLUDED.source_url,
             source_hash = EXCLUDED.source_hash,
             imported_by_clerk_user_id = EXCLUDED.imported_by_clerk_user_id,
@@ -150,6 +233,69 @@ export const AthletePassportBasketballHistoryRepository = {
         hashBasketballHistoricalSummary(summary),
         input.actorClerkUserId,
       ])),
+      ...input.preview.summaries.flatMap((summary) => (summary.games ?? []).map((game) =>
+        sql.query(`
+          INSERT INTO athlete_passport_basketball_official_games (
+            workspace_id, athlete_id, official_person_id, game_id,
+            season_id, season_name, league_id, league_name, league_holding_id,
+            team_id, team_name, event_date, opponent_team_id, opponent_name, side,
+            named_on_sheet, participation_status, participation_evidence, points,
+            source_url, source_hash, imported_by_clerk_user_id, imported_at
+          ) VALUES (
+            $1, $2, $3, $4,
+            $5, $6, $7, $8, $9,
+            $10, $11, $12::date, $13, $14, $15,
+            $16, $17, $18::jsonb, $19,
+            $20, $21, $22, NOW()
+          )
+          ON CONFLICT (workspace_id, athlete_id, game_id) DO UPDATE
+          SET official_person_id = EXCLUDED.official_person_id,
+              season_id = EXCLUDED.season_id,
+              season_name = EXCLUDED.season_name,
+              league_id = EXCLUDED.league_id,
+              league_name = EXCLUDED.league_name,
+              league_holding_id = EXCLUDED.league_holding_id,
+              team_id = EXCLUDED.team_id,
+              team_name = EXCLUDED.team_name,
+              event_date = EXCLUDED.event_date,
+              opponent_team_id = EXCLUDED.opponent_team_id,
+              opponent_name = EXCLUDED.opponent_name,
+              side = EXCLUDED.side,
+              named_on_sheet = EXCLUDED.named_on_sheet,
+              participation_status = EXCLUDED.participation_status,
+              participation_evidence = EXCLUDED.participation_evidence,
+              points = EXCLUDED.points,
+              source_url = EXCLUDED.source_url,
+              source_hash = EXCLUDED.source_hash,
+              imported_by_clerk_user_id = EXCLUDED.imported_by_clerk_user_id,
+              imported_at = NOW()
+        `, [
+          input.workspaceId,
+          input.athleteId,
+          input.preview.officialPersonId,
+          game.gameId,
+          game.seasonId,
+          game.season,
+          game.leagueId,
+          game.competition,
+          game.leagueHoldingId,
+          game.teamId,
+          game.team,
+          game.date,
+          game.opponentTeamId,
+          game.opponent,
+          game.side,
+          game.namedOnSheet,
+          game.participationStatus,
+          game.participationEvidence === null
+            ? null
+            : JSON.stringify(game.participationEvidence),
+          game.points,
+          `https://swiss.basketball/basketplan/showGameOverview.do?lang=fr&xmlView=rss&gameId=${encodeURIComponent(game.gameId)}`,
+          hashBasketballHistoricalGame(game),
+          input.actorClerkUserId,
+        ])
+      )),
     ];
     await sql.transaction(queries);
   },

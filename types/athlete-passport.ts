@@ -126,15 +126,33 @@ export type AthletePassportBasketballCareerStats = {
   fieldGoals: AthletePassportBasketballCareerValue | null;
 };
 
+export type AthletePassportBasketballCareerGame = {
+  gameId: string;
+  date: string | null;
+  opponent: string;
+  side: "home" | "away" | "unknown";
+  points: number | null;
+};
+
+export type AthletePassportBasketballCareerGameDetails = {
+  establishedParticipationCount: number;
+  namedWithoutEstablishedParticipationCount: number;
+  games: AthletePassportBasketballCareerGame[];
+};
+
 export type AthletePassportBasketballStats = {
   season: string;
   club: string;
   competition: string;
+  officialSeasonId?: string;
+  officialLeagueId?: string;
+  officialTeamId?: string;
   coverage: "official_season" | "documented_matches";
   coverageLabel: string;
   summary: string;
   stats: AthletePassportBasketballStat[];
   career: AthletePassportBasketballCareerStats;
+  gameDetails?: AthletePassportBasketballCareerGameDetails | null;
 };
 
 export type AthletePassportBasketballOfficialMetric = {
@@ -148,6 +166,39 @@ export type AthletePassportBasketballHistoricalPhase = {
   officialGameCount: number;
 };
 
+export type AthletePassportBasketballParticipationEvidence = {
+  field:
+    | "points"
+    | "min"
+    | "assists"
+    | "blocks"
+    | "reboundsTotal"
+    | "recapturedBalles"
+    | "twoPointsSuccess"
+    | "threePointsSuccess"
+    | "freeThrowPointsSuccess";
+  value: number;
+};
+
+export type AthletePassportBasketballHistoricalGame = {
+  gameId: string;
+  seasonId: string;
+  season: string;
+  leagueId: string;
+  competition: string;
+  leagueHoldingId: string;
+  teamId: string;
+  team: string;
+  date: string | null;
+  opponentTeamId: string | null;
+  opponent: string;
+  side: "home" | "away" | "unknown";
+  namedOnSheet: true;
+  participationStatus: "established" | "not_established";
+  participationEvidence: AthletePassportBasketballParticipationEvidence | null;
+  points: number | null;
+};
+
 export type AthletePassportBasketballHistoricalSummary = {
   seasonId: string;
   season: string;
@@ -159,6 +210,7 @@ export type AthletePassportBasketballHistoricalSummary = {
   namedSheetCount: number;
   establishedParticipationCount: number;
   phases: AthletePassportBasketballHistoricalPhase[];
+  games?: AthletePassportBasketballHistoricalGame[] | null;
   metrics: {
     minutes: AthletePassportBasketballOfficialMetric;
     points: AthletePassportBasketballOfficialMetric;
