@@ -11,9 +11,17 @@ const input = (
   competition: "NLB Women",
   season: "2026–2027",
   currentSeason: true,
+  metric: {
+    key: "points",
+    label: "Points",
+    chartLabel: "Points par match",
+    matchLabel: "Points match par match",
+    unit: "point",
+    supportsBest: true,
+  },
   coverageLabel: "5 matchs officiels",
   establishedParticipationCount: matchCount,
-  documentedScoringCount: matchCount,
+  documentedValueCount: matchCount,
   evolution: [{
     season: "2025–2026",
     average: 8.8,
@@ -36,7 +44,8 @@ const input = (
     dateLabel: `${index + 1}.10.2026`,
     shortDateLabel: `${index + 1}.10`,
     opponent: `Club ${index + 1}`,
-    points: index,
+    value: index,
+    valueLabel: String(index),
   })),
 });
 

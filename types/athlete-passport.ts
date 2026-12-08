@@ -131,7 +131,14 @@ export type AthletePassportBasketballCareerGame = {
   date: string | null;
   opponent: string;
   side: "home" | "away" | "unknown";
+  minutes?: number | null;
   points: number | null;
+  rebounds?: number | null;
+  assists?: number | null;
+  steals?: number | null;
+  blocks?: number | null;
+  fieldGoalsMade?: number | null;
+  fieldGoalsAttempted?: number | null;
 };
 
 export type AthletePassportBasketballCareerGameDetails = {
@@ -196,7 +203,14 @@ export type AthletePassportBasketballHistoricalGame = {
   namedOnSheet: true;
   participationStatus: "established" | "not_established";
   participationEvidence: AthletePassportBasketballParticipationEvidence | null;
+  minutes?: number | null;
   points: number | null;
+  rebounds?: number | null;
+  assists?: number | null;
+  steals?: number | null;
+  blocks?: number | null;
+  fieldGoalsMade?: number | null;
+  fieldGoalsAttempted?: number | null;
 };
 
 export type AthletePassportBasketballHistoricalSummary = {

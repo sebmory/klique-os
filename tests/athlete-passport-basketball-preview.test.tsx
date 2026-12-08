@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   AthletePassportBasketballPreview,
   basketballPassportCurrentCompetitions,
+  basketballPassportDocumentedMetric,
   basketballPassportDocumentedScoring,
   basketballPassportIsCurrentSeason,
+  basketballPassportMetricChartData,
   basketballPassportPointsChartData,
   basketballPassportSeasonLabel,
   basketballPositionLabel,
@@ -105,6 +107,91 @@ describe("basketball Passport seasons", () => {
     });
   });
 
+  it("keeps metric coverage separate from zero and aggregates documented shooting", () => {
+      const summary: AthletePassportBasketballStats = {
+        season: "2026/2027",
+        club: "KLIQUE BC",
+        competition: "SB League Women",
+        coverage: "official_season",
+        coverageLabel: "3 matchs officiels",
+        summary: "",
+        stats: [],
+        career: {
+          games: 3,
+          minutes: { total: "42 min", average: "14 min" },
+          points: null,
+          rebounds: null,
+          assists: null,
+          steals: null,
+          blocks: null,
+          fieldGoals: { total: "5/10 · 50 %", average: null },
+        },
+        gameDetails: {
+          establishedParticipationCount: 3,
+          namedWithoutEstablishedParticipationCount: 0,
+          games: [{
+            gameId: "one",
+            date: "2026-10-01",
+            opponent: "Club A",
+            side: "home",
+            minutes: 12,
+            points: null,
+            rebounds: 0,
+            fieldGoalsMade: 2,
+            fieldGoalsAttempted: 4,
+          }, {
+            gameId: "two",
+            date: "2026-10-08",
+            opponent: "Club B",
+            side: "away",
+            minutes: null,
+            points: null,
+            rebounds: null,
+            fieldGoalsMade: 3,
+            fieldGoalsAttempted: 6,
+          }, {
+            gameId: "three",
+            date: "2026-10-15",
+            opponent: "Club C",
+            side: "away",
+            minutes: 0,
+            points: null,
+            rebounds: 5,
+            fieldGoalsMade: 0,
+            fieldGoalsAttempted: 0,
+          }],
+        },
+      };
+
+      expect(basketballPassportDocumentedMetric(summary, "minutes")).toMatchObject({
+        documentedCount: 2,
+        bestValue: 12,
+      });
+      expect(basketballPassportDocumentedMetric(summary, "rebounds")).toMatchObject({
+        documentedCount: 2,
+        bestValue: 5,
+      });
+      expect(basketballPassportDocumentedMetric(summary, "fieldGoals")).toMatchObject({
+        documentedCount: 2,
+        bestValue: null,
+        bestGames: [],
+        fieldGoalsMade: 5,
+        fieldGoalsAttempted: 10,
+        fieldGoalsPercentage: 50,
+      });
+      expect(basketballPassportMetricChartData(
+        [summary],
+        "SB League Women",
+        "fieldGoals",
+        new Date("2026-12-08T12:00:00.000Z"),
+      )).toMatchObject([{
+        average: 50,
+        averageLabel: "50,0 %",
+        totalLabel: "5,0/10,0",
+        available: true,
+      }]);
+  });
+
   it("normalizes official season separators and marks only the active season", () => {
     expect(basketballPassportSeasonLabel("2026/2027")).toBe("2026–2027");
     expect(basketballPassportIsCurrentSeason(
@@ -162,6 +249,7 @@ describe("basketball Passport seasons", () => {
         totalLabel: "0",
         games: 21,
         current: false,
+        available: true,
       },
       {
         season: "2024/2025",
@@ -170,6 +258,7 @@ describe("basketball Passport seasons", () => {
         totalLabel: "0",
         games: 22,
         current: false,
+        available: true,
       },
       {
         season: "2025/2026",
@@ -178,6 +267,7 @@ describe("basketball Passport seasons", () => {
         totalLabel: "0",
         games: 26,
         current: false,
+        available: true,
       },
       {
         season: "2026/2027",
@@ -186,6 +276,7 @@ describe("basketball Passport seasons", () => {
         totalLabel: "0",
         games: 5,
         current: true,
+        available: true,
       },
     ]);
     expect(basketballPassportPointsChartData(
@@ -207,6 +298,7 @@ describe("basketball Passport seasons", () => {
         totalLabel: "0",
         games: 3,
         current: false,
+        available: true,
       },
       {
         season: "2024/2025",
@@ -215,6 +307,7 @@ describe("basketball Passport seasons", () => {
         totalLabel: null,
         games: 4,
         current: false,
+        available: false,
       },
     ]);
   });

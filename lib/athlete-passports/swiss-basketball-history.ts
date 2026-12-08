@@ -49,7 +49,14 @@ type ScheduledGame = Omit<
   | "namedOnSheet"
   | "participationStatus"
   | "participationEvidence"
+  | "minutes"
   | "points"
+  | "rebounds"
+  | "assists"
+  | "steals"
+  | "blocks"
+  | "fieldGoalsMade"
+  | "fieldGoalsAttempted"
 >;
 
 type MetricKey =
@@ -113,6 +120,21 @@ const integer = (value: string | undefined): number | null => {
 const nonNegativeInteger = (value: string | undefined): number | null => {
   const parsed = integer(value);
   return parsed !== null && parsed >= 0 ? parsed : null;
+};
+
+const nonNegativeNumber = (value: string | undefined): number | null => {
+  if (!value || !/^\d+(?:[.,]\d+)?$/.test(value)) return null;
+  const parsed = Number(value.replace(",", "."));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+};
+
+const combinedRowMetric = (
+  row: Record<string, string>,
+  fields: string[],
+): number | null => {
+  const values = fields.map((field) => nonNegativeInteger(row[field]));
+  if (values.some((value) => value === null)) return null;
+  return values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 };
 
 const metricSum = (block: string, tag: string): number | null => {
@@ -303,7 +325,14 @@ const inspectGameSheet = (
     namedOnSheet: true,
     participationStatus: participationEvidence ? "established" : "not_established",
     participationEvidence,
+    minutes: nonNegativeNumber(row.min),
     points: nonNegativeInteger(row.points),
+    rebounds: nonNegativeInteger(row.reboundsTotal),
+    assists: nonNegativeInteger(row.assists),
+    steals: nonNegativeInteger(row.recapturedBalles),
+    blocks: nonNegativeInteger(row.blocks),
+    fieldGoalsMade: combinedRowMetric(row, ["twoPointsSuccess", "threePointsSuccess"]),
+    fieldGoalsAttempted: combinedRowMetric(row, ["twoPointsTry", "threePointsTry"]),
   };
 };
 

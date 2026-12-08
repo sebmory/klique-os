@@ -869,7 +869,7 @@
 
 .performanceFilters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   margin: clamp(1rem, 2.2vw, 1.6rem) 0;
 }
@@ -893,6 +893,18 @@
   background: #fff;
   color: var(--passport-ink);
   font: 850 0.8rem / 1.2 Arial, sans-serif;
+}
+
+.performanceUnavailable {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-left: 4px solid var(--passport-yellow);
+  background: rgba(17, 16, 13, 0.06);
+  color: rgba(17, 16, 13, 0.68);
+  font-size: 0.68rem;
+  font-weight: 750;
+  line-height: 1.4;
 }
 
 .performanceExplorerGrid {

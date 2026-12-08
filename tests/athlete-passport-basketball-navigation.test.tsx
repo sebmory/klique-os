@@ -81,7 +81,26 @@ const statistic = ({
     blocks: leagueId === "6" ? value("2", "0,2") : null,
     fieldGoals: leagueId === "6" ? value("10/20", null) : null,
   },
-  gameDetails: leagueId === "7" && seasonId === "31"
+  gameDetails: leagueId === "6" && seasonId === "31"
+    ? {
+      establishedParticipationCount: 1,
+      namedWithoutEstablishedParticipationCount: 0,
+      games: [{
+        gameId: "lna-game-1",
+        date: "2026-10-10",
+        opponent: "BBC Troistorrents",
+        side: "home",
+        minutes: 14,
+        points: 2,
+        rebounds: 7,
+        assists: 1,
+        steals: 0,
+        blocks: 0,
+        fieldGoalsMade: 1,
+        fieldGoalsAttempted: 3,
+      }],
+    }
+    : leagueId === "7" && seasonId === "31"
     ? {
       establishedParticipationCount: 5,
       namedWithoutEstablishedParticipationCount: 0,
@@ -233,16 +252,31 @@ describe("basketball Passport competition navigation", () => {
 
     expect(container.querySelector('[data-passport-sheet="career"]')).toBeNull();
     expect(container.querySelectorAll(
-      'figure[aria-label^="Évolution des points par match"]',
+      'figure[aria-label^="Évolution · Points par match"]',
     )).toHaveLength(1);
     expect(container.querySelector(
-      'button[aria-label*="11,6 points par match"][aria-pressed="true"]',
+      'button[aria-label*="11,6"][aria-label*="Points par match"][aria-pressed="true"]',
     )).not.toBeNull();
     expect(container.textContent).toContain("Matchs de la saison");
     expect(container.textContent).toContain("Lionnes de Genève");
     expect(container.textContent).toContain("58 pts · 5 matchs");
     expect(container.textContent).toContain("PNG de la fiche Carrière");
     expect(container.textContent).toContain("Exporter les graphiques en PNG");
+    expect(container.textContent).toContain(
+      "Indisponible pour LNB : Minutes, Rebonds, Passes, Interceptions, Contres, Réussite aux tirs.",
+    );
+    const metricSelect = container.querySelectorAll("select")[2] as HTMLSelectElement;
+    expect(metricSelect.value).toBe("points");
+    expect([
+      ...metricSelect.querySelectorAll("option:disabled"),
+    ].map((option) => option.textContent)).toEqual([
+      "Minutes · Indisponible",
+      "Rebonds · Indisponible",
+      "Passes · Indisponible",
+      "Interceptions · Indisponible",
+      "Contres · Indisponible",
+      "Réussite aux tirs · Indisponible",
+    ]);
     expect(container.querySelectorAll(
       'figure[aria-label^="Points match par match"] button',
     )).toHaveLength(5);
@@ -271,9 +305,13 @@ describe("basketball Passport competition navigation", () => {
         competition: "NLB Women",
         season: "2026–2027",
         currentSeason: true,
-        coverageLabel: "5 matchs officiels",
+        metric: expect.objectContaining({
+          key: "points",
+          label: "Points",
+        }),
+        coverageLabel: "2 saisons renseignées sur 2",
         establishedParticipationCount: 5,
-        documentedScoringCount: 5,
+        documentedValueCount: 5,
         evolution: expect.arrayContaining([
           expect.objectContaining({ season: "2026–2027", selected: true }),
           expect.objectContaining({ season: "2025–2026", selected: false }),
@@ -282,11 +320,53 @@ describe("basketball Passport competition navigation", () => {
           expect.objectContaining({
             gameId: "game-1",
             opponent: "Lionnes de Genève",
-            points: 18,
+            value: 18,
+            valueLabel: "18",
           }),
         ]),
       }),
     );
+
+    const competitionSelect = container.querySelectorAll("select")[0] as HTMLSelectElement;
+    await act(async () => {
+      competitionSelect.value = "official:6";
+      competitionSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(metricSelect.querySelector('option[value="rebounds"]')?.hasAttribute("disabled"))
+      .toBe(false);
+    await act(async () => {
+      metricSelect.value = "rebounds";
+      metricSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector(
+      'figure[aria-label^="Évolution · Rebonds par match"]',
+    )).not.toBeNull();
+    expect(container.querySelector(
+      'figure[aria-label^="Rebonds match par match"]',
+    )).not.toBeNull();
+    expect(container.textContent).toContain("Rebonds : bilan disponible");
+    expect(container.textContent).toContain("7 rebonds");
+    await clickButton(container, "Exporter les graphiques en PNG");
+    expect(downloadBasketballPerformanceChartsPng).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        metric: expect.objectContaining({ key: "rebounds" }),
+        documentedValueCount: 1,
+        matches: [
+          expect.objectContaining({
+            gameId: "lna-game-1",
+            opponent: "BBC Troistorrents",
+            value: 7,
+            valueLabel: "7",
+          }),
+        ],
+      }),
+    );
+
+    await act(async () => {
+      competitionSelect.value = "official:7";
+      competitionSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(metricSelect.value).toBe("points");
 
     const seasonSelect = container.querySelectorAll("select")[1] as HTMLSelectElement;
     await act(async () => {
@@ -294,7 +374,7 @@ describe("basketball Passport competition navigation", () => {
       seasonSelect.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(container.querySelector(
-      'button[aria-label*="8,8 points par match"][aria-pressed="true"]',
+      'button[aria-label*="8,8"][aria-label*="Points par match"][aria-pressed="true"]',
     )).not.toBeNull();
     expect(container.textContent).toContain(
       "Le détail officiel des rencontres n’a pas encore été importé pour cette saison.",

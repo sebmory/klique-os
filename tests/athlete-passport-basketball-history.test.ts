@@ -341,7 +341,7 @@ describe("Player Passport basketball historical import", () => {
         return new Response(gameWithAttributes(
           "9101",
           "71375",
-          'points="0" min="12" isStartLineup="false" eval="0"',
+          'points="0" min="12" reboundsTotal="0" assists="3" recapturedBalles="1" blocks="0" twoPointsSuccess="2" threePointsSuccess="1" twoPointsTry="4" threePointsTry="2" isStartLineup="false" eval="0"',
         ));
       }
       if (value.includes("gameId=9102")) {
@@ -362,15 +362,53 @@ describe("Player Passport basketball historical import", () => {
     expect(preview.summaries[0].games).toMatchObject([
       {
         gameId: "9101",
+        minutes: 12,
         points: 0,
+        rebounds: 0,
+        assists: 3,
+        steals: 1,
+        blocks: 0,
+        fieldGoalsMade: 3,
+        fieldGoalsAttempted: 6,
         participationStatus: "established",
         participationEvidence: { field: "min", value: 12 },
       },
       {
         gameId: "9102",
+        minutes: 8,
         points: null,
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoalsMade: null,
+        fieldGoalsAttempted: null,
         participationStatus: "established",
         participationEvidence: { field: "min", value: 8 },
+      },
+    ]);
+    expect(mapOfficialBasketballStats(preview.summaries)[0].gameDetails?.games).toMatchObject([
+      {
+        gameId: "9101",
+        minutes: 12,
+        points: 0,
+        rebounds: 0,
+        assists: 3,
+        steals: 1,
+        blocks: 0,
+        fieldGoalsMade: 3,
+        fieldGoalsAttempted: 6,
+      },
+      {
+        gameId: "9102",
+        minutes: 8,
+        points: null,
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        fieldGoalsMade: null,
+        fieldGoalsAttempted: null,
       },
     ]);
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("gameId=910"))).toHaveLength(2);

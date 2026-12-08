@@ -13,7 +13,8 @@ export type BasketballPerformanceMatchPoint = {
   dateLabel: string;
   shortDateLabel: string;
   opponent: string;
-  points: number | null;
+  value: number | null;
+  valueLabel: string;
 };
 
 export type BasketballPerformanceChartsExportInput = {
@@ -21,9 +22,17 @@ export type BasketballPerformanceChartsExportInput = {
   competition: string;
   season: string;
   currentSeason: boolean;
+  metric: {
+    key: string;
+    label: string;
+    chartLabel: string;
+    matchLabel: string;
+    unit: string;
+    supportsBest: boolean;
+  };
   coverageLabel: string;
   establishedParticipationCount: number | null;
-  documentedScoringCount: number;
+  documentedValueCount: number;
   evolution: BasketballPerformanceEvolutionPoint[];
   matches: BasketballPerformanceMatchPoint[];
   exportedAt?: Date;
@@ -216,6 +225,8 @@ const renderBasketballPerformanceChartPage = (
   const chartTop = 680;
   const chartBottom = 1120;
   const chartHeight = chartBottom - chartTop;
+  const axisLabel = (value: number): string =>
+    `${numberFormatter.format(value)}${input.metric.key === "fieldGoals" ? " %" : ""}`;
   const drawGrid = (axisMaximum: number) => {
     context.lineWidth = 2;
     for (let step = 0; step <= 4; step += 1) {
@@ -228,7 +239,7 @@ const renderBasketballPerformanceChartPage = (
       context.lineTo(chartRight, y);
       context.stroke();
       drawText(
-        numberFormatter.format(axisMaximum * step / 4),
+        axisLabel(axisMaximum * step / 4),
         chartLeft - 30,
         y + 8,
         20,
@@ -238,7 +249,7 @@ const renderBasketballPerformanceChartPage = (
   };
 
   if (page.kind === "evolution") {
-    drawText("POINTS PAR MATCH", 100, 520, 48, { bold: true });
+    drawText(input.metric.chartLabel.toUpperCase(), 100, 520, 48, { bold: true });
     drawText(
       "Jaune · saison sélectionnée    Gris · autres saisons",
       2300,
@@ -266,7 +277,7 @@ const renderBasketballPerformanceChartPage = (
         align: "center",
       });
       drawText(
-        `${point.totalLabel ?? "—"} pts · ${point.games} match${point.games === 1 ? "" : "s"}`,
+        `${point.totalLabel ?? "—"} · ${point.games} match${point.games === 1 ? "" : "s"}`,
         centerX,
         barTop - 18,
         21,
@@ -289,7 +300,7 @@ const renderBasketballPerformanceChartPage = (
       }
     }
   } else {
-    drawText("POINTS MATCH PAR MATCH", 100, 520, 48, { bold: true });
+    drawText(input.metric.matchLabel.toUpperCase(), 100, 520, 48, { bold: true });
     const rangeLabel = page.totalMatchCount === 0
       ? "Aucune participation détaillée"
       : `Matchs ${page.startMatchNumber}–${page.endMatchNumber} sur ${page.totalMatchCount}`;
@@ -298,11 +309,13 @@ const renderBasketballPerformanceChartPage = (
       color: "#68645b",
       align: "right",
     });
-    const bestPoints = Math.max(0, ...input.matches.flatMap((match) => (
-      match.points === null ? [] : [match.points]
+    const maximum = Math.max(0, ...input.matches.flatMap((match) => (
+      match.value === null ? [] : [match.value]
     )));
     drawText(
-      `Jaune · meilleure marque documentée    — · donnée absente    0 · zéro officiel`,
+      input.metric.supportsBest
+        ? "Jaune · meilleure valeur documentée    — · donnée absente    0 · zéro officiel"
+        : "Gris · valeur documentée    — · donnée absente",
       2300,
       558,
       20,
@@ -319,23 +332,25 @@ const renderBasketballPerformanceChartPage = (
         { bold: true, color: "#68645b", align: "center" },
       );
     } else {
-      const axisMaximum = bestPoints > 0 ? bestPoints : 1;
+      const axisMaximum = maximum > 0 ? maximum : 1;
       drawGrid(axisMaximum);
       const segmentWidth = (chartRight - chartLeft) / page.matches.length;
       for (const [index, match] of page.matches.entries()) {
         const centerX = chartLeft + segmentWidth * (index + 0.5);
         const barWidth = Math.min(115, segmentWidth * 0.58);
-        const barHeight = match.points === null
+        const barHeight = match.value === null
           ? 0
-          : match.points === 0
+          : match.value === 0
             ? 5
-            : chartHeight * match.points / axisMaximum;
-        drawText(match.points === null ? "—" : String(match.points), centerX, 585, 34, {
+            : chartHeight * match.value / axisMaximum;
+        drawText(match.valueLabel, centerX, 585, 34, {
           bold: true,
           align: "center",
         });
-        if (match.points !== null) {
-          context.fillStyle = match.points === bestPoints ? "#f2d13d" : "#aaa79f";
+        if (match.value !== null) {
+          context.fillStyle = input.metric.supportsBest && match.value === maximum
+            ? "#f2d13d"
+            : "#aaa79f";
           context.fillRect(
             centerX - barWidth / 2,
             chartBottom - barHeight,
@@ -359,10 +374,12 @@ const renderBasketballPerformanceChartPage = (
     }
     const coverage = input.establishedParticipationCount === null
       ? "Détail des participations non importé"
-      : `${input.documentedScoringCount} marque${input.documentedScoringCount === 1 ? "" : "s"} documentée${input.documentedScoringCount === 1 ? "" : "s"} sur ${input.establishedParticipationCount} participation${input.establishedParticipationCount === 1 ? "" : "s"} confirmée${input.establishedParticipationCount === 1 ? "" : "s"}`;
+      : `${input.documentedValueCount} valeur${input.documentedValueCount === 1 ? "" : "s"} documentée${input.documentedValueCount === 1 ? "" : "s"} sur ${input.establishedParticipationCount} participation${input.establishedParticipationCount === 1 ? "" : "s"} confirmée${input.establishedParticipationCount === 1 ? "" : "s"}`;
     drawText(coverage, 100, 1285, 24, { bold: true });
     drawText(
-      "Performances documentées uniquement · pas un record de carrière complet",
+      input.metric.supportsBest
+        ? "Performances documentées uniquement · pas un record de carrière complet"
+        : "Pourcentage par match calculé uniquement avec réussites et tentatives documentées",
       100,
       1325,
       21,
@@ -395,12 +412,13 @@ export const downloadBasketballPerformanceChartsPng = async (
 ): Promise<void> => {
   const pages = buildBasketballPerformanceChartPages(input);
   const athleteSlug = slugify(input.athleteName);
+  const metricSlug = slugify(input.metric.key);
   const files = await Promise.all(pages.map(async (page) => {
     const suffix = page.kind === "evolution"
       ? "evolution"
       : `matchs-${page.chunkNumber}`;
     return {
-      fileName: `player-passport-${athleteSlug}-performances-${String(page.pageNumber).padStart(2, "0")}-${suffix}.png`,
+      fileName: `player-passport-${athleteSlug}-${metricSlug}-${String(page.pageNumber).padStart(2, "0")}-${suffix}.png`,
       blob: await canvasBlob(renderBasketballPerformanceChartPage(input, page)),
     };
   }));
@@ -413,6 +431,6 @@ export const downloadBasketballPerformanceChartsPng = async (
   for (const file of files) archive.file(file.fileName, file.blob);
   downloadBlob(
     await archive.generateAsync({ type: "blob", compression: "DEFLATE" }),
-    `player-passport-${athleteSlug}-performances.zip`,
+    `player-passport-${athleteSlug}-${metricSlug}.zip`,
   );
 };

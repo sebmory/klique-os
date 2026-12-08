@@ -43,7 +43,14 @@ type GameRow = {
   participation_evidence:
     | AthletePassportBasketballHistoricalGame["participationEvidence"]
     | string;
+  minutes: number | string | null;
   points: number | string | null;
+  rebounds: number | string | null;
+  assists: number | string | null;
+  steals: number | string | null;
+  blocks: number | string | null;
+  field_goals_made: number | string | null;
+  field_goals_attempted: number | string | null;
 };
 
 const jsonValue = <T>(value: T | string): T =>
@@ -80,7 +87,9 @@ export const AthletePassportBasketballHistoryRepository = {
         game_id, season_id, season_name, league_id, league_name, league_holding_id,
         team_id, team_name, event_date::text AS event_date,
         opponent_team_id, opponent_name, side,
-        named_on_sheet, participation_status, participation_evidence, points
+        named_on_sheet, participation_status, participation_evidence,
+        minutes, points, rebounds, assists, steals, blocks,
+        field_goals_made, field_goals_attempted
       FROM athlete_passport_basketball_official_games
       WHERE workspace_id = $1 AND athlete_id = $2
       ORDER BY event_date ASC NULLS LAST, game_id
@@ -105,7 +114,18 @@ export const AthletePassportBasketballHistoryRepository = {
         participationEvidence: row.participation_evidence === null
           ? null
           : jsonValue(row.participation_evidence),
+        minutes: row.minutes === null ? null : Number(row.minutes),
         points: row.points === null ? null : Number(row.points),
+        rebounds: row.rebounds === null ? null : Number(row.rebounds),
+        assists: row.assists === null ? null : Number(row.assists),
+        steals: row.steals === null ? null : Number(row.steals),
+        blocks: row.blocks === null ? null : Number(row.blocks),
+        fieldGoalsMade: row.field_goals_made === null
+          ? null
+          : Number(row.field_goals_made),
+        fieldGoalsAttempted: row.field_goals_attempted === null
+          ? null
+          : Number(row.field_goals_attempted),
       };
       const key = scopeKey(game);
       gamesByScope.set(key, [...(gamesByScope.get(key) ?? []), game]);
@@ -239,14 +259,18 @@ export const AthletePassportBasketballHistoryRepository = {
             workspace_id, athlete_id, official_person_id, game_id,
             season_id, season_name, league_id, league_name, league_holding_id,
             team_id, team_name, event_date, opponent_team_id, opponent_name, side,
-            named_on_sheet, participation_status, participation_evidence, points,
+            named_on_sheet, participation_status, participation_evidence,
+            minutes, points, rebounds, assists, steals, blocks,
+            field_goals_made, field_goals_attempted,
             source_url, source_hash, imported_by_clerk_user_id, imported_at
           ) VALUES (
             $1, $2, $3, $4,
             $5, $6, $7, $8, $9,
             $10, $11, $12::date, $13, $14, $15,
-            $16, $17, $18::jsonb, $19,
-            $20, $21, $22, NOW()
+            $16, $17, $18::jsonb,
+            $19, $20, $21, $22, $23, $24,
+            $25, $26,
+            $27, $28, $29, NOW()
           )
           ON CONFLICT (workspace_id, athlete_id, game_id) DO UPDATE
           SET official_person_id = EXCLUDED.official_person_id,
@@ -264,7 +288,14 @@ export const AthletePassportBasketballHistoryRepository = {
               named_on_sheet = EXCLUDED.named_on_sheet,
               participation_status = EXCLUDED.participation_status,
               participation_evidence = EXCLUDED.participation_evidence,
+              minutes = EXCLUDED.minutes,
               points = EXCLUDED.points,
+              rebounds = EXCLUDED.rebounds,
+              assists = EXCLUDED.assists,
+              steals = EXCLUDED.steals,
+              blocks = EXCLUDED.blocks,
+              field_goals_made = EXCLUDED.field_goals_made,
+              field_goals_attempted = EXCLUDED.field_goals_attempted,
               source_url = EXCLUDED.source_url,
               source_hash = EXCLUDED.source_hash,
               imported_by_clerk_user_id = EXCLUDED.imported_by_clerk_user_id,
@@ -290,7 +321,14 @@ export const AthletePassportBasketballHistoryRepository = {
           game.participationEvidence === null
             ? null
             : JSON.stringify(game.participationEvidence),
+          game.minutes,
           game.points,
+          game.rebounds,
+          game.assists,
+          game.steals,
+          game.blocks,
+          game.fieldGoalsMade,
+          game.fieldGoalsAttempted,
           `https://swiss.basketball/basketplan/showGameOverview.do?lang=fr&xmlView=rss&gameId=${encodeURIComponent(game.gameId)}`,
           hashBasketballHistoricalGame(game),
           input.actorClerkUserId,
