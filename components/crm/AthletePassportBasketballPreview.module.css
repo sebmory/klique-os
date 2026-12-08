@@ -267,11 +267,21 @@
 }
 
 .profileIdentity .profileFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0.35rem, 0.9cqi, 0.5rem);
   margin: clamp(0.65rem, 1.8cqi, 0.95rem) 0 0;
-  color: #fff;
+  padding: 0;
+  color: var(--passport-ink);
   font: 900 clamp(0.9rem, 2.45cqi, 1.35rem) / 1.08 "Arial Narrow", Impact, sans-serif;
   letter-spacing: 0.025em;
+  list-style: none;
   text-transform: uppercase;
+}
+
+.profileFacts li {
+  padding: 0.32rem 0.45rem;
+  background: var(--passport-yellow);
 }
 
 .profileIdentity h3 {
@@ -428,7 +438,7 @@
 
 .profileMeasurements dd {
   margin: 0.2rem 0 0;
-  font: 900 clamp(0.95rem, 2.5cqi, 1.35rem) / 1 "Arial Narrow", Impact, sans-serif;
+  font: 400 clamp(0.82rem, 2.15cqi, 1.12rem) / 1.15 Arial, sans-serif;
 }
 
 .projectPage,
@@ -1342,12 +1352,36 @@
 }
 
 .documentedScoringHigh > p {
+  max-width: 100%;
   margin: 0;
   color: var(--passport-yellow);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .documentedScoringHigh > strong {
   font: 900 clamp(1.55rem, 3.2vw, 2.4rem) / 0.95 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.documentedScoringValue {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: clamp(0.35rem, 0.8vw, 0.65rem);
+}
+
+.documentedScoringValue strong {
+  min-width: 0;
+  font: 900 clamp(2.4rem, 5.2vw, 4.3rem) / 0.82 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.documentedScoringValue span {
+  color: var(--passport-yellow);
+  font: 900 clamp(0.85rem, 1.6vw, 1.25rem) / 1 "Arial Narrow", Impact, sans-serif;
   text-transform: uppercase;
 }
 
@@ -1708,7 +1742,57 @@
   }
 
   .profilePage {
-    grid-template-rows: minmax(0, 1.7fr) minmax(0, 0.7fr);
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto;
+  }
+
+  .profilePortrait {
+    display: grid;
+    grid-template-rows: clamp(14rem, 78cqi, 22rem) auto;
+    overflow: visible;
+    background: var(--passport-ivory);
+  }
+
+  .profilePortrait img,
+  .portraitFallback {
+    height: clamp(14rem, 78cqi, 22rem);
+  }
+
+  .profilePortrait::after {
+    display: none;
+  }
+
+  .profileIdentity {
+    position: static;
+    padding: 0.8rem 0.75rem 0.9rem;
+    background: var(--passport-ivory);
+    color: var(--passport-ink);
+  }
+
+  .profileIdentity > p {
+    color: rgba(17, 16, 13, 0.58);
+  }
+
+  .profileIdentity h3 {
+    font-size: clamp(2rem, 8.5cqi, 3rem);
+  }
+
+  .profileIdentity strong {
+    color: var(--passport-ink);
+  }
+
+  .profileIdentity > span,
+  .profileIdentity .profileCompetitions > p {
+    color: rgba(17, 16, 13, 0.62);
+  }
+
+  .profileIdentity .profileFacts {
+    gap: 0.3rem;
+  }
+
+  .profileFacts li {
+    padding: 0.28rem 0.4rem;
   }
 
   .profileSummary {

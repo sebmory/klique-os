@@ -342,6 +342,15 @@ const basketballPassportMetricValueLabel = (
   return Number.isInteger(value) ? String(value) : pointsAverageFormatter.format(value);
 };
 
+const basketballPassportMetricNumberLabel = (
+  value: number,
+  metricKey: BasketballPassportPerformanceMetricKey,
+): string => metricKey === "minutes"
+  ? pointsAverageFormatter.format(value)
+  : Number.isInteger(value)
+    ? String(value)
+    : pointsAverageFormatter.format(value);
+
 const basketballPassportMetricSpokenLabel = (
   value: number | null,
   metricKey: BasketballPassportPerformanceMetricKey,
@@ -784,7 +793,9 @@ function ProfileMainPage({
           <p>Profil basket</p>
           <h3>{data.athleteName}</h3>
           {identityFacts.length > 0 ? (
-            <p className={styles.profileFacts}>{identityFacts.join(" · ")}</p>
+            <ul className={styles.profileFacts}>
+              {identityFacts.map((fact) => <li key={fact}>{fact}</li>)}
+            </ul>
           ) : null}
           {data.clubTeam ? <strong>{data.clubTeam}</strong> : null}
           {team ? <span>Équipe · {team}</span> : null}
@@ -1070,6 +1081,10 @@ function DocumentedMetricReference({
   const metric = basketballPassportDocumentedMetric(summary, metricKey);
   const definition = performanceMetricDefinition(metricKey);
   const isFieldGoals = metricKey === "fieldGoals";
+  const unitLabel = (value: number): string => {
+    if (definition.unit === "%") return "%";
+    return `${definition.unit}${value === 1 ? "" : "s"}`;
+  };
   return (
     <aside className={styles.documentedScoringHigh}>
       <p>
@@ -1082,10 +1097,16 @@ function DocumentedMetricReference({
           <strong>Aucune réussite individuelle disponible</strong>
         ) : (
           <>
-            <strong>{basketballPassportMetricValueLabel(
-              metric.fieldGoalsPercentage,
-              metricKey,
-            )}</strong>
+            <div
+              className={styles.documentedScoringValue}
+              aria-label={basketballPassportMetricSpokenLabel(
+                metric.fieldGoalsPercentage,
+                metricKey,
+              )}
+            >
+              <strong>{pointsAverageFormatter.format(metric.fieldGoalsPercentage)}</strong>
+              <span>%</span>
+            </div>
             <span>
               {metric.fieldGoalsMade}/{metric.fieldGoalsAttempted} tirs
             </span>
@@ -1095,9 +1116,13 @@ function DocumentedMetricReference({
         <strong>Aucune valeur individuelle disponible</strong>
       ) : (
         <>
-          <strong>
-            {basketballPassportMetricSpokenLabel(metric.bestValue, metricKey)}
-          </strong>
+          <div
+            className={styles.documentedScoringValue}
+            aria-label={basketballPassportMetricSpokenLabel(metric.bestValue, metricKey)}
+          >
+            <strong>{basketballPassportMetricNumberLabel(metric.bestValue, metricKey)}</strong>
+            <span>{unitLabel(metric.bestValue)}</span>
+          </div>
           {metric.bestGames.length > 1 ? (
             <span>{metric.bestGames.length} performances ex æquo</span>
           ) : null}

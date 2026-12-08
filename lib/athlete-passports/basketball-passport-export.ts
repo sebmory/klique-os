@@ -679,7 +679,7 @@ const renderExportPage = async (
     context.fillRect(imageX, imageY + 300, imageWidth, 350);
     drawText("PROFIL BASKET", 95, 605, 19, { bold: true, color: "#f2d13d" });
     drawText(page.athleteName.toUpperCase(), 95, 685, 64, { bold: true, color: "#ffffff" });
-    drawText(page.facts, 95, 730, 24, { bold: true, color: "#ffffff" });
+    drawText(page.facts, 95, 732, 30, { bold: true, color: "#ffffff" });
     drawText(page.clubTeam.toUpperCase(), 95, 770, 22, { bold: true, color: "#ffffff" });
     let y = 845;
     y = drawLines(page.presentationLines, 70, y, 24, 34, { color: "#11100d" }) + 16;
@@ -695,7 +695,7 @@ const renderExportPage = async (
     page.measurements.forEach((measurement, index) => {
       const x = 850 + index * 150;
       drawLabel(measurement.label, x, 875);
-      drawText(measurement.lines[0] ?? "", x, 915, 28, { bold: true });
+      drawText(measurement.lines[0] ?? "", x, 915, 24);
     });
   } else if (page.kind === "profile-continuation") {
     drawText("PROFIL · SUITE", 60, 180, 62, { bold: true });
