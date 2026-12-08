@@ -254,8 +254,11 @@ const paginateCareer = (
         summary.career.steals,
         summary.career.blocks,
         summary.career.fieldGoals,
+        summary.career.twoPoints,
+        summary.career.threePoints,
+        summary.career.freeThrows,
       ].filter(Boolean).length;
-      const summaryWeight = 5 + Math.ceil(metricCount * 1.1);
+      const summaryWeight = 4 + Math.ceil(metricCount / 4) * 3;
       if (pageSummaries.length > 0 && pageWeight + summaryWeight > 22) {
         pages.push({
           season,
@@ -731,18 +734,42 @@ const renderExportPage = async (
       const coverageEndY = coverageStartY + coverageLines.length * 27;
       context.fillStyle = "rgba(255, 255, 255, 0.66)";
       const metrics = [
-        { label: "Matchs", value: String(summary.career.games), average: null },
-        { label: "Minutes", value: summary.career.minutes?.total, average: summary.career.minutes?.average },
-        { label: "Points", value: summary.career.points?.total, average: summary.career.points?.average },
-        { label: "Rebonds", value: summary.career.rebounds?.total, average: summary.career.rebounds?.average },
-        { label: "Passes", value: summary.career.assists?.total, average: summary.career.assists?.average },
-        { label: "Interceptions", value: summary.career.steals?.total, average: summary.career.steals?.average },
-        { label: "Contres", value: summary.career.blocks?.total, average: summary.career.blocks?.average },
-        { label: "Tirs", value: summary.career.fieldGoals?.total, average: summary.career.fieldGoals?.average },
+        { label: "Matchs", value: String(summary.career.games), average: null, averageLabel: "Moy." },
+        { label: "Minutes", value: summary.career.minutes?.total, average: summary.career.minutes?.average, averageLabel: "Moy." },
+        { label: "Points", value: summary.career.points?.total, average: summary.career.points?.average, averageLabel: "Moy." },
+        { label: "Rebonds", value: summary.career.rebounds?.total, average: summary.career.rebounds?.average, averageLabel: "Moy." },
+        { label: "Passes", value: summary.career.assists?.total, average: summary.career.assists?.average, averageLabel: "Moy." },
+        { label: "Interceptions", value: summary.career.steals?.total, average: summary.career.steals?.average, averageLabel: "Moy." },
+        { label: "Contres", value: summary.career.blocks?.total, average: summary.career.blocks?.average, averageLabel: "Moy." },
+        {
+          label: "Tirs de champ (2 + 3 pts, hors LF)",
+          value: summary.career.fieldGoals?.total,
+          average: summary.career.fieldGoals?.average,
+          averageLabel: "Réussite",
+        },
+        {
+          label: "2 points",
+          value: summary.career.twoPoints?.total,
+          average: summary.career.twoPoints?.average,
+          averageLabel: "Réussite",
+        },
+        {
+          label: "3 points",
+          value: summary.career.threePoints?.total,
+          average: summary.career.threePoints?.average,
+          averageLabel: "Réussite",
+        },
+        {
+          label: "Lancers francs",
+          value: summary.career.freeThrows?.total,
+          average: summary.career.freeThrows?.average,
+          averageLabel: "Réussite",
+        },
       ].filter((metric) => metric.value);
       const metricsStartY = Math.max(competitionEndY, coverageEndY) + 52;
       const metricRows = Math.ceil(metrics.length / 4);
-      const blockHeight = metricsStartY - y + Math.max(0, metricRows - 1) * 120 + 100;
+      const metricRowHeight = 140;
+      const blockHeight = metricsStartY - y + Math.max(0, metricRows - 1) * metricRowHeight + 120;
       context.fillRect(60, y, 1080, blockHeight);
       context.fillStyle = "#f2d13d";
       context.fillRect(60, y, 1080, 10);
@@ -758,15 +785,25 @@ const renderExportPage = async (
         const column = index % 4;
         const row = Math.floor(index / 4);
         const x = 90 + column * 255;
-        const metricY = metricsStartY + row * 120;
+        const metricY = metricsStartY + row * metricRowHeight;
+        const labelLines = wrapMeasuredText(metric.label.toUpperCase(), 205, 18, true);
         context.strokeStyle = "rgba(17, 16, 13, 0.2)";
         context.beginPath();
         context.moveTo(x, metricY - 30);
         context.lineTo(x + 205, metricY - 30);
         context.stroke();
-        drawLabel(metric.label, x, metricY);
-        drawText(metric.value ?? "", x, metricY + 38, 30, { bold: true });
-        if (metric.average) drawText(`Moy. ${metric.average}`, x, metricY + 70, 18, { color: "#68645b" });
+        drawLines(labelLines, x, metricY, 18, 22, { bold: true, color: "#68645b" });
+        const valueY = metricY + labelLines.length * 22 + 16;
+        drawText(metric.value ?? "", x, valueY, 30, { bold: true });
+        if (metric.average) {
+          drawText(
+            `${metric.averageLabel} ${metric.average}`,
+            x,
+            valueY + 30,
+            18,
+            { color: "#68645b" },
+          );
+        }
       });
       y += blockHeight + 35;
     }

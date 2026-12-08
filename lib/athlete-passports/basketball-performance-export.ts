@@ -80,6 +80,13 @@ const numberFormatter = new Intl.NumberFormat("fr-CH", {
   maximumFractionDigits: 1,
 });
 
+const shootingMetricKeys = new Set([
+  "fieldGoals",
+  "twoPoints",
+  "threePoints",
+  "freeThrows",
+]);
+
 export const buildBasketballPerformanceChartPages = (
   input: BasketballPerformanceChartsExportInput,
 ): BasketballPerformanceChartPage[] => {
@@ -226,7 +233,7 @@ const renderBasketballPerformanceChartPage = (
   const chartBottom = 1120;
   const chartHeight = chartBottom - chartTop;
   const axisLabel = (value: number): string =>
-    `${numberFormatter.format(value)}${input.metric.key === "fieldGoals" ? " %" : ""}`;
+    `${numberFormatter.format(value)}${shootingMetricKeys.has(input.metric.key) ? " %" : ""}`;
   const drawGrid = (axisMaximum: number) => {
     context.lineWidth = 2;
     for (let step = 0; step <= 4; step += 1) {
@@ -249,7 +256,14 @@ const renderBasketballPerformanceChartPage = (
   };
 
   if (page.kind === "evolution") {
-    drawText(input.metric.chartLabel.toUpperCase(), 100, 520, 48, { bold: true });
+    for (const [index, line] of wrapText(
+      input.metric.chartLabel.toUpperCase(),
+      1420,
+      48,
+      true,
+    ).entries()) {
+      drawText(line, 100, 510 + index * 52, 48, { bold: true });
+    }
     drawText(
       "Jaune · saison sélectionnée    Gris · autres saisons",
       2300,

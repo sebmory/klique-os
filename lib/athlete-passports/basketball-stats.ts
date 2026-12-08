@@ -28,6 +28,12 @@ export type VerifiedBasketballPerformance = {
   blocks: number | null;
   fieldGoalsMade: number | null;
   fieldGoalsAttempted: number | null;
+  twoPointsMade: number | null;
+  twoPointsAttempted: number | null;
+  threePointsMade: number | null;
+  threePointsAttempted: number | null;
+  freeThrowsMade: number | null;
+  freeThrowsAttempted: number | null;
 };
 
 const numberFormatter = new Intl.NumberFormat("fr-CH", {
@@ -104,6 +110,12 @@ export const parseVerifiedBasketballPerformance = (
     blocks: parseNumber(statistics.get("CTR")),
     fieldGoalsMade: fieldGoals?.made ?? null,
     fieldGoalsAttempted: fieldGoals?.attempted ?? null,
+    twoPointsMade: null,
+    twoPointsAttempted: null,
+    threePointsMade: null,
+    threePointsAttempted: null,
+    freeThrowsMade: null,
+    freeThrowsAttempted: null,
   };
 };
 
@@ -140,18 +152,19 @@ const careerValue = (
   };
 };
 
-const fieldGoalValue = (
+const shootingValue = (
   performances: VerifiedBasketballPerformance[],
+  madeSelector: (performance: VerifiedBasketballPerformance) => number | null,
+  attemptedSelector: (performance: VerifiedBasketballPerformance) => number | null,
 ): AthletePassportBasketballCareerValue | null => {
-  const made = total(performances, (performance) => performance.fieldGoalsMade);
-  const attempted = total(performances, (performance) => performance.fieldGoalsAttempted);
+  const made = total(performances, madeSelector);
+  const attempted = total(performances, attemptedSelector);
   if (made === null || attempted === null) return null;
-  const percentage = attempted > 0
-    ? ` · ${numberFormatter.format(made / attempted * 100)} %`
-    : "";
   return {
-    total: `${numberFormatter.format(made)}/${numberFormatter.format(attempted)}${percentage}`,
-    average: null,
+    total: `${numberFormatter.format(made)}/${numberFormatter.format(attempted)}`,
+    average: attempted > 0
+      ? `${numberFormatter.format(made / attempted * 100)} %`
+      : null,
   };
 };
 
@@ -184,17 +197,19 @@ const officialCareerValue = (
         : `${officialAverageFormatter.format(metric.average)}${suffix}`,
     };
 
-const officialFieldGoals = (
-  summary: AthletePassportBasketballHistoricalSummary,
+const officialShootingValue = (
+  madeMetric: AthletePassportBasketballHistoricalSummary["metrics"]["fieldGoalsMade"] | undefined,
+  attemptedMetric:
+    AthletePassportBasketballHistoricalSummary["metrics"]["fieldGoalsAttempted"] | undefined,
 ): AthletePassportBasketballCareerValue | null => {
-  const made = summary.metrics.fieldGoalsMade.total;
-  const attempted = summary.metrics.fieldGoalsAttempted.total;
+  const made = madeMetric?.total ?? null;
+  const attempted = attemptedMetric?.total ?? null;
   if (made === null || attempted === null) return null;
   return {
-    total: `${numberFormatter.format(made)}/${numberFormatter.format(attempted)}${
-      attempted > 0 ? ` · ${numberFormatter.format(made / attempted * 100)} %` : ""
-    }`,
-    average: null,
+    total: `${numberFormatter.format(made)}/${numberFormatter.format(attempted)}`,
+    average: attempted > 0
+      ? `${numberFormatter.format(made / attempted * 100)} %`
+      : null,
   };
 };
 
@@ -244,7 +259,22 @@ export const mapOfficialBasketballStats = (
       assists: officialCareerValue(summary.metrics.assists),
       steals: officialCareerValue(summary.metrics.steals),
       blocks: officialCareerValue(summary.metrics.blocks),
-      fieldGoals: officialFieldGoals(summary),
+      fieldGoals: officialShootingValue(
+        summary.metrics.fieldGoalsMade,
+        summary.metrics.fieldGoalsAttempted,
+      ),
+      twoPoints: officialShootingValue(
+        summary.metrics.twoPointsMade,
+        summary.metrics.twoPointsAttempted,
+      ),
+      threePoints: officialShootingValue(
+        summary.metrics.threePointsMade,
+        summary.metrics.threePointsAttempted,
+      ),
+      freeThrows: officialShootingValue(
+        summary.metrics.freeThrowsMade,
+        summary.metrics.freeThrowsAttempted,
+      ),
     },
     gameDetails: summary.games == null
       ? null
@@ -267,6 +297,12 @@ export const mapOfficialBasketballStats = (
               blocks: game.blocks,
               fieldGoalsMade: game.fieldGoalsMade,
               fieldGoalsAttempted: game.fieldGoalsAttempted,
+              twoPointsMade: game.twoPointsMade,
+              twoPointsAttempted: game.twoPointsAttempted,
+              threePointsMade: game.threePointsMade,
+              threePointsAttempted: game.threePointsAttempted,
+              freeThrowsMade: game.freeThrowsMade,
+              freeThrowsAttempted: game.freeThrowsAttempted,
             })),
         },
   };
@@ -349,7 +385,26 @@ export const aggregateVerifiedBasketballStats = (
             assists: careerValue(sorted, (performance) => performance.assists),
             steals: careerValue(sorted, (performance) => performance.steals),
             blocks: careerValue(sorted, (performance) => performance.blocks),
-            fieldGoals: fieldGoalValue(sorted),
+            fieldGoals: shootingValue(
+              sorted,
+              (performance) => performance.fieldGoalsMade,
+              (performance) => performance.fieldGoalsAttempted,
+            ),
+            twoPoints: shootingValue(
+              sorted,
+              (performance) => performance.twoPointsMade,
+              (performance) => performance.twoPointsAttempted,
+            ),
+            threePoints: shootingValue(
+              sorted,
+              (performance) => performance.threePointsMade,
+              (performance) => performance.threePointsAttempted,
+            ),
+            freeThrows: shootingValue(
+              sorted,
+              (performance) => performance.freeThrowsMade,
+              (performance) => performance.freeThrowsAttempted,
+            ),
           },
           gameDetails: null,
         },

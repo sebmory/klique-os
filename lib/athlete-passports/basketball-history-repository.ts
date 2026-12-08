@@ -51,6 +51,12 @@ type GameRow = {
   blocks: number | string | null;
   field_goals_made: number | string | null;
   field_goals_attempted: number | string | null;
+  two_points_made: number | string | null;
+  two_points_attempted: number | string | null;
+  three_points_made: number | string | null;
+  three_points_attempted: number | string | null;
+  free_throws_made: number | string | null;
+  free_throws_attempted: number | string | null;
 };
 
 const jsonValue = <T>(value: T | string): T =>
@@ -89,7 +95,10 @@ export const AthletePassportBasketballHistoryRepository = {
         opponent_team_id, opponent_name, side,
         named_on_sheet, participation_status, participation_evidence,
         minutes, points, rebounds, assists, steals, blocks,
-        field_goals_made, field_goals_attempted
+        field_goals_made, field_goals_attempted,
+        two_points_made, two_points_attempted,
+        three_points_made, three_points_attempted,
+        free_throws_made, free_throws_attempted
       FROM athlete_passport_basketball_official_games
       WHERE workspace_id = $1 AND athlete_id = $2
       ORDER BY event_date ASC NULLS LAST, game_id
@@ -126,6 +135,20 @@ export const AthletePassportBasketballHistoryRepository = {
         fieldGoalsAttempted: row.field_goals_attempted === null
           ? null
           : Number(row.field_goals_attempted),
+        twoPointsMade: row.two_points_made === null ? null : Number(row.two_points_made),
+        twoPointsAttempted: row.two_points_attempted === null
+          ? null
+          : Number(row.two_points_attempted),
+        threePointsMade: row.three_points_made === null
+          ? null
+          : Number(row.three_points_made),
+        threePointsAttempted: row.three_points_attempted === null
+          ? null
+          : Number(row.three_points_attempted),
+        freeThrowsMade: row.free_throws_made === null ? null : Number(row.free_throws_made),
+        freeThrowsAttempted: row.free_throws_attempted === null
+          ? null
+          : Number(row.free_throws_attempted),
       };
       const key = scopeKey(game);
       gamesByScope.set(key, [...(gamesByScope.get(key) ?? []), game]);
@@ -262,6 +285,9 @@ export const AthletePassportBasketballHistoryRepository = {
             named_on_sheet, participation_status, participation_evidence,
             minutes, points, rebounds, assists, steals, blocks,
             field_goals_made, field_goals_attempted,
+            two_points_made, two_points_attempted,
+            three_points_made, three_points_attempted,
+            free_throws_made, free_throws_attempted,
             source_url, source_hash, imported_by_clerk_user_id, imported_at
           ) VALUES (
             $1, $2, $3, $4,
@@ -270,7 +296,8 @@ export const AthletePassportBasketballHistoryRepository = {
             $16, $17, $18::jsonb,
             $19, $20, $21, $22, $23, $24,
             $25, $26,
-            $27, $28, $29, NOW()
+            $27, $28, $29, $30, $31, $32,
+            $33, $34, $35, NOW()
           )
           ON CONFLICT (workspace_id, athlete_id, game_id) DO UPDATE
           SET official_person_id = EXCLUDED.official_person_id,
@@ -296,6 +323,12 @@ export const AthletePassportBasketballHistoryRepository = {
               blocks = EXCLUDED.blocks,
               field_goals_made = EXCLUDED.field_goals_made,
               field_goals_attempted = EXCLUDED.field_goals_attempted,
+              two_points_made = EXCLUDED.two_points_made,
+              two_points_attempted = EXCLUDED.two_points_attempted,
+              three_points_made = EXCLUDED.three_points_made,
+              three_points_attempted = EXCLUDED.three_points_attempted,
+              free_throws_made = EXCLUDED.free_throws_made,
+              free_throws_attempted = EXCLUDED.free_throws_attempted,
               source_url = EXCLUDED.source_url,
               source_hash = EXCLUDED.source_hash,
               imported_by_clerk_user_id = EXCLUDED.imported_by_clerk_user_id,
@@ -329,6 +362,12 @@ export const AthletePassportBasketballHistoryRepository = {
           game.blocks,
           game.fieldGoalsMade,
           game.fieldGoalsAttempted,
+          game.twoPointsMade,
+          game.twoPointsAttempted,
+          game.threePointsMade,
+          game.threePointsAttempted,
+          game.freeThrowsMade,
+          game.freeThrowsAttempted,
           `https://swiss.basketball/basketplan/showGameOverview.do?lang=fr&xmlView=rss&gameId=${encodeURIComponent(game.gameId)}`,
           hashBasketballHistoricalGame(game),
           input.actorClerkUserId,

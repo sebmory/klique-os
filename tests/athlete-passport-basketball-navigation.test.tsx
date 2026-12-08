@@ -80,6 +80,9 @@ const statistic = ({
     steals: leagueId === "6" ? value("5", "0,5") : null,
     blocks: leagueId === "6" ? value("2", "0,2") : null,
     fieldGoals: leagueId === "6" ? value("10/20", null) : null,
+    twoPoints: leagueId === "6" ? value("8/12", "66,7 %") : null,
+    threePoints: leagueId === "6" ? value("2/8", "25 %") : null,
+    freeThrows: leagueId === "6" ? value("5/8", "62,5 %") : null,
   },
   gameDetails: leagueId === "6" && seasonId === "31"
     ? {
@@ -98,6 +101,12 @@ const statistic = ({
         blocks: 0,
         fieldGoalsMade: 1,
         fieldGoalsAttempted: 3,
+        twoPointsMade: 1,
+        twoPointsAttempted: 2,
+        threePointsMade: 0,
+        threePointsAttempted: 1,
+        freeThrowsMade: 0,
+        freeThrowsAttempted: 0,
       }],
     }
     : leagueId === "7" && seasonId === "31"
@@ -263,7 +272,7 @@ describe("basketball Passport competition navigation", () => {
     expect(container.textContent).toContain("PNG de la fiche Carrière");
     expect(container.textContent).toContain("Exporter les graphiques en PNG");
     expect(container.textContent).toContain(
-      "Indisponible pour LNB : Minutes, Rebonds, Passes, Interceptions, Contres, Réussite aux tirs.",
+      "Indisponible pour LNB : Minutes, Rebonds, Passes, Interceptions, Contres, Tirs de champ (2 + 3 pts, hors LF), 2 points, 3 points, Lancers francs.",
     );
     const metricSelect = container.querySelectorAll("select")[2] as HTMLSelectElement;
     expect(metricSelect.value).toBe("points");
@@ -275,13 +284,19 @@ describe("basketball Passport competition navigation", () => {
       "Passes · Indisponible",
       "Interceptions · Indisponible",
       "Contres · Indisponible",
-      "Réussite aux tirs · Indisponible",
+      "Tirs de champ (2 + 3 pts, hors LF) · Indisponible",
+      "2 points · Indisponible",
+      "3 points · Indisponible",
+      "Lancers francs · Indisponible",
     ]);
     expect(container.querySelectorAll(
       'figure[aria-label^="Points match par match"] button',
     )).toHaveLength(5);
     expect(container.textContent).toContain("Meilleure marque documentée");
-    expect(container.textContent).toContain("18 points");
+    const pointsReference = [...container.querySelectorAll("aside")].find((aside) =>
+      aside.querySelector("p")?.textContent?.includes("Meilleure marque documentée"));
+    expect(pointsReference?.querySelector("strong")?.textContent).toBe("18");
+    expect(pointsReference?.querySelector("strong + span")?.textContent).toBe("points");
     expect(container.textContent).toContain(
       "Repère documenté, pas un record de carrière complet.",
     );
@@ -345,7 +360,10 @@ describe("basketball Passport competition navigation", () => {
       'figure[aria-label^="Rebonds match par match"]',
     )).not.toBeNull();
     expect(container.textContent).toContain("Rebonds : bilan disponible");
-    expect(container.textContent).toContain("7 rebonds");
+    const reboundReference = [...container.querySelectorAll("aside")].find((aside) =>
+      aside.querySelector("p")?.textContent?.includes("Rebonds"));
+    expect(reboundReference?.querySelector("strong")?.textContent).toBe("7");
+    expect(reboundReference?.querySelector("strong + span")?.textContent).toBe("rebonds");
     await clickButton(container, "Exporter les graphiques en PNG");
     expect(downloadBasketballPerformanceChartsPng).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -360,6 +378,21 @@ describe("basketball Passport competition navigation", () => {
           }),
         ],
       }),
+    );
+
+    await act(async () => {
+      metricSelect.value = "fieldGoals";
+      metricSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.textContent).toContain(
+      "Réussite documentée · Tirs de champ (2 + 3 pts, hors LF)",
+    );
+    const shootingReference = [...container.querySelectorAll("aside")].find((aside) =>
+      aside.querySelector("p")?.textContent?.includes("Tirs de champ (2 + 3 pts, hors LF)"));
+    expect(shootingReference?.querySelector("strong")?.textContent).toBe("33,3");
+    expect(shootingReference?.querySelector("strong + span")?.textContent).toBe("%");
+    expect(shootingReference?.textContent).toContain(
+      "Pourcentage cumulé sur les tirs documentés",
     );
 
     await act(async () => {

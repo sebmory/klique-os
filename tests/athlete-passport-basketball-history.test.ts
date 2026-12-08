@@ -25,6 +25,8 @@ const personXml = `<?xml version="1.0"?>
               <threePointsSuccessAv empty="false" sum="1"/>
               <twoPointsTryAv empty="false" sum="6"/>
               <threePointsTryAv empty="false" sum="2"/>
+              <freeThrowPointsSuccessAv empty="false" sum="2"/>
+              <freeThrowTrysAv empty="false" sum="4"/>
               <leagueHoldingId id="100"/>
               <leagueId id="6"/>
               <teamId id="124"/>
@@ -40,6 +42,8 @@ const personXml = `<?xml version="1.0"?>
               <threePointsSuccessAv empty="false" sum="1"/>
               <twoPointsTryAv empty="false" sum="3"/>
               <threePointsTryAv empty="false" sum="2"/>
+              <freeThrowPointsSuccessAv empty="true" sum="0"/>
+              <freeThrowTrysAv empty="true" sum="0"/>
               <leagueHoldingId id="101"/>
               <leagueId id="6"/>
               <teamId id="124"/>
@@ -145,7 +149,9 @@ describe("Player Passport basketball historical import", () => {
   it("keeps an explicit sum zero even when empty is true, and keeps an absent sum null", () => {
     const xml = personXml
       .replace('<pointsAv empty="false" sum="10"/>', '<pointsAv average="0.0" empty="true" sum="0"/>')
-      .replace('<minAv empty="false" sum="20"/>', '<minAv empty="true"/>');
+      .replace('<minAv empty="false" sum="20"/>', '<minAv empty="true"/>')
+      .replace('<freeThrowPointsSuccessAv empty="false" sum="2"/>', '<freeThrowPointsSuccessAv empty="true" sum="0"/>')
+      .replace('<twoPointsTryAv empty="false" sum="6"/>', '<twoPointsTryAv empty="true"/>');
 
     const [phase] = parseSwissBasketballHistoricalPhases(xml, {
       seasonIdsByLeagueId: { "6": ["30"] },
@@ -153,6 +159,9 @@ describe("Player Passport basketball historical import", () => {
 
     expect(phase.metrics.points).toBe(0);
     expect(phase.metrics.minutes).toBeNull();
+    expect(phase.metrics.freeThrowsMade).toBe(0);
+    expect(phase.metrics.twoPointsAttempted).toBeNull();
+    expect(phase.metrics.fieldGoalsAttempted).toBeNull();
   });
 
   it("limits replacement to the official scopes present in the new preview", () => {
@@ -316,6 +325,14 @@ describe("Player Passport basketball historical import", () => {
         points: { total: 15, average: 5 },
         minutes: { total: null, average: null },
         blocks: { total: 0, average: 0 },
+        fieldGoalsMade: { total: 6, average: 2 },
+        fieldGoalsAttempted: { total: 13, average: 13 / 3 },
+        twoPointsMade: { total: 4, average: 4 / 3 },
+        twoPointsAttempted: { total: 9, average: 3 },
+        threePointsMade: { total: 2, average: 2 / 3 },
+        threePointsAttempted: { total: 4, average: 4 / 3 },
+        freeThrowsMade: { total: 2, average: 2 / 3 },
+        freeThrowsAttempted: { total: 4, average: 4 / 3 },
       },
     });
   });
@@ -341,7 +358,7 @@ describe("Player Passport basketball historical import", () => {
         return new Response(gameWithAttributes(
           "9101",
           "71375",
-          'points="0" min="12" reboundsTotal="0" assists="3" recapturedBalles="1" blocks="0" twoPointsSuccess="2" threePointsSuccess="1" twoPointsTry="4" threePointsTry="2" isStartLineup="false" eval="0"',
+          'points="0" min="12" reboundsTotal="0" assists="3" recapturedBalles="1" blocks="0" twoPointsSuccess="2" threePointsSuccess="1" twoPointsTry="4" threePointsTry="2" freeThrowPointsSuccess="0" freeThrowTrys="0" isStartLineup="false" eval="0"',
         ));
       }
       if (value.includes("gameId=9102")) {
@@ -370,6 +387,12 @@ describe("Player Passport basketball historical import", () => {
         blocks: 0,
         fieldGoalsMade: 3,
         fieldGoalsAttempted: 6,
+        twoPointsMade: 2,
+        twoPointsAttempted: 4,
+        threePointsMade: 1,
+        threePointsAttempted: 2,
+        freeThrowsMade: 0,
+        freeThrowsAttempted: 0,
         participationStatus: "established",
         participationEvidence: { field: "min", value: 12 },
       },
@@ -383,6 +406,12 @@ describe("Player Passport basketball historical import", () => {
         blocks: null,
         fieldGoalsMade: null,
         fieldGoalsAttempted: null,
+        twoPointsMade: null,
+        twoPointsAttempted: null,
+        threePointsMade: null,
+        threePointsAttempted: null,
+        freeThrowsMade: null,
+        freeThrowsAttempted: null,
         participationStatus: "established",
         participationEvidence: { field: "min", value: 8 },
       },
@@ -398,6 +427,12 @@ describe("Player Passport basketball historical import", () => {
         blocks: 0,
         fieldGoalsMade: 3,
         fieldGoalsAttempted: 6,
+        twoPointsMade: 2,
+        twoPointsAttempted: 4,
+        threePointsMade: 1,
+        threePointsAttempted: 2,
+        freeThrowsMade: 0,
+        freeThrowsAttempted: 0,
       },
       {
         gameId: "9102",
@@ -409,6 +444,12 @@ describe("Player Passport basketball historical import", () => {
         blocks: null,
         fieldGoalsMade: null,
         fieldGoalsAttempted: null,
+        twoPointsMade: null,
+        twoPointsAttempted: null,
+        threePointsMade: null,
+        threePointsAttempted: null,
+        freeThrowsMade: null,
+        freeThrowsAttempted: null,
       },
     ]);
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("gameId=910"))).toHaveLength(2);

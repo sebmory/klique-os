@@ -97,6 +97,7 @@ type CareerMetric = {
   label: string;
   total: string;
   average: string | null;
+  averageLabel: "Moy." | "Réussite";
 };
 
 type CareerPage = {
@@ -120,7 +121,16 @@ export type BasketballPassportPerformanceMetricKey =
   | "assists"
   | "steals"
   | "blocks"
-  | "fieldGoals";
+  | "fieldGoals"
+  | "twoPoints"
+  | "threePoints"
+  | "freeThrows";
+
+type BasketballPassportShootingMetricKey =
+  | "fieldGoals"
+  | "twoPoints"
+  | "threePoints"
+  | "freeThrows";
 
 type BasketballPassportPerformanceMetricDefinition = {
   key: BasketballPassportPerformanceMetricKey;
@@ -202,13 +212,67 @@ const performanceMetricDefinitions: BasketballPassportPerformanceMetricDefinitio
   },
   {
     key: "fieldGoals",
-    label: "Réussite aux tirs",
-    chartLabel: "Réussite aux tirs",
-    matchLabel: "Réussite aux tirs match par match",
+    label: "Tirs de champ (2 + 3 pts, hors LF)",
+    chartLabel: "Réussite · Tirs de champ (2 + 3 pts, hors LF)",
+    matchLabel: "Tirs de champ match par match",
+    unit: "%",
+    supportsBest: false,
+  },
+  {
+    key: "twoPoints",
+    label: "2 points",
+    chartLabel: "Réussite · 2 points",
+    matchLabel: "2 points match par match",
+    unit: "%",
+    supportsBest: false,
+  },
+  {
+    key: "threePoints",
+    label: "3 points",
+    chartLabel: "Réussite · 3 points",
+    matchLabel: "3 points match par match",
+    unit: "%",
+    supportsBest: false,
+  },
+  {
+    key: "freeThrows",
+    label: "Lancers francs",
+    chartLabel: "Réussite · Lancers francs",
+    matchLabel: "Lancers francs match par match",
     unit: "%",
     supportsBest: false,
   },
 ];
+
+const shootingMetricFields: Record<
+  BasketballPassportShootingMetricKey,
+  {
+    made: keyof AthletePassportBasketballCareerGame;
+    attempted: keyof AthletePassportBasketballCareerGame;
+  }
+> = {
+  fieldGoals: { made: "fieldGoalsMade", attempted: "fieldGoalsAttempted" },
+  twoPoints: { made: "twoPointsMade", attempted: "twoPointsAttempted" },
+  threePoints: { made: "threePointsMade", attempted: "threePointsAttempted" },
+  freeThrows: { made: "freeThrowsMade", attempted: "freeThrowsAttempted" },
+};
+
+const isShootingMetric = (
+  key: BasketballPassportPerformanceMetricKey,
+): key is BasketballPassportShootingMetricKey => key in shootingMetricFields;
+
+const basketballPassportShootingValues = (
+  game: AthletePassportBasketballCareerGame,
+  metricKey: BasketballPassportShootingMetricKey,
+): { made: number | null; attempted: number | null } => {
+  const fields = shootingMetricFields[metricKey];
+  const made = game[fields.made];
+  const attempted = game[fields.attempted];
+  return {
+    made: typeof made === "number" ? made : null,
+    attempted: typeof attempted === "number" ? attempted : null,
+  };
+};
 
 const performanceMetricDefinition = (
   key: BasketballPassportPerformanceMetricKey,
@@ -288,8 +352,8 @@ const basketballPassportCareerMetric = (
   averageLabel: string | null;
   totalLabel: string | null;
 } => {
-  if (metricKey === "fieldGoals") {
-    const total = summary.career.fieldGoals?.total ?? null;
+  if (isShootingMetric(metricKey)) {
+    const total = summary.career[metricKey]?.total ?? null;
     const match = total?.match(/^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/);
     if (!match) {
       return { available: false, average: null, averageLabel: null, totalLabel: null };
@@ -301,7 +365,7 @@ const basketballPassportCareerMetric = (
       available: true,
       average: percentage,
       averageLabel: percentage === null ? null : `${pointsAverageFormatter.format(percentage)} %`,
-      totalLabel: `${pointsAverageFormatter.format(made)}/${pointsAverageFormatter.format(attempted)}`,
+      totalLabel: `${made}/${attempted}`,
     };
   }
   const career = summary.career[metricKey];
@@ -322,9 +386,8 @@ const basketballPassportGameMetricValue = (
   game: AthletePassportBasketballCareerGame,
   metricKey: BasketballPassportPerformanceMetricKey,
 ): number | null => {
-  if (metricKey === "fieldGoals") {
-    const made = game.fieldGoalsMade ?? null;
-    const attempted = game.fieldGoalsAttempted ?? null;
+  if (isShootingMetric(metricKey)) {
+    const { made, attempted } = basketballPassportShootingValues(game, metricKey);
     return made === null || attempted === null || attempted === 0
       ? null
       : made / attempted * 100;
@@ -337,7 +400,7 @@ const basketballPassportMetricValueLabel = (
   metricKey: BasketballPassportPerformanceMetricKey,
 ): string => {
   if (value === null) return "—";
-  if (metricKey === "fieldGoals") return `${pointsAverageFormatter.format(value)} %`;
+  if (isShootingMetric(metricKey)) return `${pointsAverageFormatter.format(value)} %`;
   if (metricKey === "minutes") return `${pointsAverageFormatter.format(value)} min`;
   return Number.isInteger(value) ? String(value) : pointsAverageFormatter.format(value);
 };
@@ -356,8 +419,10 @@ const basketballPassportMetricSpokenLabel = (
   metricKey: BasketballPassportPerformanceMetricKey,
 ): string => {
   if (value === null) return `${performanceMetricDefinition(metricKey).label} indisponible`;
-  if (metricKey === "fieldGoals") {
-    return `${pointsAverageFormatter.format(value)} pour cent de réussite aux tirs`;
+  if (isShootingMetric(metricKey)) {
+    return `${pointsAverageFormatter.format(value)} pour cent de réussite · ${
+      performanceMetricDefinition(metricKey).label
+    }`;
   }
   const definition = performanceMetricDefinition(metricKey);
   const formattedValue = metricKey === "minutes"
@@ -371,16 +436,19 @@ const basketballPassportMetricSpokenLabel = (
 const basketballPassportMetricAxisLabel = (
   value: number,
   metricKey: BasketballPassportPerformanceMetricKey,
-): string => `${pointsAverageFormatter.format(value)}${metricKey === "fieldGoals" ? " %" : ""}`;
+): string => `${pointsAverageFormatter.format(value)}${isShootingMetric(metricKey) ? " %" : ""}`;
 
 const basketballPassportMetricTotalLabel = (
   value: string | null,
   metricKey: BasketballPassportPerformanceMetricKey,
 ): string | null => {
   if (value === null) return null;
-  if (metricKey === "minutes" || metricKey === "fieldGoals") return value;
+  if (metricKey === "minutes" || isShootingMetric(metricKey)) return value;
   const suffixes: Record<
-    Exclude<BasketballPassportPerformanceMetricKey, "minutes" | "fieldGoals">,
+    Exclude<
+      BasketballPassportPerformanceMetricKey,
+      "minutes" | BasketballPassportShootingMetricKey
+    >,
     string
   > = {
     points: "pts",
@@ -397,11 +465,10 @@ const basketballPassportGameMetricDisplayLabel = (
   metricKey: BasketballPassportPerformanceMetricKey,
 ): string => {
   const value = basketballPassportGameMetricValue(game, metricKey);
-  if (metricKey !== "fieldGoals") {
+  if (!isShootingMetric(metricKey)) {
     return basketballPassportMetricValueLabel(value, metricKey);
   }
-  const made = game.fieldGoalsMade ?? null;
-  const attempted = game.fieldGoalsAttempted ?? null;
+  const { made, attempted } = basketballPassportShootingValues(game, metricKey);
   if (made === null || attempted === null) return "—";
   return `${made}/${attempted}${value === null
     ? ""
@@ -426,29 +493,30 @@ export const basketballPassportDocumentedMetric = (
     && documentedGames.length > 0
     ? Math.max(...documentedGames.map(({ value }) => value))
     : null;
-  const documentedFieldGoals = metricKey === "fieldGoals"
+  const documentedShooting = isShootingMetric(metricKey)
     ? games.flatMap(({ game }) => {
-        const made = game.fieldGoalsMade ?? null;
-        const attempted = game.fieldGoalsAttempted ?? null;
+        const { made, attempted } = basketballPassportShootingValues(game, metricKey);
         return made === null || attempted === null ? [] : [{ made, attempted }];
       })
     : [];
-  const fieldGoalsMade = documentedFieldGoals.reduce((sum, value) => sum + value.made, 0);
-  const fieldGoalsAttempted = documentedFieldGoals.reduce(
+  const shootingMade = documentedShooting.reduce((sum, value) => sum + value.made, 0);
+  const shootingAttempted = documentedShooting.reduce(
     (sum, value) => sum + value.attempted,
     0,
   );
   return {
     games,
-    documentedCount: documentedGames.length,
+    documentedCount: isShootingMetric(metricKey)
+      ? documentedShooting.length
+      : documentedGames.length,
     bestValue,
     bestGames: bestValue === null
       ? []
       : documentedGames.filter(({ value }) => value === bestValue),
-    fieldGoalsMade,
-    fieldGoalsAttempted,
-    fieldGoalsPercentage: fieldGoalsAttempted > 0
-      ? fieldGoalsMade / fieldGoalsAttempted * 100
+    shootingMade,
+    shootingAttempted,
+    shootingPercentage: shootingAttempted > 0
+      ? shootingMade / shootingAttempted * 100
       : null,
   };
 };
@@ -634,19 +702,27 @@ const paginateHonours = (honours: AthletePassportHonour[]): HonourPageItem[][] =
 const careerMetric = (
   label: string,
   value: AthletePassportBasketballCareerValue | null,
+  averageLabel: CareerMetric["averageLabel"] = "Moy.",
 ): CareerMetric | null => value
-  ? { label, total: value.total, average: value.average }
+  ? { label, total: value.total, average: value.average, averageLabel }
   : null;
 
 const careerMetrics = (summary: AthletePassportBasketballStats): CareerMetric[] => [
-  { label: "Matchs", total: String(summary.career.games), average: null },
+  { label: "Matchs", total: String(summary.career.games), average: null, averageLabel: "Moy." },
   careerMetric("Minutes", summary.career.minutes),
   careerMetric("Points", summary.career.points),
   careerMetric("Rebonds", summary.career.rebounds),
   careerMetric("Passes", summary.career.assists),
   careerMetric("Interceptions", summary.career.steals),
   careerMetric("Contres", summary.career.blocks),
-  careerMetric("Tirs", summary.career.fieldGoals),
+  careerMetric(
+    "Tirs de champ (2 + 3 pts, hors LF)",
+    summary.career.fieldGoals,
+    "Réussite",
+  ),
+  careerMetric("2 points", summary.career.twoPoints ?? null, "Réussite"),
+  careerMetric("3 points", summary.career.threePoints ?? null, "Réussite"),
+  careerMetric("Lancers francs", summary.career.freeThrows ?? null, "Réussite"),
 ].filter((metric): metric is CareerMetric => metric !== null);
 
 const paginateCareer = (
@@ -662,7 +738,7 @@ const paginateCareer = (
     let pageWeight = 0;
     for (const summary of summaries) {
       const metricCount = careerMetrics(summary).length;
-      const summaryWeight = 5 + Math.ceil(metricCount * 1.1);
+      const summaryWeight = 4 + Math.ceil(metricCount / 4) * 3;
       if (pageSummaries.length > 0 && pageWeight + summaryWeight > 22) {
         pages.push({
           season,
@@ -950,7 +1026,9 @@ function CareerSeasonPage({
                   <dt>{metric.label}</dt>
                   <dd>
                     <strong>{metric.total}</strong>
-                    {metric.average ? <span>Moy. {metric.average}</span> : null}
+                    {metric.average ? (
+                      <span>{metric.averageLabel} {metric.average}</span>
+                    ) : null}
                   </dd>
                 </div>
               ))}
@@ -1047,7 +1125,7 @@ function CareerSeasonGames({
               </span>
               <strong aria-label={basketballPassportMetricSpokenLabel(value, metricKey)}>
                 {basketballPassportGameMetricDisplayLabel(game, metricKey)}
-                {value !== null && metricKey !== "fieldGoals" ? (
+                {value !== null && !isShootingMetric(metricKey) ? (
                   <small>
                     {metricKey === "minutes"
                       ? " min"
@@ -1080,7 +1158,7 @@ function DocumentedMetricReference({
   if (!details) return null;
   const metric = basketballPassportDocumentedMetric(summary, metricKey);
   const definition = performanceMetricDefinition(metricKey);
-  const isFieldGoals = metricKey === "fieldGoals";
+  const isShooting = isShootingMetric(metricKey);
   const unitLabel = (value: number): string => {
     if (definition.unit === "%") return "%";
     return `${definition.unit}${value === 1 ? "" : "s"}`;
@@ -1088,27 +1166,27 @@ function DocumentedMetricReference({
   return (
     <aside className={styles.documentedScoringHigh}>
       <p>
-        {isFieldGoals
-          ? "Réussite documentée"
+        {isShooting
+          ? `Réussite documentée · ${definition.label}`
           : `Meilleure marque documentée · ${definition.label}`}
       </p>
-      {isFieldGoals ? (
-        metric.fieldGoalsPercentage === null ? (
+      {isShooting ? (
+        metric.shootingPercentage === null ? (
           <strong>Aucune réussite individuelle disponible</strong>
         ) : (
           <>
             <div
               className={styles.documentedScoringValue}
               aria-label={basketballPassportMetricSpokenLabel(
-                metric.fieldGoalsPercentage,
+                metric.shootingPercentage,
                 metricKey,
               )}
             >
-              <strong>{pointsAverageFormatter.format(metric.fieldGoalsPercentage)}</strong>
+              <strong>{pointsAverageFormatter.format(metric.shootingPercentage)}</strong>
               <span>%</span>
             </div>
             <span>
-              {metric.fieldGoalsMade}/{metric.fieldGoalsAttempted} tirs
+              {metric.shootingMade}/{metric.shootingAttempted} réussis/tentés
             </span>
           </>
         )
@@ -1145,7 +1223,7 @@ function DocumentedMetricReference({
         {details.establishedParticipationCount} participation
         {details.establishedParticipationCount === 1 ? "" : "s"} confirmée
         {details.establishedParticipationCount === 1 ? "" : "s"}.
-        {" "}{isFieldGoals
+        {" "}{isShooting
           ? "Pourcentage cumulé sur les tirs documentés ; aucun meilleur pourcentage individuel n’est attribué."
           : "Repère documenté, pas un record de carrière complet."}
       </small>
@@ -1562,7 +1640,7 @@ function PerformanceExplorer({
                 const detailLabel = [
                   basketballPassportSeasonLabel(point.season),
                   point.averageLabel === null
-                    ? "moyenne indisponible"
+                    ? `${isShootingMetric(metricKey) ? "réussite" : "moyenne"} indisponible`
                     : `${point.averageLabel} · ${metricDefinition.chartLabel}`,
                   point.totalLabel === null
                     ? "total indisponible"
@@ -1585,7 +1663,7 @@ function PerformanceExplorer({
                   >
                     <span className={styles.performanceChartTooltip}>
                       <strong>{point.averageLabel ?? "—"}</strong>
-                      <small>Moyenne</small>
+                      <small>{isShootingMetric(metricKey) ? "Réussite" : "Moyenne"}</small>
                       <span>
                         {basketballPassportMetricTotalLabel(point.totalLabel, metricKey) ?? "—"}
                         {" · "}{point.games} matchs

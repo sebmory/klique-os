@@ -124,6 +124,9 @@ export type AthletePassportBasketballCareerStats = {
   steals: AthletePassportBasketballCareerValue | null;
   blocks: AthletePassportBasketballCareerValue | null;
   fieldGoals: AthletePassportBasketballCareerValue | null;
+  twoPoints?: AthletePassportBasketballCareerValue | null;
+  threePoints?: AthletePassportBasketballCareerValue | null;
+  freeThrows?: AthletePassportBasketballCareerValue | null;
 };
 
 export type AthletePassportBasketballCareerGame = {
@@ -139,6 +142,12 @@ export type AthletePassportBasketballCareerGame = {
   blocks?: number | null;
   fieldGoalsMade?: number | null;
   fieldGoalsAttempted?: number | null;
+  twoPointsMade?: number | null;
+  twoPointsAttempted?: number | null;
+  threePointsMade?: number | null;
+  threePointsAttempted?: number | null;
+  freeThrowsMade?: number | null;
+  freeThrowsAttempted?: number | null;
 };
 
 export type AthletePassportBasketballCareerGameDetails = {
@@ -211,6 +220,12 @@ export type AthletePassportBasketballHistoricalGame = {
   blocks?: number | null;
   fieldGoalsMade?: number | null;
   fieldGoalsAttempted?: number | null;
+  twoPointsMade?: number | null;
+  twoPointsAttempted?: number | null;
+  threePointsMade?: number | null;
+  threePointsAttempted?: number | null;
+  freeThrowsMade?: number | null;
+  freeThrowsAttempted?: number | null;
 };
 
 export type AthletePassportBasketballHistoricalSummary = {
@@ -234,6 +249,12 @@ export type AthletePassportBasketballHistoricalSummary = {
     blocks: AthletePassportBasketballOfficialMetric;
     fieldGoalsMade: AthletePassportBasketballOfficialMetric;
     fieldGoalsAttempted: AthletePassportBasketballOfficialMetric;
+    twoPointsMade?: AthletePassportBasketballOfficialMetric;
+    twoPointsAttempted?: AthletePassportBasketballOfficialMetric;
+    threePointsMade?: AthletePassportBasketballOfficialMetric;
+    threePointsAttempted?: AthletePassportBasketballOfficialMetric;
+    freeThrowsMade?: AthletePassportBasketballOfficialMetric;
+    freeThrowsAttempted?: AthletePassportBasketballOfficialMetric;
   };
 };
 

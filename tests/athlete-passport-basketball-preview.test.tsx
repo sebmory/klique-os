@@ -124,7 +124,10 @@ describe("basketball Passport seasons", () => {
           assists: null,
           steals: null,
           blocks: null,
-          fieldGoals: { total: "5/10 · 50 %", average: null },
+          fieldGoals: { total: "5/10", average: "50 %" },
+          twoPoints: { total: "5/7", average: "71,4 %" },
+          threePoints: { total: "0/3", average: "0 %" },
+          freeThrows: { total: "0/0", average: null },
         },
         gameDetails: {
           establishedParticipationCount: 3,
@@ -139,6 +142,12 @@ describe("basketball Passport seasons", () => {
             rebounds: 0,
             fieldGoalsMade: 2,
             fieldGoalsAttempted: 4,
+            twoPointsMade: 2,
+            twoPointsAttempted: 3,
+            threePointsMade: 0,
+            threePointsAttempted: 1,
+            freeThrowsMade: 0,
+            freeThrowsAttempted: 0,
           }, {
             gameId: "two",
             date: "2026-10-08",
@@ -149,6 +158,12 @@ describe("basketball Passport seasons", () => {
             rebounds: null,
             fieldGoalsMade: 3,
             fieldGoalsAttempted: 6,
+            twoPointsMade: 3,
+            twoPointsAttempted: 4,
+            threePointsMade: 0,
+            threePointsAttempted: 2,
+            freeThrowsMade: null,
+            freeThrowsAttempted: null,
           }, {
             gameId: "three",
             date: "2026-10-15",
@@ -159,6 +174,12 @@ describe("basketball Passport seasons", () => {
             rebounds: 5,
             fieldGoalsMade: 0,
             fieldGoalsAttempted: 0,
+            twoPointsMade: 0,
+            twoPointsAttempted: 0,
+            threePointsMade: 0,
+            threePointsAttempted: 0,
+            freeThrowsMade: 0,
+            freeThrowsAttempted: 0,
           }],
         },
       };
@@ -172,12 +193,31 @@ describe("basketball Passport seasons", () => {
         bestValue: 5,
       });
       expect(basketballPassportDocumentedMetric(summary, "fieldGoals")).toMatchObject({
-        documentedCount: 2,
+        documentedCount: 3,
         bestValue: null,
         bestGames: [],
-        fieldGoalsMade: 5,
-        fieldGoalsAttempted: 10,
-        fieldGoalsPercentage: 50,
+        shootingMade: 5,
+        shootingAttempted: 10,
+        shootingPercentage: 50,
+      });
+      expect(basketballPassportDocumentedMetric(summary, "twoPoints")).toMatchObject({
+        documentedCount: 3,
+        shootingMade: 5,
+        shootingAttempted: 7,
+        shootingPercentage: 500 / 7,
+      });
+      expect(basketballPassportDocumentedMetric(summary, "threePoints")).toMatchObject({
+        documentedCount: 3,
+        shootingMade: 0,
+        shootingAttempted: 3,
+        shootingPercentage: 0,
+      });
+      expect(basketballPassportDocumentedMetric(summary, "freeThrows")).toMatchObject({
+        documentedCount: 2,
+        bestValue: null,
+        shootingMade: 0,
+        shootingAttempted: 0,
+        shootingPercentage: null,
       });
       expect(basketballPassportMetricChartData(
         [summary],
@@ -187,7 +227,7 @@ describe("basketball Passport seasons", () => {
       )).toMatchObject([{
         average: 50,
         averageLabel: "50,0 %",
-        totalLabel: "5,0/10,0",
+        totalLabel: "5/10",
         available: true,
       }]);
   });
@@ -383,6 +423,12 @@ const verifiedPerformance = (
   blocks: null,
   fieldGoalsMade: null,
   fieldGoalsAttempted: null,
+  twoPointsMade: null,
+  twoPointsAttempted: null,
+  threePointsMade: null,
+  threePointsAttempted: null,
+  freeThrowsMade: null,
+  freeThrowsAttempted: null,
   ...overrides,
 });
 
@@ -431,7 +477,10 @@ describe("Athlete Passport basketball preview", () => {
         assists: null,
         steals: { total: "4", average: "2" },
         blocks: { total: "1", average: "0,5" },
-        fieldGoals: { total: "6/15 · 40 %", average: null },
+        fieldGoals: { total: "6/15", average: "40 %" },
+        twoPoints: null,
+        threePoints: null,
+        freeThrows: null,
       },
       gameDetails: null,
     }]);
@@ -463,6 +512,9 @@ describe("Athlete Passport basketball preview", () => {
         steals: null,
         blocks: null,
         fieldGoals: null,
+        twoPoints: null,
+        threePoints: null,
+        freeThrows: null,
       },
       gameDetails: null,
     }]);

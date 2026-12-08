@@ -57,6 +57,12 @@ type ScheduledGame = Omit<
   | "blocks"
   | "fieldGoalsMade"
   | "fieldGoalsAttempted"
+  | "twoPointsMade"
+  | "twoPointsAttempted"
+  | "threePointsMade"
+  | "threePointsAttempted"
+  | "freeThrowsMade"
+  | "freeThrowsAttempted"
 >;
 
 type MetricKey =
@@ -67,15 +73,30 @@ type MetricKey =
   | "steals"
   | "blocks"
   | "fieldGoalsMade"
-  | "fieldGoalsAttempted";
+  | "fieldGoalsAttempted"
+  | "twoPointsMade"
+  | "twoPointsAttempted"
+  | "threePointsMade"
+  | "threePointsAttempted"
+  | "freeThrowsMade"
+  | "freeThrowsAttempted";
 
-const metricTags: Record<Exclude<MetricKey, "fieldGoalsMade" | "fieldGoalsAttempted">, string> = {
+const metricTags: Record<Exclude<
+  MetricKey,
+  "fieldGoalsMade" | "fieldGoalsAttempted"
+>, string> = {
   minutes: "minAv",
   points: "pointsAv",
   rebounds: "reboundsTotalAv",
   assists: "assistsAv",
   steals: "recapturedBallesAv",
   blocks: "blocksAv",
+  twoPointsMade: "twoPointsSuccessAv",
+  twoPointsAttempted: "twoPointsTryAv",
+  threePointsMade: "threePointsSuccessAv",
+  threePointsAttempted: "threePointsTryAv",
+  freeThrowsMade: "freeThrowPointsSuccessAv",
+  freeThrowsAttempted: "freeThrowTrysAv",
 };
 
 export class SwissBasketballHistoryError extends Error {
@@ -333,6 +354,12 @@ const inspectGameSheet = (
     blocks: nonNegativeInteger(row.blocks),
     fieldGoalsMade: combinedRowMetric(row, ["twoPointsSuccess", "threePointsSuccess"]),
     fieldGoalsAttempted: combinedRowMetric(row, ["twoPointsTry", "threePointsTry"]),
+    twoPointsMade: nonNegativeInteger(row.twoPointsSuccess),
+    twoPointsAttempted: nonNegativeInteger(row.twoPointsTry),
+    threePointsMade: nonNegativeInteger(row.threePointsSuccess),
+    threePointsAttempted: nonNegativeInteger(row.threePointsTry),
+    freeThrowsMade: nonNegativeInteger(row.freeThrowPointsSuccess),
+    freeThrowsAttempted: nonNegativeInteger(row.freeThrowTrys),
   };
 };
 
@@ -419,6 +446,12 @@ const aggregate = (
         blocks: metric("blocks"),
         fieldGoalsMade: metric("fieldGoalsMade"),
         fieldGoalsAttempted: metric("fieldGoalsAttempted"),
+        twoPointsMade: metric("twoPointsMade"),
+        twoPointsAttempted: metric("twoPointsAttempted"),
+        threePointsMade: metric("threePointsMade"),
+        threePointsAttempted: metric("threePointsAttempted"),
+        freeThrowsMade: metric("freeThrowsMade"),
+        freeThrowsAttempted: metric("freeThrowsAttempted"),
       },
     };
   }).sort((left, right) =>
