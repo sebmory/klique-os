@@ -1374,6 +1374,50 @@ describe("sports watch service", () => {
     ]);
   });
 
+  it("distinguishes rejected Swiss Badminton matches from no recent match", async () => {
+    const repository = createMemoryRepository();
+    const service = createSportsWatchService({
+      repository,
+      getAthletes: async () => [athlete],
+      collectors: {
+        "swiss-badminton": async () => ({
+          candidates: [],
+          scannedCount: 1,
+          recentCount: 0,
+          observations: [{
+            matchUrl: "https://sb.tournamentsoftware.com/sport/draw.aspx?id=official&draw=87",
+            title: "Tournoi d’Yverdon-les-Bains — XD - Serie 2 — Kwartfinale",
+            eventDate: "",
+            status: "binding_error",
+            warning: "HTML incomplet. URL : https://sb.tournamentsoftware.com/sport/draw.aspx?id=official&draw=87",
+          }],
+        }),
+      },
+      verifySwissProfile: vi.fn(async () => swissVerification()),
+      now: () => new Date("2026-12-06T10:00:00.000Z"),
+    });
+    await service.confirmSwissBinding(
+      athlete.athleteId,
+      swissVerification().officialIdentity.profileUrl,
+      "",
+      0,
+      identity("workspace-a"),
+    );
+
+    const result = await service.run(
+      "swiss-badminton",
+      athlete.athleteId,
+      identity("workspace-a"),
+    );
+
+    expect(result.message).toContain(
+      "Des rencontres ont été détectées, mais aucune rencontre récente n’est exploitable.",
+    );
+    expect(result.message).not.toContain(
+      "Aucun résultat Swiss Badminton daté des 30 derniers jours.",
+    );
+  });
+
   it("keeps an exploited identical result archived and creates a pending successor for a modified result", async () => {
     const repository = createMemoryRepository();
     let current = collectedCandidate("hash-v1", "Antoine Majeux termine à la 2ème place.");

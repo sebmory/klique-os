@@ -344,21 +344,24 @@ const readDiscipline = (
   eventCode: string,
   teams: [string[], string[]],
 ): ParsedMatch["discipline"] | null => {
+  const matchesCode = (codes: string[]): boolean =>
+    new RegExp(`^(?:${codes.join("|")})(?:\\d+|\\s*[-–—]\\s*.+)?$`, "i")
+      .test(eventCode.trim());
   if (teams.every((team) => team.length === 1)) {
-    return /^(?:SM|SD|HE|DE|MS|WS|SH|SF)\d*$/i.test(eventCode)
+    return matchesCode(["SM", "SD", "HE", "DE", "MS", "WS", "SH", "SF"])
       || /^simple (?:hommes|dames) \d+$/.test(normalize(eventCode))
       ? "simple"
       : null;
   }
   if (!teams.every((team) => team.length === 2)) return null;
   if (
-    /^(?:DX|MX|XD)\d*$/i.test(eventCode)
+    matchesCode(["DX", "MX", "XD"])
     || /^double mixte \d+$/.test(normalize(eventCode))
     || /^mixte \d+$/.test(normalize(eventCode))
   ) {
     return "mixte";
   }
-  return /^(?:DM|DD|HD|MD|WD|DH|DF)\d*$/i.test(eventCode)
+  return matchesCode(["DM", "DD", "HD", "MD", "WD", "DH", "DF"])
     || /^double (?:hommes|dames) \d+$/.test(normalize(eventCode))
     ? "double"
     : null;
@@ -548,51 +551,65 @@ const parseProfile = (
         throw sourceError("une épreuve ne possède pas d’identité exploitable.");
       }
       const eventCode = eventCodeMatch[1].trim();
-      const drawHref = eventBlock.html.match(
-        /href=(?:"([^"]*\/sport\/draw\.aspx\?[^"]+)"|'([^']*\/sport\/draw\.aspx\?[^']+)')/i,
+      const drawBlocks = findBlocks(
+        eventBlock.html,
+        /<h5\b[^>]*class=(?:"[^"]*\bmodule-divider\b[^"]*"|'[^']*\bmodule-divider\b[^']*')[^>]*>/gi,
+        MAX_MATCHES,
       );
-      if (!drawHref) {
+      if (drawBlocks.length === 0) {
         throw sourceError("une épreuve ne possède pas de lien de tableau exploitable.");
       }
-      const drawUrl = safeSourceUrl(drawHref[1] ?? drawHref[2] ?? "", profile.profileUrl).toString();
-      const matchBlocks = findBlocks(eventBlock.html, /<div class="match">/gi, MAX_MATCHES);
-      if (
-        matchBlocks.length === 0
-        && normalize(toPlainText(eventBlock.html)).includes(normalize(profile.name))
-      ) {
-        throw sourceError(`une épreuve attribuée à ${profile.name} ne contient aucun match exploitable.`);
-      }
-      for (const matchBlock of matchBlocks) {
-        if (!normalize(toPlainText(matchBlock.html)).includes(normalize(profile.name))) continue;
-        scannedCount += 1;
-        try {
-          const parsed = parseMatch(
-            matchBlock.html,
-            {
-              tournamentId,
-              tournamentTitle,
-              eventCode,
-              drawUrl,
-              explicitRanking: readExplicitRanking(eventBlock.html),
-            },
-            profile,
-          );
-          if (parsed) matches.push(parsed);
-        } catch (error) {
-          if (!(error instanceof SportsWatchSourceError)) throw error;
-          const matchDate = readDottedDate(matchBlock.html) ?? "";
-          const header = matchBlock.html.match(
-            /<div\b[^>]*class=(?:"match__header"|'match__header')[^>]*>([\s\S]*?)<\/div>/i,
-          );
-          const stage = header ? toPlainText(header[1]).replace(/\b\d+\s*m\b/i, "").trim() : "";
-          const title = [tournamentTitle, eventCode, stage].filter(Boolean).join(" — ");
-          observations.push({
-            matchUrl: drawUrl,
-            title,
-            eventDate: matchDate,
-            status: "binding_error",
-            warning: `${error.message} Rencontre : ${title}. URL : ${drawUrl}`,
-          });
+
+      for (const drawBlock of drawBlocks) {
+        const drawHref = drawBlock.html.match(
+          /href=(?:"([^"]*\/sport\/draw\.aspx\?[^"]+)"|'([^']*\/sport\/draw\.aspx\?[^']+)')/i,
+        );
+        if (!drawHref) {
+          throw sourceError("une épreuve ne possède pas de lien de tableau exploitable.");
+        }
+        const drawUrl = safeSourceUrl(
+          drawHref[1] ?? drawHref[2] ?? "",
+          profile.profileUrl,
+        ).toString();
+        const matchBlocks = findBlocks(drawBlock.html, /<div class="match">/gi, MAX_MATCHES);
+        if (
+          matchBlocks.length === 0
+          && normalize(toPlainText(drawBlock.html)).includes(normalize(profile.name))
+        ) {
+          throw sourceError(`une épreuve attribuée à ${profile.name} ne contient aucun match exploitable.`);
+        }
+        for (const matchBlock of matchBlocks) {
+          if (!normalize(toPlainText(matchBlock.html)).includes(normalize(profile.name))) continue;
+          scannedCount += 1;
+          try {
+            const parsed = parseMatch(
+              matchBlock.html,
+              {
+                tournamentId,
+                tournamentTitle,
+                eventCode,
+                drawUrl,
+                explicitRanking: readExplicitRanking(drawBlock.html),
+              },
+              profile,
+            );
+            if (parsed) matches.push(parsed);
+          } catch (error) {
+            if (!(error instanceof SportsWatchSourceError)) throw error;
+            const matchDate = readDottedDate(matchBlock.html) ?? "";
+            const header = matchBlock.html.match(
+              /<div\b[^>]*class=(?:"match__header"|'match__header')[^>]*>([\s\S]*?)<\/div>/i,
+            );
+            const stage = header ? toPlainText(header[1]).replace(/\b\d+\s*m\b/i, "").trim() : "";
+            const title = [tournamentTitle, eventCode, stage].filter(Boolean).join(" — ");
+            observations.push({
+              matchUrl: drawUrl,
+              title,
+              eventDate: matchDate,
+              status: "binding_error",
+              warning: `${error.message} Rencontre : ${title}. URL : ${drawUrl}`,
+            });
+          }
         }
       }
     }

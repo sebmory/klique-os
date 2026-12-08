@@ -834,7 +834,9 @@ const runMessage = (
     return [
       `Couverture partielle : ${partialFailures.length} rencontre${partialFailures.length === 1 ? "" : "s"} inexploitable${partialFailures.length === 1 ? "" : "s"} écartée${partialFailures.length === 1 ? "" : "s"}.`,
       ...partialFailures,
-      `${recentCount} match${recentCount === 1 ? "" : "es"} récent${recentCount === 1 ? "" : "s"} exploitable${recentCount === 1 ? "" : "s"} examiné${recentCount === 1 ? "" : "s"}.`,
+      recentCount === 0
+        ? "Des rencontres ont été détectées, mais aucune rencontre récente n’est exploitable."
+        : `${recentCount} match${recentCount === 1 ? "" : "es"} récent${recentCount === 1 ? "" : "s"} exploitable${recentCount === 1 ? "" : "s"} examiné${recentCount === 1 ? "" : "s"}.`,
       createdCount === 0
         ? "Aucun nouveau candidat."
         : `${createdCount} nouveau${createdCount === 1 ? "" : "x"} candidat${createdCount === 1 ? "" : "s"} soumis à la revue Admin.`,

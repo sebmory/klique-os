@@ -218,4 +218,72 @@ describe("sports watch refresh all UI", () => {
       }),
     ]));
   });
+
+  it("labels detected but rejected matches differently from no recent result", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method !== "POST") {
+        return {
+          ok: true,
+          json: async () => dashboardPayload,
+        };
+      }
+      const body = JSON.parse(String(init.body)) as { sourceKey?: string };
+      return {
+        ok: true,
+        json: async () => ({
+          result: body.sourceKey === "swiss-badminton"
+            ? {
+                sourceName: "Swiss Badminton / Tournamentsoftware",
+                sourceUrl: "https://sb.tournamentsoftware.com/player-profile/official",
+                message: "Des rencontres ont été détectées, mais aucune rencontre récente n’est exploitable.",
+                scannedCount: 1,
+                recentCount: 0,
+                createdCount: 0,
+                observations: [{
+                  matchUrl: "https://sb.tournamentsoftware.com/sport/draw.aspx?id=official&draw=87",
+                  title: "Tournoi d’Yverdon-les-Bains — XD - Serie 2 — Kwartfinale",
+                  eventDate: "",
+                  status: "binding_error",
+                  warning: "HTML incomplet. URL : https://sb.tournamentsoftware.com/sport/draw.aspx?id=official&draw=87",
+                }],
+                candidates: [],
+              } satisfies SportsWatchRunResult
+            : {
+                sourceName: "Badminton Club Bulle",
+                sourceUrl: "https://bcbulle.ch/feed/",
+                message: "Aucun résultat récent.",
+                scannedCount: 0,
+                recentCount: 0,
+                createdCount: 0,
+                candidates: [],
+              } satisfies SportsWatchRunResult,
+        }),
+      };
+    }));
+
+    await act(async () => {
+      root.render(<SportsWatchAdminCard athletes={[athlete]} />);
+      await flush();
+    });
+    const refreshButton = Array.from(container.querySelectorAll("button"))
+      .find((item) => item.textContent === "Actualiser toutes les veilles");
+    await act(async () => {
+      refreshButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await flush();
+      await flush();
+    });
+    const detailsButton = Array.from(container.querySelectorAll("button"))
+      .find((item) => item.textContent?.includes("Voir le détail"));
+    await act(async () => {
+      detailsButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await flush();
+    });
+
+    expect(container.textContent).toContain(
+      "Couverture partielle · Rencontres détectées mais écartées",
+    );
+    expect(container.textContent).not.toContain(
+      "Couverture partielle · Aucun résultat récent",
+    );
+  });
 });

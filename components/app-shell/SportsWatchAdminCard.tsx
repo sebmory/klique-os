@@ -317,6 +317,8 @@ const refreshSummaryStatus = (summary: SportsWatchRefreshSummary): string => {
     observation.status === "binding_error") ?? false;
   const outcome = summary.result.createdCount > 0
     ? pluralize(summary.result.createdCount, "nouveau résultat", "nouveaux résultats")
+    : partial && summary.result.recentCount === 0
+      ? "Rencontres détectées mais écartées"
     : summary.result.recentCount === 0
       ? "Aucun résultat récent"
       : "Inchangé";

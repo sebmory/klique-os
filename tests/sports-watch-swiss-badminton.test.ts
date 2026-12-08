@@ -23,7 +23,21 @@ const profile = {
   name: athlete.name,
   club: athlete.club,
 };
+const yannAthlete = {
+  id: "yann-tercier",
+  name: "Yann Tercier",
+  sport: "Badminton",
+  club: "BC Bulle",
+};
+const yannProfile = {
+  profileUrl: "https://sb.tournamentsoftware.com/player-profile/7DA26209-9CBE-4FB0-AEC3-7890AFE5ACB5",
+  profileUuid: "7DA26209-9CBE-4FB0-AEC3-7890AFE5ACB5",
+  playerId: "127071",
+  name: yannAthlete.name,
+  club: yannAthlete.club,
+};
 const tournamentId = "B2E4D29A-5E0D-4935-B2B3-3A5DD226E8C4";
+const yverdonTournamentId = "84F877FD-8EF9-4433-9046-23D92C34FCF7";
 const realProfileOwnerFixture = readFileSync(
   new URL("./fixtures/swiss-badminton-profile-owner.html", import.meta.url),
   "utf8",
@@ -92,16 +106,37 @@ const eventHtml = (
   draw: number,
   match: string,
   explicitRanking = "",
+  officialTournamentId = tournamentId,
 ) => `
   <h4 class="module-divider"><span>Konkurrenz: ${code}</span></h4>
-  <h5><a href="/sport/draw.aspx?id=${tournamentId}&amp;draw=${draw}">${code}</a></h5>
+  <h5 class="module-divider"><a href="/sport/draw.aspx?id=${officialTournamentId}&amp;draw=${draw}">${code}</a></h5>
   ${match}
   <p>${explicitRanking}</p>
 `;
 
-const tournamentHtml = (events: string, title = "Neuch'Cup 2026") => `
+const drawHtml = (
+  draw: number,
+  matches: string,
+  officialTournamentId = yverdonTournamentId,
+) => `
+  <h5 class="module-divider">
+    <a href="/sport/draw.aspx?id=${officialTournamentId}&amp;draw=${draw}">Tableau ${draw}</a>
+  </h5>
+  ${matches}
+`;
+
+const eventWithDrawsHtml = (code: string, draws: string) => `
+  <h4 class="module-divider"><span>Konkurrenz: ${code}</span></h4>
+  ${draws}
+`;
+
+const tournamentHtml = (
+  events: string,
+  title = "Neuch'Cup 2026",
+  officialTournamentId = tournamentId,
+) => `
   <h4 class="media__title media__title--medium">
-    <a href="/sport/tournament?id=${tournamentId}" title="${title}">${title}</a>
+    <a href="/sport/tournament?id=${officialTournamentId}" title="${title}">${title}</a>
   </h4>
   ${events}
 `;
@@ -128,6 +163,18 @@ const profileHtml = (
 const collect = (html: string, now = "2026-10-26T10:00:00.000Z") =>
   collectSwissBadmintonCandidates(athlete, {
     profile,
+    dependencies: {
+      fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response(html, {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      })),
+      now: () => new Date(now),
+    },
+  });
+
+const collectYann = (html: string, now = "2026-12-06T10:00:00.000Z") =>
+  collectSwissBadmintonCandidates(yannAthlete, {
+    profile: yannProfile,
     dependencies: {
       fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response(html, {
         status: 200,
@@ -253,6 +300,228 @@ describe("Swiss Badminton sports watch collector", () => {
     expect(result.candidates[0].attributionEvidence).toContain(
       "Équipe et position confirmées dans le match par l’identifiant membre 206063.",
     );
+  });
+
+  it("reads Antoine's two Yverdon HE matches from official draw 116", async () => {
+    const matches = [
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Ronde 1",
+        teams: [
+          [{ name: "Antoine Majeux", id: "206063" }],
+          [{ name: "Eloi Zürcher", id: "401991" }],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["15", "8"], ["15", "8"]],
+      }),
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Ronde 2",
+        teams: [
+          [{ name: "Bruno Montandon", id: "121458" }],
+          [{ name: "Antoine Majeux", id: "206063" }],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["15", "12"], ["15", "11"]],
+      }),
+    ].join("");
+    const html = profileHtml(tournamentHtml(
+      eventHtml("HE - Serie 2", 116, matches, "", yverdonTournamentId),
+      "RT - Tournoi d'Yverdon-les-Bains",
+      yverdonTournamentId,
+    ));
+
+    const result = await collect(html, "2026-12-06T10:00:00.000Z");
+
+    expect(result).toMatchObject({ scannedCount: 2, recentCount: 2 });
+    expect(result.observations).toBeUndefined();
+    expect(result.candidates).toHaveLength(2);
+    expect(result.candidates.map((candidate) => candidate.articleUrl)).toEqual([
+      `https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=116`,
+      `https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=116`,
+    ]);
+    expect(result.candidates.map((candidate) => candidate.excerpt)).toEqual([
+      expect.stringContaining("HE - Serie 2 (simple) — Ronde 1."),
+      expect.stringContaining("HE - Serie 2 (simple) — Ronde 2."),
+    ]);
+  });
+
+  it("keeps Yann's Yverdon XD and HE draws separate without attributing other matches", async () => {
+    const yannAndSabrina = [
+      { name: "Yann Tercier", id: "127071" },
+      { name: "Sabrina Roth", id: "103472" },
+    ];
+    const mixedMatches = [
+      `
+        <div class="match">
+          <div class="match__header"><span>Kwartfinale</span></div>
+          <div class="match__body">
+            <div class="match__row-wrapper">
+              <div class="match__row has-won">
+                <a href="/sport/player.aspx?player=223">Yann Tercier</a>
+                <a href="/sport/player.aspx?player=194">Sabrina Roth</a>
+              </div>
+              <div class="match__row"><span>Rast</span></div>
+            </div>
+            <div class="match__result"></div>
+          </div>
+        </div>
+      `,
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Halve finale",
+        teams: [
+          [
+            { name: "Alan Sterchi", id: "113621" },
+            { name: "Ilena Raminhos", id: "200806" },
+          ],
+          yannAndSabrina,
+        ],
+        winnerTeamIndex: 1,
+        scores: [["10", "15"], ["13", "15"]],
+      }),
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Finale",
+        teams: [
+          yannAndSabrina,
+          [
+            { name: "Benjamin Dornois", id: "405515" },
+            { name: "Marie Roig-Pons", id: "403050" },
+          ],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["15", "11"], ["14", "16"], ["15", "9"]],
+      }),
+    ].join("");
+    const mixedGroupMatches = [
+      [
+        "Ronde 1",
+        [
+          { name: "Sébastien Grosdemange", id: "204988" },
+          { name: "Nongyao Wongthai", id: "109359" },
+        ],
+        [["15", "12"], ["15", "8"]],
+      ],
+      [
+        "Ronde 2",
+        [
+          { name: "Baptiste Borel", id: "405522" },
+          { name: "Olivia Morel", id: "207327" },
+        ],
+        [["15", "10"], ["15", "5"]],
+      ],
+      [
+        "Ronde 3",
+        [
+          { name: "Jonas Brunetti", id: "207499" },
+          { name: "Maude Brosy", id: "203474" },
+        ],
+        [["15", "6"], ["15", "7"]],
+      ],
+    ].map(([stage, opponents, scores]) => matchHtml({
+      date: "05.12.2026",
+      stage: stage as string,
+      teams: [
+        yannAndSabrina,
+        opponents as FixtureMember[],
+      ],
+      winnerTeamIndex: 0,
+      scores: scores as string[][],
+    })).join("");
+    const unrelatedMatch = matchHtml({
+      date: "05.12.2026",
+      stage: "Ronde 3",
+      teams: [
+        [{ name: "Autre Joueur", id: "999001" }],
+        [{ name: "Adversaire", id: "999002" }],
+      ],
+      winnerTeamIndex: 0,
+      scores: [["15", "9"], ["15", "7"]],
+    });
+    const simpleMatches = [
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Kwartfinale",
+        teams: [
+          [{ name: "Yann Tercier", id: "127071" }],
+          [{ name: "Alan Sterchi", id: "113621" }],
+        ],
+        winnerTeamIndex: 1,
+        scores: [["4", "15"], ["4", "11"]],
+      }),
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Ronde 2",
+        teams: [
+          [{ name: "Yann Tercier", id: "127071" }],
+          [{ name: "Michel Jost", id: "203392" }],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["15", "10"], ["15", "9"]],
+      }),
+      matchHtml({
+        date: "05.12.2026",
+        stage: "Ronde 3",
+        teams: [
+          [{ name: "Yann Tercier", id: "127071" }],
+          [{ name: "Nils Debernardi", id: "206639" }],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["15", "10"], ["15", "8"]],
+      }),
+    ];
+    const events = [
+      eventWithDrawsHtml(
+        "XD - Serie 2",
+        drawHtml(87, mixedMatches) + drawHtml(85, mixedGroupMatches + unrelatedMatch),
+      ),
+      eventWithDrawsHtml(
+        "HE - Serie 2",
+        drawHtml(123, simpleMatches[0]) + drawHtml(119, simpleMatches.slice(1).join("")),
+      ),
+    ].join("");
+    const html = profileHtml(
+      tournamentHtml(events, "RT - Tournoi d'Yverdon-les-Bains", yverdonTournamentId),
+      {
+        profileUuid: yannProfile.profileUuid,
+        name: yannProfile.name,
+        playerId: yannProfile.playerId,
+        club: yannProfile.club,
+      },
+    );
+
+    const result = await collectYann(html);
+
+    expect(result).toMatchObject({ scannedCount: 9, recentCount: 8 });
+    expect(result.candidates).toHaveLength(8);
+    expect(result.observations).toEqual([
+      expect.objectContaining({
+        matchUrl: `https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=87`,
+        status: "binding_error",
+        warning: expect.stringContaining("HTML incomplet"),
+      }),
+    ]);
+    expect(result.candidates.map((candidate) => candidate.articleUrl)).toEqual([
+      ...Array(2).fill(`https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=87`),
+      ...Array(3).fill(`https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=85`),
+      `https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=123`,
+      ...Array(2).fill(`https://sb.tournamentsoftware.com/sport/draw.aspx?id=${yverdonTournamentId}&draw=119`),
+    ]);
+    expect(result.candidates.slice(0, 5).map((candidate) => candidate.excerpt)).toEqual([
+      expect.stringContaining("Adversaires : Alan Sterchi et Ilena Raminhos."),
+      expect.stringContaining("Adversaires : Benjamin Dornois et Marie Roig-Pons."),
+      expect.stringContaining("Adversaires : Sébastien Grosdemange et Nongyao Wongthai."),
+      expect.stringContaining("Adversaires : Baptiste Borel et Olivia Morel."),
+      expect.stringContaining("Adversaires : Jonas Brunetti et Maude Brosy."),
+    ]);
+    expect(result.candidates.slice(0, 5).every((candidate) =>
+      candidate.excerpt.includes("Partenaire d’Yann Tercier : Sabrina Roth."))).toBe(true);
+    expect(result.candidates.every((candidate) =>
+      !candidate.excerpt.includes("Autre Joueur")
+      && candidate.attributionEvidence.includes(
+        "Équipe et position confirmées dans le match par l’identifiant membre 127071.",
+      ))).toBe(true);
   });
 
   it("keeps both teams and the explicit winning team for mixed doubles", async () => {
