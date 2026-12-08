@@ -76,7 +76,43 @@ const statistic = ({
     blocks: leagueId === "6" ? value("2", "0,2") : null,
     fieldGoals: leagueId === "6" ? value("10/20", null) : null,
   },
-  gameDetails: null,
+  gameDetails: leagueId === "7" && seasonId === "31"
+    ? {
+      establishedParticipationCount: 5,
+      namedWithoutEstablishedParticipationCount: 0,
+      games: [{
+        gameId: "game-1",
+        date: "2026-10-03",
+        opponent: "Lionnes de Genève",
+        side: "away",
+        points: 18,
+      }, {
+        gameId: "game-2",
+        date: "2026-10-25",
+        opponent: "BC Arlesheim",
+        side: "home",
+        points: 16,
+      }, {
+        gameId: "game-3",
+        date: "2026-11-01",
+        opponent: "Riva Basket",
+        side: "away",
+        points: 12,
+      }, {
+        gameId: "game-4",
+        date: "2026-11-14",
+        opponent: "Villars Basket",
+        side: "home",
+        points: 2,
+      }, {
+        gameId: "game-5",
+        date: "2026-11-29",
+        opponent: "USY Bisonnes",
+        side: "away",
+        points: 10,
+      }],
+    }
+    : null,
 });
 
 const statistics = [
@@ -177,5 +213,39 @@ describe("basketball Passport competition navigation", () => {
     expect(container.querySelector(
       'button[aria-label="Page suivante : LNA · 2025–2026"]',
     )).not.toBeNull();
+
+    await clickButton(container, "Explorer les performances");
+
+    expect(container.querySelector('[data-passport-sheet="career"]')).toBeNull();
+    expect(container.querySelectorAll(
+      'figure[aria-label^="Évolution des points par match"]',
+    )).toHaveLength(1);
+    expect(container.querySelector(
+      'button[aria-label*="11,6 points par match"][aria-pressed="true"]',
+    )).not.toBeNull();
+    expect(container.textContent).toContain("Matchs de la saison");
+    expect(container.textContent).toContain("Lionnes de Genève");
+    expect(container.textContent).toContain("58 pts · 5 matchs");
+    expect(container.textContent).toContain("PNG de la fiche Carrière");
+
+    const seasonSelect = container.querySelectorAll("select")[1] as HTMLSelectElement;
+    await act(async () => {
+      seasonSelect.value = "2025/2026";
+      seasonSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector(
+      'button[aria-label*="8,8 points par match"][aria-pressed="true"]',
+    )).not.toBeNull();
+    expect(container.textContent).toContain(
+      "Le détail officiel des rencontres n’a pas encore été importé pour cette saison.",
+    );
+    expect(container.textContent).not.toContain("0 participation confirmée");
+
+    await clickButton(container, "Retour à la fiche Carrière");
+
+    const restoredSheet = container.querySelector('[data-passport-sheet="career"]');
+    expect(restoredSheet?.textContent).toContain("2026–2027");
+    expect(restoredSheet?.textContent).toContain("NLB Women");
+    expect(restoredSheet?.textContent).not.toContain("Matchs de la saison");
   });
 });

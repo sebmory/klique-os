@@ -135,7 +135,9 @@ describe("Basketball Passport viewer", () => {
     expect(container.textContent).toContain("NLB Women");
     expect(container.textContent).not.toContain("Coupe Suisse");
     expect(container.textContent).toContain("Carrière · 1/2");
-    const next = container.querySelector('button[aria-label="Page suivante"]');
+    const next = container.querySelector(
+      'button[aria-label="Page suivante : 2025–2026"]',
+    );
     expect((next as HTMLButtonElement).disabled).toBe(false);
     await act(async () => (next as HTMLButtonElement)?.click());
     expect(container.textContent).not.toContain("NLB Women");
@@ -167,7 +169,7 @@ describe("Basketball Passport viewer", () => {
     });
     const clickButton = async (label: string) => {
       const button = Array.from(container.querySelectorAll("button"))
-        .find((candidate) => candidate.textContent === label);
+        .find((candidate) => candidate.textContent?.includes(label));
       await act(async () => (button as HTMLButtonElement | undefined)?.click());
     };
 
@@ -177,7 +179,9 @@ describe("Basketball Passport viewer", () => {
     const career = Array.from(container.querySelectorAll("nav button"))
       .find((candidate) => candidate.textContent === "Carrière");
     await act(async () => (career as HTMLButtonElement | undefined)?.click());
-    await clickButton("PNG de cette fiche");
+    await clickButton("Explorer les performances");
+    expect(container.textContent).toContain("PNG de la fiche Carrière");
+    await clickButton("PNG de la fiche Carrière");
     expect(downloadBasketballPassportPng).toHaveBeenCalledWith(
       expect.any(Object),
       { section: "career", pageIndex: 0 },

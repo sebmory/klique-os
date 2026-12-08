@@ -88,17 +88,67 @@ describe("basketball Passport seasons", () => {
       "NLB Women",
       new Date("2026-12-08T12:00:00.000Z"),
     )).toEqual([
-      { season: "2023/2024", average: 7.2, averageLabel: "7,2", games: 21, current: false },
-      { season: "2024/2025", average: 8, averageLabel: "8,0", games: 22, current: false },
-      { season: "2025/2026", average: 8.8, averageLabel: "8,8", games: 26, current: false },
-      { season: "2026/2027", average: 11.6, averageLabel: "11,6", games: 5, current: true },
+      {
+        season: "2023/2024",
+        average: 7.2,
+        averageLabel: "7,2",
+        totalLabel: "0",
+        games: 21,
+        current: false,
+      },
+      {
+        season: "2024/2025",
+        average: 8,
+        averageLabel: "8,0",
+        totalLabel: "0",
+        games: 22,
+        current: false,
+      },
+      {
+        season: "2025/2026",
+        average: 8.8,
+        averageLabel: "8,8",
+        totalLabel: "0",
+        games: 26,
+        current: false,
+      },
+      {
+        season: "2026/2027",
+        average: 11.6,
+        averageLabel: "11,6",
+        totalLabel: "0",
+        games: 5,
+        current: true,
+      },
     ]);
+    expect(basketballPassportPointsChartData(
+      statistics.map((summary) => ({
+        ...summary,
+        officialLeagueId: summary.competition === "NLB Women" ? "7" : "6",
+      })),
+      "official:7",
+      new Date("2026-12-08T12:00:00.000Z"),
+    )).toHaveLength(4);
     expect(basketballPassportPointsChartData([
       statistic("2024/2025", "Test League", 4, null),
       statistic("2023/2024", "Test League", 3, "0,0"),
     ], "Test League")).toEqual([
-      { season: "2023/2024", average: 0, averageLabel: "0,0", games: 3, current: false },
-      { season: "2024/2025", average: null, averageLabel: null, games: 4, current: false },
+      {
+        season: "2023/2024",
+        average: 0,
+        averageLabel: "0,0",
+        totalLabel: "0",
+        games: 3,
+        current: false,
+      },
+      {
+        season: "2024/2025",
+        average: null,
+        averageLabel: null,
+        totalLabel: null,
+        games: 4,
+        current: false,
+      },
     ]);
   });
 
@@ -395,12 +445,10 @@ describe("Athlete Passport basketball preview", () => {
     expect(withStatistics).toContain("2 matchs documentés");
     expect(withStatistics).toContain("KLIQUE BC");
     expect(withStatistics).toContain("<strong>16</strong><span>Moy. 8</span>");
-    expect(withStatistics).toContain("Matchs de la saison");
-    expect(withStatistics).toContain("2 participations confirmées sur 2 matchs officiels");
-    expect(withStatistics).toContain("1 feuille nominative sans preuve de participation");
-    expect(withStatistics).toContain("Club Zéro");
-    expect(withStatistics).toContain(">0<small> pts</small>");
-    expect(withStatistics).toContain('aria-label="Points indisponibles">—');
+    expect(withStatistics).toContain("Explorer les performances");
+    expect(withStatistics).not.toContain("Matchs de la saison");
+    expect(withStatistics).not.toContain("2 participations confirmées sur 2 matchs officiels");
+    expect(withStatistics).not.toContain("Club Zéro");
     expect(withStatistics).not.toContain(">Passes<");
   });
 

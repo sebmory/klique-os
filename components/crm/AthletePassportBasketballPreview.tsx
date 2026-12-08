@@ -116,8 +116,14 @@ export type BasketballPassportPointsChartDatum = {
   season: string;
   average: number | null;
   averageLabel: string | null;
+  totalLabel: string | null;
   games: number;
   current: boolean;
+};
+
+type PerformanceExplorerRequest = {
+  returnPageIndex: number;
+  summary: AthletePassportBasketballStats;
 };
 
 const pointsAverageFormatter = new Intl.NumberFormat("fr-CH", {
@@ -157,12 +163,16 @@ export const basketballPassportPointsChartData = (
 ): BasketballPassportPointsChartDatum[] => {
   const seasons = new Map<string, BasketballPassportPointsChartDatum>();
   for (const summary of statistics) {
-    if (summary.competition !== competition || seasons.has(summary.season)) continue;
+    const matchesCompetition = competition.startsWith("official:")
+      ? basketballPassportCompetitionKey(summary) === competition
+      : summary.competition === competition;
+    if (!matchesCompetition || seasons.has(summary.season)) continue;
     const average = readCareerAverage(summary.career.points?.average ?? null);
     seasons.set(summary.season, {
       season: summary.season,
       average,
       averageLabel: average === null ? null : pointsAverageFormatter.format(average),
+      totalLabel: summary.career.points?.total ?? null,
       games: summary.career.games,
       current: basketballPassportIsCurrentSeason(summary.season, today),
     });
@@ -369,6 +379,12 @@ const paginateCareer = (
   }
   return pages;
 };
+
+const basketballPassportCompetitionKey = (
+  summary: AthletePassportBasketballStats,
+): string => summary.officialLeagueId
+  ? `official:${summary.officialLeagueId}`
+  : `label:${summary.competition}`;
 
 function Sheet({
   section,
@@ -588,12 +604,12 @@ function CareerSeasonPage({
   season,
   summaries,
   continuation,
-  statistics,
+  onExplore,
 }: {
   season: string;
   summaries: AthletePassportBasketballStats[];
   continuation: boolean;
-  statistics: AthletePassportBasketballStats[];
+  onExplore: (summary: AthletePassportBasketballStats) => void;
 }) {
   return (
     <div className={styles.careerPage}>
@@ -610,10 +626,6 @@ function CareerSeasonPage({
             className={styles.careerSeasonEntry}
             key={`${summary.season}-${summary.club}-${summary.competition}`}
           >
-            <CareerPointsChart
-              competition={summary.competition}
-              statistics={statistics}
-            />
             <header>
               <h4>{summary.club}</h4>
               <p>{summary.competition}</p>
@@ -635,7 +647,14 @@ function CareerSeasonPage({
                 </div>
               ))}
             </dl>
-            <CareerSeasonGames summary={summary} />
+            <button
+              type="button"
+              className={styles.careerExploreButton}
+              onClick={() => onExplore(summary)}
+            >
+              Explorer les performances
+              <span aria-hidden="true">→</span>
+            </button>
           </section>
         ))}
       </div>
@@ -649,7 +668,18 @@ function CareerSeasonGames({
   summary: AthletePassportBasketballStats;
 }) {
   const details = summary.gameDetails ?? null;
-  if (details === null) return null;
+  if (details === null) {
+    return (
+      <section className={styles.careerGames}>
+        <header>
+          <h5>Matchs de la saison</h5>
+        </header>
+        <p className={styles.careerGamesEmpty}>
+          Le détail officiel des rencontres n’a pas encore été importé pour cette saison.
+        </p>
+      </section>
+    );
+  }
   const officialGames = summary.career.games;
   const partial = details.establishedParticipationCount < officialGames;
   return (
@@ -704,73 +734,191 @@ function CareerSeasonGames({
   );
 }
 
-function CareerPointsChart({
-  competition,
+function PerformanceExplorer({
   statistics,
+  initialSummary,
+  onBack,
 }: {
-  competition: string;
   statistics: AthletePassportBasketballStats[];
+  initialSummary: AthletePassportBasketballStats;
+  onBack: () => void;
 }) {
-  const points = basketballPassportPointsChartData(statistics, competition);
+  const competitionOptions = Array.from(
+    statistics.reduce((options, summary) => {
+      const key = basketballPassportCompetitionKey(summary);
+      if (!options.has(key)) {
+        options.set(key, {
+          key,
+          label: summary.competition,
+          shortLabel: basketballPassportLeagueShortLabel(
+            summary.officialLeagueId,
+            summary.competition,
+          ),
+        });
+      }
+      return options;
+    }, new Map<string, { key: string; label: string; shortLabel: string }>()),
+  ).map(([, option]) => option);
+  const initialCompetitionKey = basketballPassportCompetitionKey(initialSummary);
+  const [competitionKey, setCompetitionKey] = useState(initialCompetitionKey);
+  const competitionStatistics = statistics.filter(
+    (summary) => basketballPassportCompetitionKey(summary) === competitionKey,
+  );
+  const initialSeason = competitionStatistics.some(
+    (summary) => summary.season === initialSummary.season,
+  )
+    ? initialSummary.season
+    : competitionStatistics[0]?.season ?? "";
+  const [selectedSeason, setSelectedSeason] = useState(initialSeason);
+  const selectedSummary = competitionStatistics.find(
+    (summary) => summary.season === selectedSeason,
+  ) ?? competitionStatistics[0];
+  const competition = selectedSummary?.competition ?? "";
+  const points = basketballPassportPointsChartData(competitionStatistics, competitionKey);
   const maximum = Math.max(0, ...points.flatMap((point) => (
     point.average === null ? [] : [point.average]
   )));
-  if (points.length === 0) return null;
+
+  const selectCompetition = (nextCompetitionKey: string) => {
+    const nextStatistics = statistics.filter(
+      (summary) => basketballPassportCompetitionKey(summary) === nextCompetitionKey,
+    );
+    setCompetitionKey(nextCompetitionKey);
+    setSelectedSeason(
+      nextStatistics.find((summary) => basketballPassportIsCurrentSeason(summary.season))?.season
+      ?? nextStatistics[0]?.season
+      ?? "",
+    );
+  };
+
+  if (!selectedSummary || points.length === 0) return null;
   return (
-    <figure
-      className={styles.careerPointsChart}
-      aria-label={`Points par match · ${competition}`}
-    >
-      <figcaption>
-        <strong>Points par match</strong>
-        <span>{competition}</span>
-      </figcaption>
-      <div className={styles.careerPointsPlot}>
-        <span className={styles.careerPointsZero} aria-hidden="true">0</span>
-        <div
-          className={styles.careerPointsColumns}
-          style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
+    <section className={styles.performanceExplorer} aria-labelledby="performance-explorer-title">
+      <header className={styles.performanceExplorerHeader}>
+        <button type="button" onClick={onBack}>
+          <span aria-hidden="true">←</span>
+          Retour à la fiche Carrière
+        </button>
+        <div>
+          <p>Player Passport · Analyse privée</p>
+          <h2 id="performance-explorer-title">Explorer les performances</h2>
+        </div>
+      </header>
+      <div className={styles.performanceFilters} aria-label="Filtres des performances">
+        <label>
+          Compétition
+          <select
+            value={competitionKey}
+            onChange={(event) => selectCompetition(event.target.value)}
+          >
+            {competitionOptions.map((option) => (
+              <option value={option.key} key={option.key}>
+                {option.shortLabel} · {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Saison
+          <select
+            value={selectedSummary.season}
+            onChange={(event) => setSelectedSeason(event.target.value)}
+          >
+            {competitionStatistics.map((summary) => (
+              <option value={summary.season} key={summary.season}>
+                {basketballPassportSeasonLabel(summary.season)}
+                {basketballPassportIsCurrentSeason(summary.season) ? " · En cours" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className={styles.performanceExplorerGrid}>
+        <figure
+          className={styles.performanceChart}
+          aria-label={`Évolution des points par match · ${competition}`}
         >
-          {points.map((point) => {
-            const height = point.average === null || maximum === 0
-              ? "0"
-              : `${point.average / maximum * 100}%`;
-            return (
-              <div
-                className={styles.careerPointsColumn}
-                key={`${competition}-${point.season}`}
-                aria-label={[
+          <figcaption>
+            <div>
+              <span>Évolution par saison</span>
+              <strong>Points par match</strong>
+            </div>
+            <p>{competition}</p>
+          </figcaption>
+          <div className={styles.performanceChartScale}>
+            <span aria-hidden="true">{pointsAverageFormatter.format(maximum)}</span>
+            <span aria-hidden="true">0</span>
+            <div
+              className={styles.performanceChartColumns}
+              style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
+            >
+              {points.map((point) => {
+                const selected = point.season === selectedSummary.season;
+                const height = point.average === null || maximum === 0
+                  ? "0"
+                  : `${point.average / maximum * 100}%`;
+                const detailLabel = [
                   basketballPassportSeasonLabel(point.season),
                   point.averageLabel === null
                     ? "moyenne indisponible"
                     : `${point.averageLabel} points par match`,
+                  point.totalLabel === null ? "total indisponible" : `${point.totalLabel} points`,
                   `${point.games} ${point.games === 1 ? "match officiel" : "matchs officiels"}`,
                   point.current ? "En cours" : "",
-                ].filter(Boolean).join(" · ")}
-              >
-                <strong>{point.averageLabel ?? "—"}</strong>
-                <div className={styles.careerPointsTrack}>
-                  {point.average !== null ? (
-                    <span
-                      className={styles.careerPointsBar}
-                      data-zero={point.average === 0 ? "true" : undefined}
-                      style={{ height }}
-                    />
-                  ) : null}
-                </div>
-                <div className={styles.careerPointsMeta}>
-                  <span>{basketballPassportSeasonLabel(point.season)}</span>
-                  <small>
-                    {point.games} {point.games === 1 ? "match" : "matchs"}
-                  </small>
-                  {point.current ? <em>En cours</em> : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                ].filter(Boolean).join(" · ");
+                return (
+                  <button
+                    type="button"
+                    className={styles.performanceChartColumn}
+                    key={`${competitionKey}-${point.season}`}
+                    data-selected={selected ? "true" : undefined}
+                    aria-pressed={selected}
+                    aria-label={detailLabel}
+                    onClick={() => setSelectedSeason(point.season)}
+                  >
+                    <span className={styles.performanceChartTooltip}>
+                      <strong>{point.averageLabel ?? "—"}</strong>
+                      <small>Moyenne</small>
+                      <span>{point.totalLabel ?? "—"} pts · {point.games} matchs</span>
+                    </span>
+                    <span className={styles.performanceChartTrack}>
+                      {point.average !== null ? (
+                        <i
+                          className={styles.performanceChartBar}
+                          data-zero={point.average === 0 ? "true" : undefined}
+                          style={{ height }}
+                        />
+                      ) : null}
+                    </span>
+                    <span className={styles.performanceChartSeason}>
+                      <strong>{basketballPassportSeasonLabel(point.season)}</strong>
+                      {point.current ? <em>En cours</em> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </figure>
+        <section className={styles.performanceSelectedSeason}>
+          <header>
+            <div>
+              <p>Saison sélectionnée</p>
+              <h3>{basketballPassportSeasonLabel(selectedSummary.season)}</h3>
+            </div>
+            {basketballPassportIsCurrentSeason(selectedSummary.season) ? (
+              <strong>En cours</strong>
+            ) : null}
+          </header>
+          <div className={styles.performanceSeasonSummary}>
+            <span>{selectedSummary.club}</span>
+            <strong>{selectedSummary.competition}</strong>
+            <small>{selectedSummary.coverageLabel}</small>
+          </div>
+          <CareerSeasonGames summary={selectedSummary} />
+        </section>
       </div>
-    </figure>
+    </section>
   );
 }
 
@@ -877,6 +1025,8 @@ export function AthletePassportBasketballPreview({
   const [pageIndex, setPageIndex] = useState(initialPage);
   const [exporting, setExporting] = useState<"pdf" | "png" | null>(null);
   const [exportError, setExportError] = useState("");
+  const [performanceExplorer, setPerformanceExplorer] =
+    useState<PerformanceExplorerRequest | null>(null);
   const validatedHonours = data.honours
     .filter((honour) => honour.status === "validated")
     .sort((left, right) => {
@@ -896,6 +1046,7 @@ export function AthletePassportBasketballPreview({
     }))
     .filter((competition) => competition.pageIndex >= 0);
   const selectCareerPage = (careerPageIndex: number) => {
+    setPerformanceExplorer(null);
     setRequestedSection("career");
     setPageIndex(careerPageIndex);
   };
@@ -922,7 +1073,10 @@ export function AthletePassportBasketballPreview({
         season={page.season}
         summaries={page.summaries}
         continuation={page.continuation}
-        statistics={statistics}
+        onExplore={(summary) => setPerformanceExplorer({
+          returnPageIndex: index,
+          summary,
+        })}
       />
     )),
     honours: paginateHonours(validatedHonours).map((items, index) => (
@@ -950,6 +1104,7 @@ export function AthletePassportBasketballPreview({
     : undefined;
 
   const selectSection = (section: BasketballPassportSection) => {
+    setPerformanceExplorer(null);
     setRequestedSection(section);
     setPageIndex(0);
   };
@@ -970,7 +1125,7 @@ export function AthletePassportBasketballPreview({
       } else {
         await exporter.downloadBasketballPassportPng(input, {
           section: activeSection,
-          pageIndex: activePageIndex,
+          pageIndex: performanceExplorer?.returnPageIndex ?? activePageIndex,
         });
       }
     } catch (error) {
@@ -988,14 +1143,20 @@ export function AthletePassportBasketballPreview({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose?.();
+      if (event.key !== "Escape") return;
+      if (performanceExplorer) {
+        setPageIndex(performanceExplorer.returnPageIndex);
+        setPerformanceExplorer(null);
+      } else {
+        onClose?.();
+      }
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [onClose]);
+  }, [onClose, performanceExplorer]);
 
   return (
     <section
@@ -1019,7 +1180,11 @@ export function AthletePassportBasketballPreview({
             onClick={() => void exportPassport("png")}
             disabled={exporting !== null}
           >
-            {exporting === "png" ? "Création du PNG…" : "PNG de cette fiche"}
+            {exporting === "png"
+              ? "Création du PNG…"
+              : performanceExplorer
+                ? "PNG de la fiche Carrière"
+                : "PNG de cette fiche"}
           </button>
         </div>
         <nav aria-label="Fiches du Player Passport">
@@ -1037,18 +1202,30 @@ export function AthletePassportBasketballPreview({
         {exportError ? <p className={styles.exportError} role="alert">{exportError}</p> : null}
       </div>
       <div className={styles.sheetStage}>
-        <Sheet
-          key={`${activeSection}-${activePageIndex}`}
-          section={activeSection}
-          pageIndex={activePageIndex}
-          pageCount={pages.length}
-          onPrevious={() => setPageIndex((current) => Math.max(0, current - 1))}
-          onNext={() => setPageIndex((current) => Math.min(pages.length - 1, current + 1))}
-          previousDestination={previousDestination}
-          nextDestination={nextDestination}
-        >
-          {pages[activePageIndex]}
-        </Sheet>
+        {performanceExplorer ? (
+          <PerformanceExplorer
+            key={`${basketballPassportCompetitionKey(performanceExplorer.summary)}-${performanceExplorer.summary.season}`}
+            statistics={statistics}
+            initialSummary={performanceExplorer.summary}
+            onBack={() => {
+              setPageIndex(performanceExplorer.returnPageIndex);
+              setPerformanceExplorer(null);
+            }}
+          />
+        ) : (
+          <Sheet
+            key={`${activeSection}-${activePageIndex}`}
+            section={activeSection}
+            pageIndex={activePageIndex}
+            pageCount={pages.length}
+            onPrevious={() => setPageIndex((current) => Math.max(0, current - 1))}
+            onNext={() => setPageIndex((current) => Math.min(pages.length - 1, current + 1))}
+            previousDestination={previousDestination}
+            nextDestination={nextDestination}
+          >
+            {pages[activePageIndex]}
+          </Sheet>
+        )}
       </div>
     </section>
   );

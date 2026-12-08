@@ -712,6 +712,386 @@
   font-weight: 750;
 }
 
+.careerExploreButton {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: clamp(0.75rem, 2cqi, 1rem);
+  border: 0;
+  border-top: 2px solid rgba(17, 16, 13, 0.16);
+  padding: clamp(0.65rem, 1.7cqi, 0.85rem) 0 0;
+  background: transparent;
+  color: var(--passport-ink);
+  font: 900 clamp(0.62rem, 1.3cqi, 0.76rem) / 1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.careerExploreButton span {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--passport-yellow);
+  font-size: 1rem;
+}
+
+.careerExploreButton:focus-visible {
+  outline: 3px solid var(--passport-ink);
+  outline-offset: 4px;
+}
+
+.performanceExplorer {
+  box-sizing: border-box;
+  width: min(100%, 1180px);
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid rgba(17, 16, 13, 0.2);
+  border-radius: 20px;
+  padding: clamp(1rem, 2.4vw, 2rem);
+  background: var(--passport-ivory);
+  color: var(--passport-ink);
+  box-shadow: 0 20px 55px rgba(17, 16, 13, 0.22);
+}
+
+.performanceExplorerHeader {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  padding-bottom: clamp(1rem, 2vw, 1.5rem);
+  border-bottom: 1px solid rgba(17, 16, 13, 0.18);
+}
+
+.performanceExplorerHeader button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 1px solid rgba(17, 16, 13, 0.28);
+  border-radius: 999px;
+  padding: 0.65rem 0.9rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.performanceExplorerHeader button:hover,
+.performanceExplorerHeader button:focus-visible {
+  border-color: var(--passport-ink);
+  background: var(--passport-ink);
+  color: #fff;
+}
+
+.performanceExplorerHeader p,
+.performanceExplorerHeader h2 {
+  margin: 0;
+}
+
+.performanceExplorerHeader p {
+  color: rgba(17, 16, 13, 0.58);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.performanceExplorerHeader h2 {
+  margin-top: 0.25rem;
+  font: 900 clamp(1.7rem, 4vw, 3.2rem) / 0.95 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.performanceFilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: clamp(1rem, 2.2vw, 1.6rem) 0;
+}
+
+.performanceFilters label {
+  display: grid;
+  gap: 0.35rem;
+  color: rgba(17, 16, 13, 0.62);
+  font-size: 0.63rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.performanceFilters select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid rgba(17, 16, 13, 0.24);
+  border-radius: 8px;
+  padding: 0.72rem 2rem 0.72rem 0.8rem;
+  background: #fff;
+  color: var(--passport-ink);
+  font: 850 0.8rem / 1.2 Arial, sans-serif;
+}
+
+.performanceExplorerGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(320px, 0.72fr);
+  align-items: start;
+  gap: clamp(1rem, 2.4vw, 2rem);
+}
+
+.performanceChart,
+.performanceSelectedSeason {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid rgba(17, 16, 13, 0.16);
+  border-radius: 14px;
+  padding: clamp(0.9rem, 2vw, 1.4rem);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.performanceChart figcaption {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.performanceChart figcaption div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.performanceChart figcaption span,
+.performanceSelectedSeason > header p {
+  color: rgba(17, 16, 13, 0.56);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.performanceChart figcaption strong {
+  font: 900 clamp(1.15rem, 2.3vw, 1.65rem) / 1 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.performanceChart figcaption p {
+  margin: 0;
+  color: rgba(17, 16, 13, 0.65);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.performanceChartScale {
+  position: relative;
+  padding: 0 0 0 1.8rem;
+}
+
+.performanceChartScale > span {
+  position: absolute;
+  left: 0;
+  color: rgba(17, 16, 13, 0.5);
+  font-size: 0.58rem;
+  font-weight: 800;
+}
+
+.performanceChartScale > span:first-child {
+  top: 4.25rem;
+}
+
+.performanceChartScale > span:nth-child(2) {
+  bottom: 3.05rem;
+}
+
+.performanceChartColumns {
+  display: grid;
+  min-width: 0;
+  gap: clamp(0.35rem, 1vw, 0.75rem);
+}
+
+.performanceChartColumn {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 4rem 13rem 2.65rem;
+  gap: 0.25rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.performanceChartColumn:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid var(--passport-ink);
+  outline-offset: 3px;
+}
+
+.performanceChartTooltip {
+  display: grid;
+  align-self: end;
+  justify-self: center;
+  gap: 0.05rem;
+  opacity: 0;
+  transform: translateY(0.3rem);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.performanceChartColumn:hover .performanceChartTooltip,
+.performanceChartColumn:focus-visible .performanceChartTooltip,
+.performanceChartColumn[data-selected="true"] .performanceChartTooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.performanceChartTooltip > strong {
+  font: 900 1.05rem / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.performanceChartTooltip > small,
+.performanceChartTooltip > span {
+  color: rgba(17, 16, 13, 0.6);
+  font-size: 0.56rem;
+  font-weight: 750;
+}
+
+.performanceChartTrack {
+  display: flex;
+  min-height: 0;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 2px solid rgba(17, 16, 13, 0.72);
+  background:
+    linear-gradient(to top, rgba(17, 16, 13, 0.08) 1px, transparent 1px)
+    0 0 / 100% 25%;
+}
+
+.performanceChartBar {
+  display: block;
+  width: min(76%, 3.25rem);
+  min-height: 3px;
+  background: #a9a69e;
+  box-shadow: inset 0 0 0 1px rgba(17, 16, 13, 0.08);
+}
+
+.performanceChartColumn[data-selected="true"] .performanceChartBar {
+  background: var(--passport-yellow);
+}
+
+.performanceChartBar[data-zero="true"] {
+  height: 3px !important;
+}
+
+.performanceChartSeason {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.18rem;
+}
+
+.performanceChartSeason strong {
+  overflow-wrap: anywhere;
+  font: 900 clamp(0.58rem, 1.2vw, 0.72rem) / 1.05 "Arial Narrow", Impact, sans-serif;
+}
+
+.performanceChartSeason em {
+  padding: 0.2rem 0.32rem;
+  background: var(--passport-yellow);
+  font-size: 0.48rem;
+  font-style: normal;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.performanceSelectedSeason > header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.performanceSelectedSeason > header p,
+.performanceSelectedSeason > header h3 {
+  margin: 0;
+}
+
+.performanceSelectedSeason > header h3 {
+  margin-top: 0.25rem;
+  font: 900 clamp(1.45rem, 3vw, 2rem) / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.performanceSelectedSeason > header > strong {
+  padding: 0.35rem 0.5rem;
+  background: var(--passport-yellow);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+}
+
+.performanceSeasonSummary {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.9rem;
+  padding: 0.8rem;
+  background: var(--passport-ink);
+  color: #fff;
+}
+
+.performanceSeasonSummary span {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.65rem;
+  font-weight: 750;
+}
+
+.performanceSeasonSummary strong {
+  font-size: 0.85rem;
+}
+
+.performanceSeasonSummary small {
+  color: var(--passport-yellow);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.performanceExplorer .careerGames {
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.performanceExplorer .careerGames h5 {
+  font-size: 0.95rem;
+}
+
+.performanceExplorer .careerGames > header p,
+.performanceExplorer .careerGames > header small,
+.performanceExplorer .careerGames time,
+.performanceExplorer .careerGames li > span,
+.performanceExplorer .careerGamesEmpty {
+  font-size: 0.65rem;
+}
+
+.performanceExplorer .careerGames ol {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.performanceExplorer .careerGames li {
+  padding: 0.45rem 0.5rem;
+}
+
+.performanceExplorer .careerGames li > strong {
+  font-size: 0.85rem;
+}
+
 .careerGames {
   margin-top: clamp(0.8rem, 2cqi, 1rem);
   padding-top: clamp(0.7rem, 1.8cqi, 0.9rem);
@@ -1108,6 +1488,10 @@
     text-align: left;
   }
 
+  .careerExploreButton {
+    font-size: 0.58rem;
+  }
+
   .careerGames > header {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1130,4 +1514,39 @@
   .careerGames li > span {
     white-space: normal;
   }
+}
+
+@container (max-width: 760px) {
+  .performanceExplorer {
+    border-radius: 10px;
+    padding: 0.85rem;
+  }
+
+  .performanceExplorerHeader {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 0.8rem;
+  }
+
+  .performanceExplorerHeader button {
+    width: fit-content;
+  }
+
+  .performanceFilters,
+  .performanceExplorerGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .performanceChart figcaption {
+    align-items: start;
+  }
+
+  .performanceChartColumn {
+    grid-template-rows: 3.75rem 9rem 2.75rem;
+  }
+
+  .performanceChartScale > span:first-child {
+    top: 4rem;
+  }
+
 }
