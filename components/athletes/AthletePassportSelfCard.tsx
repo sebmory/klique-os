@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
+import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
 import type {
   AthletePassportBasketballStats,
+  AthletePassportBadmintonTournament,
   AthletePassportCrmProjectReference,
   AthletePassportPrivateDto,
 } from "@/types/athlete-passport";
@@ -11,6 +13,7 @@ import type {
 type PassportPayload = {
   passport?: AthletePassportPrivateDto | null;
   basketballStats?: AthletePassportBasketballStats[];
+  badmintonTournaments?: AthletePassportBadmintonTournament[];
   projectReference?: AthletePassportCrmProjectReference;
   error?: string;
 };
@@ -22,6 +25,9 @@ export function AthletePassportSelfCard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [basketballStats, setBasketballStats] = useState<AthletePassportBasketballStats[]>([]);
+  const [badmintonTournaments, setBadmintonTournaments] = useState<
+    AthletePassportBadmintonTournament[]
+  >([]);
   const [projectReference, setProjectReference] = useState<AthletePassportCrmProjectReference>({
     objective: "",
     longTerm: "",
@@ -44,6 +50,7 @@ export function AthletePassportSelfCard() {
         if (active) {
           setPassport(payload.passport ?? null);
           setBasketballStats(payload.basketballStats ?? []);
+          setBadmintonTournaments(payload.badmintonTournaments ?? []);
           if (payload.projectReference) setProjectReference(payload.projectReference);
         }
       } catch (loadError) {
@@ -92,7 +99,7 @@ export function AthletePassportSelfCard() {
               <div><dt style={{ color: "#6b7280", fontSize: "0.76rem", fontWeight: 800 }}>Club / équipe</dt><dd style={{ margin: "0.1rem 0 0", color: "#111827" }}>{value(passport.data.clubTeam)}</dd></div>
               <div><dt style={{ color: "#6b7280", fontSize: "0.76rem", fontWeight: 800 }}>Présentation</dt><dd style={{ margin: "0.1rem 0 0", color: "#111827", whiteSpace: "pre-wrap" }}>{value(passport.data.shortPresentation)}</dd></div>
             </dl>
-            {/\bbasket(?:ball)?\b/i.test(passport.data.sport) ? (
+            {/\b(?:basket(?:ball)?|badminton)\b/i.test(passport.data.sport) ? (
               <button
                 type="button"
                 onClick={() => setViewerOpen(true)}
@@ -104,10 +111,18 @@ export function AthletePassportSelfCard() {
           </div>
         </div>
       ) : null}
-      {passport && viewerOpen ? (
+      {passport && viewerOpen && /\bbasket(?:ball)?\b/i.test(passport.data.sport) ? (
         <AthletePassportBasketballPreview
           data={passport.data}
           statistics={basketballStats}
+          crmReference={projectReference}
+          onClose={() => setViewerOpen(false)}
+        />
+      ) : null}
+      {passport && viewerOpen && /\bbadminton\b/i.test(passport.data.sport) ? (
+        <AthletePassportBadmintonPreview
+          data={passport.data}
+          tournaments={badmintonTournaments}
           crmReference={projectReference}
           onClose={() => setViewerOpen(false)}
         />

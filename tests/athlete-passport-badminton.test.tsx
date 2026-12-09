@@ -1,0 +1,126 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
+import {
+  buildAthletePassportBadmintonTournaments,
+} from "@/lib/athlete-passports/badminton";
+import {
+  buildBadmintonPassportPages,
+} from "@/lib/athlete-passports/badminton-passport-export";
+import type {
+  AthletePassportData,
+} from "@/types/athlete-passport";
+import type { SportsWatchCandidate } from "@/types/sports-watch";
+
+const data: AthletePassportData = {
+  athleteName: "Yann Tercier",
+  sport: "Badminton",
+  clubTeam: "BC Yverdon-les-Bains",
+  positionDiscipline: "-",
+  shortPresentation: "",
+  portraitUrl: null,
+  honours: [],
+  gallery: [],
+  sportingProject: {
+    availability: "",
+    soughtProjects: "",
+    education: "",
+    diploma: "",
+    languages: "",
+    source: "",
+    confirmedAt: null,
+  },
+  wingspanCm: null,
+  standingReachCm: null,
+};
+
+const candidate: SportsWatchCandidate = {
+  id: "11111111-1111-4111-8111-111111111111",
+  athleteId: "yann-tercier",
+  athleteName: "Yann Tercier",
+  sourceName: "Swiss Badminton / Tournamentsoftware",
+  sourceUrl: "https://sb.tournamentsoftware.com/player-profile/official",
+  articleUrl: "https://sb.tournamentsoftware.com/sport/draw.aspx?id=official&draw=85",
+  title: "RT - Tournoi d'Yverdon-les-Bains — XD - Serie 2",
+  excerpt: "RT - Tournoi d'Yverdon-les-Bains — XD - Serie 2 (mixte) — Finale. Équipe 1 officielle : Yann Tercier et Sabrina Roth. Équipe 2 officielle : Benjamin Dornois et Marie Roig-Pons. Équipe d’Yann Tercier : Yann Tercier et Sabrina Roth. Partenaire d’Yann Tercier : Sabrina Roth. Adversaires : Benjamin Dornois et Marie Roig-Pons. Équipe gagnante explicite : Yann Tercier et Sabrina Roth. Scores dans l’ordre officiel des équipes : 15-11, 14-16, 15-9. Scores du point de vue de l’équipe d’Yann Tercier : 15-11, 14-16, 15-9.",
+  resultKind: "collective_result",
+  publicationDate: null,
+  eventDateFrom: "2026-12-05",
+  eventDateTo: "2026-12-05",
+  collectedAt: "2026-12-06T10:00:00.000Z",
+  attributionStatus: "matched",
+  attributionEvidence: ["Identifiant officiel 127071."],
+  verificationStatus: "verified",
+  adminStatus: "pending",
+  supersedesCandidateId: null,
+  version: 1,
+};
+
+describe("badminton Player Passport", () => {
+  it("builds career pages from collected matches without claiming complete coverage", () => {
+    const tournaments = buildAthletePassportBadmintonTournaments([candidate]);
+    const pages = buildBadmintonPassportPages({
+      data,
+      tournaments,
+      crmReference: {
+        objective: "",
+        longTerm: "",
+        desiredAreas: "",
+        heightWeight: "",
+        birthDate: "2007-06-28",
+        nationalities: [{ countryCode: "CH", countryName: "Suisse" }],
+      },
+    });
+
+    expect(tournaments).toEqual([
+      expect.objectContaining({
+        title: "RT - Tournoi d'Yverdon-les-Bains",
+        coverage: "collected_matches",
+        coverageNote: expect.stringContaining("parcours complet du tournoi n’est pas attesté"),
+        disciplines: [
+          expect.objectContaining({
+            discipline: "mixte",
+            matches: [
+              expect.objectContaining({
+                partner: "Sabrina Roth",
+                opponents: "Benjamin Dornois et Marie Roig-Pons",
+                athleteScore: "15-11, 14-16, 15-9",
+              }),
+            ],
+          }),
+        ],
+      }),
+    ]);
+    expect(pages.map((page) => page.kind)).toEqual([
+      "profile",
+      "project",
+      "path",
+      "honours",
+      "gallery",
+      "career",
+    ]);
+  });
+
+  it("renders the shared private profile without inventing honours or disciplines", () => {
+    const markup = renderToStaticMarkup(
+      <AthletePassportBadmintonPreview
+        data={data}
+        tournaments={[]}
+        crmReference={{
+          objective: "",
+          longTerm: "",
+          desiredAreas: "",
+          heightWeight: "",
+          birthDate: "2007-06-28",
+          nationalities: [{ countryCode: "CH", countryName: "Suisse" }],
+        }}
+      />,
+    );
+
+    expect(markup).toContain("Passport badminton de Yann Tercier");
+    expect(markup).toContain("Profil badminton");
+    expect(markup).toContain("BC Yverdon-les-Bains");
+    expect(markup).toContain("Suisse");
+    expect(markup).not.toContain("Résultat collectif");
+  });
+});

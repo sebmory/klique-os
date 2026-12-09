@@ -30,6 +30,7 @@ export function AthletePassportSportingProjectEditor({
   crmReference,
   onProjectChange,
   onMeasurementsChange,
+  showBasketballMeasurements = true,
 }: {
   project: AthletePassportSportingProject;
   wingspanCm: number | null;
@@ -39,6 +40,7 @@ export function AthletePassportSportingProjectEditor({
   onMeasurementsChange: (
     measurements: { wingspanCm: number | null; standingReachCm: number | null },
   ) => void;
+  showBasketballMeasurements?: boolean;
 }) {
   const update = (
     field: keyof AthletePassportSportingProject,
@@ -109,7 +111,7 @@ export function AthletePassportSportingProjectEditor({
               </button>
             </div>
           ))}
-          {crmReference.heightWeight ? (
+          {crmReference.heightWeight && showBasketballMeasurements ? (
             <p style={{ margin: 0, color: "#6b7280", fontSize: "0.74rem" }}>
               <strong>Repère taille / poids CRM</strong> · {crmReference.heightWeight}.
               L’envergure et la portée debout restent à mesurer séparément.
@@ -217,48 +219,50 @@ export function AthletePassportSportingProjectEditor({
         />
       </label>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-          gap: "0.7rem",
-        }}
-      >
-        <label style={fieldStyle}>
-          <span>Envergure (cm)</span>
-          <input
-            type="number"
-            min={50}
-            max={400}
-            step={1}
-            value={wingspanCm ?? ""}
-            onChange={(event) =>
-              onMeasurementsChange({
-                wingspanCm: readMeasurement(event.target.value),
-                standingReachCm,
-              })
-            }
-            style={inputStyle}
-          />
-        </label>
-        <label style={fieldStyle}>
-          <span>Portée debout (cm)</span>
-          <input
-            type="number"
-            min={50}
-            max={400}
-            step={1}
-            value={standingReachCm ?? ""}
-            onChange={(event) =>
-              onMeasurementsChange({
-                wingspanCm,
-                standingReachCm: readMeasurement(event.target.value),
-              })
-            }
-            style={inputStyle}
-          />
-        </label>
-      </div>
+      {showBasketballMeasurements ? (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+            gap: "0.7rem",
+          }}
+        >
+          <label style={fieldStyle}>
+            <span>Envergure (cm)</span>
+            <input
+              type="number"
+              min={50}
+              max={400}
+              step={1}
+              value={wingspanCm ?? ""}
+              onChange={(event) =>
+                onMeasurementsChange({
+                  wingspanCm: readMeasurement(event.target.value),
+                  standingReachCm,
+                })
+              }
+              style={inputStyle}
+            />
+          </label>
+          <label style={fieldStyle}>
+            <span>Portée debout (cm)</span>
+            <input
+              type="number"
+              min={50}
+              max={400}
+              step={1}
+              value={standingReachCm ?? ""}
+              onChange={(event) =>
+                onMeasurementsChange({
+                  wingspanCm,
+                  standingReachCm: readMeasurement(event.target.value),
+                })
+              }
+              style={inputStyle}
+            />
+          </label>
+        </div>
+      ) : null}
     </section>
   );
 }

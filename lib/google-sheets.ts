@@ -1428,6 +1428,162 @@ export type PermanentAthleteResolution =
   | { status: "missing_permanent_id" }
   | { status: "duplicate_permanent_id" };
 
+export type PermanentAthleteIdAssignmentPlan = {
+  status: "ready" | "already_assigned";
+  athleteName: string;
+  athleteId: string;
+  sheetRow: number;
+  columnIndex: number;
+};
+
+export class PermanentAthleteIdAssignmentError extends Error {
+  constructor(
+    public readonly code:
+      | "invalid_input"
+      | "athlete_not_found"
+      | "duplicate_athlete_name"
+      | "athlete_id_conflict"
+      | "existing_athlete_id_conflict"
+      | "athlete_id_column_missing"
+      | "write_verification_failed",
+    message: string,
+  ) {
+    super(message);
+    this.name = "PermanentAthleteIdAssignmentError";
+  }
+}
+
+export const planPermanentAthleteIdAssignment = (
+  headers: string[],
+  rows: unknown[][],
+  athleteNameValue: string,
+  athleteIdValue: string,
+): PermanentAthleteIdAssignmentPlan => {
+  const athleteName = String(athleteNameValue ?? "").trim();
+  const athleteId = normalize(athleteIdValue);
+  if (!athleteName || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(athleteId)) {
+    throw new PermanentAthleteIdAssignmentError(
+      "invalid_input",
+      "Le nom exact et un athleteId permanent au format slug sont obligatoires.",
+    );
+  }
+  const column = athleteColumns(headers);
+  if (column.athleteId < 0) {
+    throw new PermanentAthleteIdAssignmentError(
+      "athlete_id_column_missing",
+      "La colonne athleteId permanente est introuvable dans Sheets.",
+    );
+  }
+  const normalizedName = normalize(athleteName);
+  const indexedRows = rows.map((row, index) => ({ row, sheetRow: index + 4 }));
+  const athleteRows = indexedRows.filter(({ row }) =>
+    normalize(row[column.name]) === normalizedName);
+  if (athleteRows.length === 0) {
+    throw new PermanentAthleteIdAssignmentError(
+      "athlete_not_found",
+      `Aucune ligne Sheets ne correspond exactement à ${athleteName}.`,
+    );
+  }
+  if (athleteRows.length > 1) {
+    throw new PermanentAthleteIdAssignmentError(
+      "duplicate_athlete_name",
+      `Plusieurs lignes Sheets correspondent exactement à ${athleteName}.`,
+    );
+  }
+  const target = athleteRows[0];
+  const currentAthleteId = normalize(target.row[column.athleteId]);
+  if (currentAthleteId && currentAthleteId !== athleteId) {
+    throw new PermanentAthleteIdAssignmentError(
+      "existing_athlete_id_conflict",
+      `La ligne de ${athleteName} possède déjà l’athleteId ${currentAthleteId}.`,
+    );
+  }
+  const idOwners = indexedRows.filter(({ row }) =>
+    normalize(row[column.athleteId]) === athleteId);
+  if (idOwners.some(({ sheetRow }) => sheetRow !== target.sheetRow)) {
+    throw new PermanentAthleteIdAssignmentError(
+      "athlete_id_conflict",
+      `L’athleteId ${athleteId} appartient déjà à une autre ligne Sheets.`,
+    );
+  }
+  return {
+    status: currentAthleteId === athleteId ? "already_assigned" : "ready",
+    athleteName,
+    athleteId,
+    sheetRow: target.sheetRow,
+    columnIndex: column.athleteId,
+  };
+};
+
+const sheetColumnLetter = (columnIndex: number): string => {
+  let value = columnIndex + 1;
+  let label = "";
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    label = String.fromCharCode(65 + remainder) + label;
+    value = Math.floor((value - 1) / 26);
+  }
+  return label;
+};
+
+export async function inspectPermanentAthleteIdAssignment(
+  athleteName: string,
+  athleteId: string,
+): Promise<PermanentAthleteIdAssignmentPlan> {
+  const sheets = google.sheets({ version: "v4", auth: getAuth() });
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId: getSpreadsheetId(),
+    range: athleteSheetRange,
+  });
+  const rows = response.data.values ?? [];
+  if (rows.length === 0) {
+    throw new PermanentAthleteIdAssignmentError(
+      "athlete_not_found",
+      "La feuille Athlètes est vide.",
+    );
+  }
+  return planPermanentAthleteIdAssignment(
+    rows[0].map(String),
+    rows.slice(1),
+    athleteName,
+    athleteId,
+  );
+}
+
+export async function assignPermanentAthleteIdInGoogleSheets(
+  athleteName: string,
+  athleteId: string,
+): Promise<
+  Omit<PermanentAthleteIdAssignmentPlan, "status">
+  & { status: "assigned" | "already_assigned" }
+> {
+  const plan = await inspectPermanentAthleteIdAssignment(athleteName, athleteId);
+  if (plan.status === "already_assigned") {
+    return { ...plan, status: "already_assigned" };
+  }
+
+  const sheets = google.sheets({ version: "v4", auth: getAuth() });
+  const range = `'02_Athlètes'!${sheetColumnLetter(plan.columnIndex)}${plan.sheetRow}`;
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: getSpreadsheetId(),
+    range,
+    valueInputOption: "RAW",
+    requestBody: { values: [[plan.athleteId]] },
+  });
+  const verification = await sheets.spreadsheets.values.get({
+    spreadsheetId: getSpreadsheetId(),
+    range,
+  });
+  const writtenValue = normalize(verification.data.values?.[0]?.[0]);
+  if (writtenValue !== plan.athleteId) {
+    throw new PermanentAthleteIdAssignmentError(
+      "write_verification_failed",
+      "La cellule athleteId écrite n’a pas pu être revérifiée.",
+    );
+  }
+  return { ...plan, status: "assigned" };
+}
+
 export async function resolvePermanentAthleteFromGoogleSheets(
   requestedAthleteId: string,
 ): Promise<PermanentAthleteResolution> {

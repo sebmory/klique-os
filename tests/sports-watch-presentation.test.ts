@@ -180,6 +180,35 @@ const fribourgMatches = (): SportsWatchCandidate[] => {
 };
 
 describe("sports watch tournament presentation", () => {
+  it("groups suffixed Swiss Badminton tableaux and retains explicit rankings only", () => {
+    const yann = candidate(
+      "yann-mixte",
+      "RT - Tournoi d'Yverdon-les-Bains — XD - Serie 2",
+      "RT - Tournoi d'Yverdon-les-Bains — XD - Serie 2 (mixte) — Finale. Équipe 1 officielle : Yann Tercier et Sabrina Roth. Équipe 2 officielle : Benjamin Dornois et Marie Roig-Pons. Équipe d’Yann Tercier : Yann Tercier et Sabrina Roth. Partenaire d’Yann Tercier : Sabrina Roth. Adversaires : Benjamin Dornois et Marie Roig-Pons. Équipe gagnante explicite : Yann Tercier et Sabrina Roth. Scores dans l’ordre officiel des équipes : 15-11, 14-16, 15-9. Scores du point de vue de l’équipe d’Yann Tercier : 15-11, 14-16, 15-9. Classement final explicitement indiqué : 1.",
+      85,
+      "2026-12-05",
+      {
+        athleteId: "yann-tercier",
+        athleteName: "Yann Tercier",
+        resultKind: "collective_result",
+      },
+    );
+
+    const groups = buildSportsWatchTournamentGroups([yann]);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].unstructuredCount).toBe(0);
+    expect(groups[0].disciplines[0]).toMatchObject({
+      discipline: "mixte",
+      matches: [
+        expect.objectContaining({
+          partner: "Sabrina Roth",
+          explicitRanking: 1,
+        }),
+      ],
+    });
+  });
+
   it("groups 12 matches by athlete and tournament edition with faithful summaries", () => {
     const groups = buildSportsWatchTournamentGroups(twelveMatches());
 

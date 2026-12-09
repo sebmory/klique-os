@@ -1,4 +1,5 @@
 import type { SportsWatchCandidate } from "@/types/sports-watch";
+import { parseSportsWatchPresentedMatch } from "@/lib/sports-watch/presentation";
 
 export type SportsWatchEditorialStat = {
   label: string;
@@ -205,6 +206,30 @@ export const buildSportsWatchEditorialPresentation = (
       secondaryStats: [],
       participationNote: null,
       outcome: "neutral",
+    };
+  }
+  const badmintonMatch = parseSportsWatchPresentedMatch(candidate, true);
+  if (
+    candidate.resultKind === "collective_result"
+    && badmintonMatch
+    && badmintonMatch.discipline !== "simple"
+    && badmintonMatch.partner
+  ) {
+    return {
+      headline: badmintonMatch.discipline === "mixte" ? "Match de mixte" : "Match de double",
+      supportingLine: `${badmintonMatch.outcomeLabel} avec ${badmintonMatch.partner}`,
+      collectiveLine: null,
+      contextLabel: badmintonMatch.round,
+      secondaryStats: [
+        { label: "Adversaires", value: badmintonMatch.opponents },
+        { label: "Manches", value: badmintonMatch.athleteScore },
+      ],
+      participationNote: null,
+      outcome: badmintonMatch.outcome === "victory"
+        ? "victory"
+        : badmintonMatch.outcome === "defeat"
+          ? "defeat"
+          : "neutral",
     };
   }
   if (candidate.resultKind === "collective_result") {

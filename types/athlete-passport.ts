@@ -103,6 +103,42 @@ export type AthletePassportPrivateDto = Pick<
   "id" | "status" | "visibility" | "data" | "version" | "createdAt" | "updatedAt"
 >;
 
+export type AthletePassportBadmintonDiscipline = "simple" | "double" | "mixte";
+
+export type AthletePassportBadmintonMatch = {
+  id: string;
+  discipline: AthletePassportBadmintonDiscipline;
+  eventDate: string | null;
+  tableau: string;
+  round: string | null;
+  partner: string | null;
+  opponents: string;
+  outcome: "victory" | "defeat" | "forfeit" | "retirement" | "unknown";
+  outcomeLabel: string;
+  athleteScore: string;
+  explicitRanking: number | null;
+  verificationStatus: "verified" | "unverified" | "disputed";
+  sourceUrl: string;
+};
+
+export type AthletePassportBadmintonDisciplineGroup = {
+  discipline: AthletePassportBadmintonDiscipline;
+  matches: AthletePassportBadmintonMatch[];
+};
+
+export type AthletePassportBadmintonTournament = {
+  id: string;
+  title: string;
+  eventDateFrom: string | null;
+  eventDateTo: string | null;
+  sourceName: string;
+  sourceUrl: string;
+  coverage: "collected_matches";
+  coverageNote: string;
+  unstructuredResultCount: number;
+  disciplines: AthletePassportBadmintonDisciplineGroup[];
+};
+
 export type AthletePassportBasketballStatKey =
   | "gamesPlayed"
   | "minutesPerGame"

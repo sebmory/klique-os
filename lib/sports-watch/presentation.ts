@@ -18,6 +18,7 @@ export type SportsWatchPresentedMatch = {
   outcome: SportsWatchOutcome;
   outcomeLabel: string;
   athleteScore: string;
+  explicitRanking: number | null;
 };
 
 export type SportsWatchDisciplineGroup = {
@@ -71,19 +72,19 @@ const structuredMatchHeader =
 
 const disciplineFromEventCode = (eventCode: string): SportsWatchDiscipline | null => {
   if (
-    /^(?:SM|SD|HE|DE|MS|WS|SH|SF)\d*$/i.test(eventCode)
+    /^(?:SM|SD|HE|DE|MS|WS|SH|SF)\d*(?:\s*-\s*.+)?$/i.test(eventCode)
     || /^Simple (?:Hommes|Dames) \d+$/.test(eventCode)
   ) {
     return "simple";
   }
   if (
-    /^(?:DX|MX|XD)\d*$/i.test(eventCode)
+    /^(?:DX|MX|XD)\d*(?:\s*-\s*.+)?$/i.test(eventCode)
     || /^(?:Double Mixte|Mixte) \d+$/.test(eventCode)
   ) {
     return "mixte";
   }
   if (
-    /^(?:DM|DD|HD|MD|WD|DH|DF)\d*$/i.test(eventCode)
+    /^(?:DM|DD|HD|MD|WD|DH|DF)\d*(?:\s*-\s*.+)?$/i.test(eventCode)
     || /^Double (?:Hommes|Dames) \d+$/.test(eventCode)
   ) {
     return "double";
@@ -160,7 +161,7 @@ const readOutcome = (
   return { outcome: "unknown", label: "Résultat non standard" };
 };
 
-const parseStructuredCandidate = (
+export const parseSportsWatchPresentedMatch = (
   candidate: SportsWatchCandidate,
   countedInSummary: boolean,
 ): SportsWatchPresentedMatch | null => {
@@ -175,10 +176,19 @@ const parseStructuredCandidate = (
 
   if (discipline === "simple") {
     const pattern =
-      /^Ordre officiel : (.+?) puis (.+?)\. Vainqueur explicite : (.+?)\. Scores dans l’ordre officiel : (.+?)\. Score du point de vue d’(.+?) : (.+?)\.(?: Classement final explicitement indiqué : .+?\.)?$/;
+      /^Ordre officiel : (.+?) puis (.+?)\. Vainqueur explicite : (.+?)\. Scores dans l’ordre officiel : (.+?)\. Score du point de vue d’(.+?) : (.+?)\.(?: Classement final explicitement indiqué : (\d+)\.)?$/;
     const match = body.match(pattern);
     if (!match) return null;
-    const [, firstPlayer, secondPlayer, winner, , excerptAthleteName, athleteScore] = match;
+    const [
+      ,
+      firstPlayer,
+      secondPlayer,
+      winner,
+      ,
+      excerptAthleteName,
+      athleteScore,
+      explicitRanking,
+    ] = match;
     if (!sameIdentityLabel(excerptAthleteName, candidate.athleteName)) return null;
     const athleteIsFirst = sameIdentityLabel(candidate.athleteName, firstPlayer);
     const athleteIsSecond = sameIdentityLabel(candidate.athleteName, secondPlayer);
@@ -202,11 +212,12 @@ const parseStructuredCandidate = (
       outcome: result.outcome,
       outcomeLabel: result.label,
       athleteScore,
+      explicitRanking: explicitRanking ? Number(explicitRanking) : null,
     };
   }
 
   const pattern =
-    /^Équipe 1 officielle : (.+?)\. Équipe 2 officielle : (.+?)\. Équipe d’(.+?) : (.+?)\. Partenaire d’(.+?) : (.+?)\. Adversaires : (.+?)\. Équipe gagnante explicite : (.+?)\. Scores dans l’ordre officiel des équipes : (.+?)\. Scores du point de vue de l’équipe d’(.+?) : (.+?)\.(?: Classement final explicitement indiqué : .+?\.)?$/;
+    /^Équipe 1 officielle : (.+?)\. Équipe 2 officielle : (.+?)\. Équipe d’(.+?) : (.+?)\. Partenaire d’(.+?) : (.+?)\. Adversaires : (.+?)\. Équipe gagnante explicite : (.+?)\. Scores dans l’ordre officiel des équipes : (.+?)\. Scores du point de vue de l’équipe d’(.+?) : (.+?)\.(?: Classement final explicitement indiqué : (\d+)\.)?$/;
   const match = body.match(pattern);
   if (!match) return null;
   const [
@@ -222,6 +233,7 @@ const parseStructuredCandidate = (
     ,
     scoreAthleteName,
     athleteScore,
+    explicitRanking,
   ] = match;
   if (
     !sameIdentityLabel(teamAthleteName, candidate.athleteName)
@@ -258,6 +270,7 @@ const parseStructuredCandidate = (
     outcome: result.outcome,
     outcomeLabel: result.label,
     athleteScore,
+    explicitRanking: explicitRanking ? Number(explicitRanking) : null,
   };
 };
 
@@ -302,7 +315,7 @@ export const buildSportsWatchTournamentGroups = (
     const current = grouped.get(key) ?? { candidates: [], parsed: [] };
     const countedInSummary = !supersededIds.has(candidate.id);
     current.candidates.push(candidate);
-    current.parsed.push(parseStructuredCandidate(candidate, countedInSummary));
+    current.parsed.push(parseSportsWatchPresentedMatch(candidate, countedInSummary));
     grouped.set(key, current);
   }
 
@@ -445,7 +458,7 @@ export const buildSportsWatchAthleteGroups = (
 export const sportsWatchPresentationTestUtils = {
   disciplineFromEventCode,
   normalizeIdentityLabel,
-  parseStructuredCandidate,
+  parseStructuredCandidate: parseSportsWatchPresentedMatch,
   readCandidateTitle,
   translateRound,
 };

@@ -138,6 +138,23 @@ describe("sports watch editorial presentation", () => {
     );
   });
 
+  it("labels an established Swiss Badminton doubles participation precisely", () => {
+    const presentation = buildSportsWatchEditorialPresentation(candidate({
+      athleteId: "yann-tercier",
+      athleteName: "Yann Tercier",
+      sourceName: "Swiss Badminton / Tournamentsoftware",
+      sourceUrl: "https://sb.tournamentsoftware.com/player-profile/official",
+      articleUrl: "https://sb.tournamentsoftware.com/sport/draw.aspx?id=official&draw=85",
+      title: "RT - Tournoi d'Yverdon-les-Bains — XD - Serie 2",
+      excerpt: "RT - Tournoi d'Yverdon-les-Bains — XD - Serie 2 (mixte) — Finale. Équipe 1 officielle : Yann Tercier et Sabrina Roth. Équipe 2 officielle : Benjamin Dornois et Marie Roig-Pons. Équipe d’Yann Tercier : Yann Tercier et Sabrina Roth. Partenaire d’Yann Tercier : Sabrina Roth. Adversaires : Benjamin Dornois et Marie Roig-Pons. Équipe gagnante explicite : Yann Tercier et Sabrina Roth. Scores dans l’ordre officiel des équipes : 15-11, 14-16, 15-9. Scores du point de vue de l’équipe d’Yann Tercier : 15-11, 14-16, 15-9.",
+      resultKind: "collective_result",
+    }));
+
+    expect(presentation.headline).toBe("Match de mixte");
+    expect(presentation.supportingLine).toBe("Victoire avec Sabrina Roth");
+    expect(presentation.participationNote).toBeNull();
+  });
+
   it("uses a neutral label for an unparsed manual import", () => {
     const presentation = buildSportsWatchEditorialPresentation(candidate({
       sourceName: "Document privé",

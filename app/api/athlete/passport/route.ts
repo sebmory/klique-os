@@ -8,10 +8,12 @@ import {
   toAthletePassportPrivateDto,
 } from "@/lib/athlete-passports/repository";
 import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
+import { loadAthletePassportBadmintonTournaments } from "@/lib/athlete-passports/badminton";
 import { parseConfirmedNationalities } from "@/lib/athlete-passports/nationalities";
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
 import type {
   AthletePassportBasketballStats,
+  AthletePassportBadmintonTournament,
   AthletePassportRecord,
 } from "@/types/athlete-passport";
 
@@ -33,6 +35,10 @@ type HandlerDependencies = {
     workspaceId: string,
     athleteId: string,
   ) => Promise<AthletePassportBasketballStats[]>;
+  getBadmintonTournaments?: (
+    workspaceId: string,
+    athleteId: string,
+  ) => Promise<AthletePassportBadmintonTournament[]>;
 };
 
 const defaultDependencies: HandlerDependencies = {
@@ -43,10 +49,14 @@ const defaultDependencies: HandlerDependencies = {
   requireEligibleAthlete: requireEligiblePassportAthlete,
   getPassport: AthletePassportRepository.get,
   getBasketballStats: AthletePassportBasketballStatsRepository.list,
+  getBadmintonTournaments: loadAthletePassportBadmintonTournaments,
 };
 
 const isBasketballPassport = (passport: AthletePassportRecord | null): boolean =>
   Boolean(passport && /\bbasket(?:ball)?\b/i.test(passport.data.sport));
+
+const isBadmintonPassport = (passport: AthletePassportRecord | null): boolean =>
+  Boolean(passport && /\bbadminton\b/i.test(passport.data.sport));
 
 export const createAthletePassportHandlers = (
   dependencies: HandlerDependencies = defaultDependencies,
@@ -68,10 +78,15 @@ export const createAthletePassportHandlers = (
       const basketballStats = isBasketballPassport(passport)
         ? await dependencies.getBasketballStats(workspaceId, eligible.athleteId)
         : [];
+      const badmintonTournaments = isBadmintonPassport(passport)
+        ? await (dependencies.getBadmintonTournaments
+          ?? defaultDependencies.getBadmintonTournaments!)(workspaceId, eligible.athleteId)
+        : [];
       return athletePassportPrivateJson({
         ok: true,
         passport: passport ? toAthletePassportPrivateDto(passport) : null,
         basketballStats,
+        badmintonTournaments,
         projectReference: {
           objective: String(eligible.athlete.objective ?? "").trim(),
           longTerm: String(eligible.athlete.longTerm ?? "").trim(),

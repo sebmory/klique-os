@@ -443,6 +443,52 @@ describe("Athlete Passport private routes", () => {
     });
   });
 
+  it("returns collected badminton tournaments only for the athlete Passport in session", async () => {
+    const badmintonPassport: AthletePassportRecord = {
+      ...passport,
+      data: {
+        ...passport.data,
+        sport: "Badminton",
+        clubTeam: "BC Yverdon-les-Bains",
+        positionDiscipline: "-",
+      },
+    };
+    const badmintonTournaments = [{
+      id: "tournament-1",
+      title: "Tournoi officiel",
+      eventDateFrom: "2026-12-05",
+      eventDateTo: "2026-12-05",
+      sourceName: "Swiss Badminton / Tournamentsoftware",
+      sourceUrl: "https://sb.tournamentsoftware.com/player-profile/official",
+      coverage: "collected_matches" as const,
+      coverageNote: "Matchs collectés uniquement ; le parcours complet du tournoi n’est pas attesté.",
+      unstructuredResultCount: 0,
+      disciplines: [],
+    }];
+    const getBadmintonTournaments = vi.fn().mockResolvedValue(badmintonTournaments);
+    const handlers = createAthletePassportHandlers({
+      getAccess: vi.fn().mockResolvedValue({
+        role: "athlete",
+        status: "active",
+        workspaceId: "workspace-session",
+        athleteId: "athlete-session",
+      }),
+      requireEligibleAthlete: vi.fn().mockResolvedValue(eligible),
+      getPassport: vi.fn().mockResolvedValue(badmintonPassport),
+      getBasketballStats: vi.fn(),
+      getBadmintonTournaments,
+    });
+
+    const response = await handlers.GET(new Request("http://localhost/api/athlete/passport"));
+
+    expect(response.status).toBe(200);
+    expect(getBadmintonTournaments).toHaveBeenCalledWith(
+      "workspace-session",
+      "athlete-session",
+    );
+    expect(await response.json()).toMatchObject({ badmintonTournaments });
+  });
+
   it("refuses partner access before reading any Passport", async () => {
     const getPassport = vi.fn();
     const response = await createAthletePassportHandlers({
