@@ -84,6 +84,10 @@ describe("Basketball Passport exports", () => {
         desiredAreas: "",
         heightWeight: "178 cm / 68 kg",
         birthDate: "2008-03-13",
+        nationalities: [
+          { countryCode: "CH", countryName: "Suisse" },
+          { countryCode: "MU", countryName: "Maurice" },
+        ],
       },
       exportedAt: new Date("2026-12-08T10:00:00.000Z"),
     });
@@ -100,6 +104,7 @@ describe("Basketball Passport exports", () => {
     });
     expect(serialized).toContain("Photographe Exemple");
     expect(serialized).toContain("https://assets.example.test/gallery.jpg");
+    expect(serialized).toContain('"countryName":"Maurice"');
     expect(serialized).not.toContain("SOURCE INTERNE ADMIN À EXCLURE");
     expect(serialized).not.toContain("AUTRE SOURCE INTERNE À EXCLURE");
   });
@@ -143,18 +148,28 @@ describe("Basketball Passport exports", () => {
         birthDate: "",
       },
     });
+    const pathPages = pages.filter((page) => page.kind === "career-path");
     const careerPages = pages.filter((page) => page.kind === "career");
 
+    expect(pathPages).toHaveLength(1);
+    expect(pathPages[0]).toMatchObject({
+      sourcePageIndex: 0,
+      stages: [{
+        team: "KLIQUE BC",
+        seasonLabel: "2026–2027",
+        competitions: ["Coupe Suisse", "NLB Women", "SB League Women"],
+      }],
+    });
     expect(careerPages).toHaveLength(2);
     expect(careerPages[0]).toMatchObject({
-      sourcePageIndex: 0,
+      sourcePageIndex: 1,
       summaries: [
         { competition: "SB League Women" },
         { competition: "NLB Women" },
       ],
     });
     expect(careerPages[1]).toMatchObject({
-      sourcePageIndex: 1,
+      sourcePageIndex: 2,
       continuation: true,
       summaries: [{ competition: "Coupe Suisse" }],
     });

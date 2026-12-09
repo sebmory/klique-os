@@ -58,6 +58,7 @@ const eligible = {
     desiredAreas: "Projet universitaire",
     heightWeight: "178 cm / 68 kg",
     birthDate: "2008-03-13",
+    nationality: "Suisse / Mauricienne",
     profilePortraitUrl: "https://example.test/portrait.jpg",
     adhesionDate: "2026-01-01",
     palmares: "",
@@ -218,6 +219,10 @@ describe("Athlete Passport private routes", () => {
       desiredAreas: "Projet universitaire",
       heightWeight: "178 cm / 68 kg",
       birthDate: "2008-03-13",
+      nationalities: [
+        { countryCode: "CH", countryName: "Suisse" },
+        { countryCode: "MU", countryName: "Maurice" },
+      ],
     });
     expect(body.prefill.sportingProject).toEqual({
       availability: "",
@@ -430,6 +435,10 @@ describe("Athlete Passport private routes", () => {
         desiredAreas: "Projet universitaire",
         heightWeight: "178 cm / 68 kg",
         birthDate: "2008-03-13",
+        nationalities: [
+          { countryCode: "CH", countryName: "Suisse" },
+          { countryCode: "MU", countryName: "Maurice" },
+        ],
       },
     });
   });

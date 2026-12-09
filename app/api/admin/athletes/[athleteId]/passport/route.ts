@@ -16,6 +16,7 @@ import {
   type SaveAthletePassportResult,
 } from "@/lib/athlete-passports/repository";
 import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
+import { parseConfirmedNationalities } from "@/lib/athlete-passports/nationalities";
 import { AthletePassportVisualsRepository } from "@/lib/athlete-passports/visuals";
 import {
   AthletePassportValidationError,
@@ -159,6 +160,7 @@ const buildCrmProjectReference = (
   desiredAreas: String(eligible.athlete.desiredAreas ?? "").trim(),
   heightWeight: String(eligible.athlete.heightWeight ?? "").trim(),
   birthDate: String(eligible.athlete.birthDate ?? "").trim(),
+  nationalities: parseConfirmedNationalities(eligible.athlete.nationality),
 });
 
 const toExistingDistinction = (

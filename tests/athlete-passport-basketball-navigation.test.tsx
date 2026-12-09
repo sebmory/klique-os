@@ -222,7 +222,7 @@ describe("basketball Passport competition navigation", () => {
           data={data}
           statistics={statistics}
           initialSection="career"
-          initialPage={2}
+          initialPage={3}
         />,
       );
     });
@@ -244,11 +244,11 @@ describe("basketball Passport competition navigation", () => {
     expect(sheet?.textContent).toContain("NLB Women");
     expect(sheet?.textContent).toContain("11,6");
     expect(sheet?.textContent).toContain("5");
-    expect((
-      container.querySelector('button[aria-label="Page précédente"]') as HTMLButtonElement
-    ).disabled).toBe(true);
     expect(container.querySelector(
-      'button[aria-label="Page suivante : 2025–2026"]',
+      'button[aria-label="Page précédente : Parcours"]',
+    )).not.toBeNull();
+    expect(container.querySelector(
+      'button[aria-label="Page suivante : LNA · 2025–2026"]',
     )).not.toBeNull();
 
     const lnbExplorer = container.querySelector(

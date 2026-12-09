@@ -56,12 +56,18 @@ export type AthletePassportSportingProject = {
   confirmedAt: string | null;
 };
 
+export type AthletePassportNationality = {
+  countryCode: string | null;
+  countryName: string;
+};
+
 export type AthletePassportCrmProjectReference = {
   objective: string;
   longTerm: string;
   desiredAreas: string;
   heightWeight: string;
   birthDate: string;
+  nationalities?: AthletePassportNationality[];
 };
 
 export type AthletePassportData = {
@@ -163,6 +169,7 @@ export type AthletePassportBasketballStats = {
   officialSeasonId?: string;
   officialLeagueId?: string;
   officialTeamId?: string;
+  sourceCoverage?: AthletePassportBasketballHistoricalCoverage;
   coverage: "official_season" | "documented_matches";
   coverageLabel: string;
   summary: string;

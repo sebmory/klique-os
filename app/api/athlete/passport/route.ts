@@ -8,6 +8,7 @@ import {
   toAthletePassportPrivateDto,
 } from "@/lib/athlete-passports/repository";
 import { AthletePassportBasketballStatsRepository } from "@/lib/athlete-passports/basketball-stats";
+import { parseConfirmedNationalities } from "@/lib/athlete-passports/nationalities";
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
 import type {
   AthletePassportBasketballStats,
@@ -77,6 +78,7 @@ export const createAthletePassportHandlers = (
           desiredAreas: String(eligible.athlete.desiredAreas ?? "").trim(),
           heightWeight: String(eligible.athlete.heightWeight ?? "").trim(),
           birthDate: String(eligible.athlete.birthDate ?? "").trim(),
+          nationalities: parseConfirmedNationalities(eligible.athlete.nationality),
         },
       });
     } catch (error) {

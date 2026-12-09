@@ -16,6 +16,10 @@ import {
   parseVerifiedBasketballPerformance,
   type VerifiedBasketballPerformance,
 } from "@/lib/athlete-passports/basketball-stats";
+import {
+  nationalityFlagSvg,
+  parseConfirmedNationalities,
+} from "@/lib/athlete-passports/nationalities";
 import type {
   AthletePassportBasketballStats,
   AthletePassportData,
@@ -44,6 +48,15 @@ const savedBasketballPassport: AthletePassportData = {
 };
 
 describe("basketball Passport seasons", () => {
+  it("normalizes multiple confirmed nationalities and exposes vector flags", () => {
+    expect(parseConfirmedNationalities("Suisse / Mauricienne / Suisse")).toEqual([
+      { countryCode: "CH", countryName: "Suisse" },
+      { countryCode: "MU", countryName: "Maurice" },
+    ]);
+    expect(nationalityFlagSvg("MU")).toContain("<svg");
+    expect(nationalityFlagSvg(null)).toBeNull();
+  });
+
   it("orders established games and keeps ties, zero and missing points distinct", () => {
     const summary: AthletePassportBasketballStats = {
       season: "2026/2027",
@@ -602,17 +615,35 @@ describe("Athlete Passport basketball preview", () => {
 
   it("renders generic Passport data and hides statistics when none are reliable", () => {
     const withoutStatistics = renderToStaticMarkup(
-      <AthletePassportBasketballPreview data={savedBasketballPassport} statistics={[]} />,
+      <AthletePassportBasketballPreview
+        data={savedBasketballPassport}
+        statistics={[]}
+        crmReference={{
+          objective: "",
+          longTerm: "",
+          desiredAreas: "",
+          heightWeight: "",
+          birthDate: "",
+          nationalities: [
+            { countryCode: "CH", countryName: "Suisse" },
+            { countryCode: "MU", countryName: "Maurice" },
+          ],
+        }}
+      />,
     );
     expect(withoutStatistics).toContain("Alex Exemple");
     expect(withoutStatistics).toContain("KLIQUE BC");
     expect(withoutStatistics).toContain("Postes 3 · 4 · 5");
+    expect(withoutStatistics).toContain("Nationalités confirmées");
+    expect(withoutStatistics).toContain("Maurice");
+    expect(withoutStatistics).toContain("<svg");
     expect(withoutStatistics).not.toContain("Stats clés");
 
     const withStatistics = renderToStaticMarkup(
       <AthletePassportBasketballPreview
         data={savedBasketballPassport}
         initialSection="career"
+        initialPage={1}
         statistics={[{
           season: "2026-2027",
           club: "KLIQUE BC",
@@ -669,6 +700,7 @@ describe("Athlete Passport basketball preview", () => {
       <AthletePassportBasketballPreview
         data={savedBasketballPassport}
         initialSection="career"
+        initialPage={1}
         statistics={[{
           season: "2026-2027",
           club: "Nyon Basket Féminin",
@@ -705,5 +737,60 @@ describe("Athlete Passport basketball preview", () => {
     expect(markup).toContain(">Rebonds</dt>");
     expect(markup).not.toContain("Points / match");
     expect(markup).not.toContain("Matchs de la saison");
+  });
+
+  it("starts Career with a documented path and discloses partial coverage", () => {
+    const markup = renderToStaticMarkup(
+      <AthletePassportBasketballPreview
+        data={savedBasketballPassport}
+        initialSection="career"
+        statistics={[{
+          season: "2025-2026",
+          club: "KLIQUE BC U18",
+          competition: "U18M CSJC",
+          sourceCoverage: "verified",
+          coverage: "official_season",
+          coverageLabel: "8 matchs officiels",
+          summary: "",
+          stats: [],
+          career: {
+            games: 8,
+            minutes: null,
+            points: null,
+            rebounds: null,
+            assists: null,
+            steals: null,
+            blocks: null,
+            fieldGoals: null,
+          },
+        }, {
+          season: "2026-2027",
+          club: "KLIQUE BC U18",
+          competition: "Coupe Suisse U18",
+          sourceCoverage: "partial",
+          coverage: "official_season",
+          coverageLabel: "couverture officielle partielle",
+          summary: "",
+          stats: [],
+          career: {
+            games: 1,
+            minutes: null,
+            points: null,
+            rebounds: null,
+            assists: null,
+            steals: null,
+            blocks: null,
+            fieldGoals: null,
+          },
+        }]}
+      />,
+    );
+
+    expect(markup).toContain(">Parcours<");
+    expect(markup).toContain("2025–2027");
+    expect(markup).toContain("KLIQUE BC U18");
+    expect(markup).toContain("U18M CSJC · Coupe Suisse U18");
+    expect(markup).toContain("Historique documenté, non exhaustif");
+    expect(markup).toContain("Ouvrir le bilan détaillé");
   });
 });

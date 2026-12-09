@@ -250,6 +250,7 @@ export const mapOfficialBasketballStats = (
     officialSeasonId: summary.seasonId,
     officialLeagueId: summary.leagueId,
     officialTeamId: summary.teamId,
+    sourceCoverage: summary.sourceCoverage,
     coverage: "official_season",
     coverageLabel,
     summary: pointsPerGame === null

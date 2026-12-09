@@ -4,7 +4,14 @@ import type {
   AthletePassportData,
   AthletePassportGalleryItem,
   AthletePassportHonour,
+  AthletePassportNationality,
 } from "@/types/athlete-passport";
+import {
+  buildBasketballCareerPath,
+  paginateBasketballCareerPath,
+  type BasketballCareerPathStage,
+} from "@/lib/athlete-passports/basketball-career-path";
+import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 
 export type BasketballPassportExportSection = "profile" | "career" | "honours" | "gallery";
 
@@ -51,6 +58,7 @@ export type BasketballPassportExportPage = ExportPageBase & (
       confirmedTeam: string;
       confirmedCompetition: string;
       portraitUrl: string | null;
+      nationalities: AthletePassportNationality[];
       presentationLines: string[];
       measurements: ExportDetail[];
     }
@@ -63,6 +71,12 @@ export type BasketballPassportExportPage = ExportPageBase & (
       kind: "project";
       titleLines: string[];
       details: ExportDetail[];
+    }
+  | {
+      kind: "career-path";
+      continuation: boolean;
+      stages: BasketballCareerPathStage[];
+      hasPartialCoverage: boolean;
     }
   | {
       kind: "career";
@@ -383,6 +397,7 @@ export const buildBasketballPassportExportPages = ({
     confirmedTeam: latestStatistics?.club.trim() ?? "",
     confirmedCompetition: latestStatistics?.competition.trim() ?? "",
     portraitUrl: data.portraitUrl,
+    nationalities: crmReference.nationalities ?? [],
     presentationLines: mainPresentation,
     measurements,
   });
@@ -423,11 +438,25 @@ export const buildBasketballPassportExportPages = ({
     }
   }
 
-  for (const [sourcePageIndex, page] of paginateCareer(statistics).entries()) {
+  const careerPathPages = paginateBasketballCareerPath(buildBasketballCareerPath(statistics));
+  const hasPartialCareerCoverage = statistics.some((summary) => (
+    summary.sourceCoverage === "partial" || summary.sourceCoverage === "unverified"
+  ));
+  for (const [sourcePageIndex, page] of careerPathPages.entries()) {
+    pages.push({
+      kind: "career-path",
+      section: "career",
+      sourcePageIndex,
+      exportedAtLabel,
+      hasPartialCoverage: hasPartialCareerCoverage,
+      ...page,
+    });
+  }
+  for (const [pageIndex, page] of paginateCareer(statistics).entries()) {
     pages.push({
       kind: "career",
       section: "career",
-      sourcePageIndex,
+      sourcePageIndex: careerPathPages.length + pageIndex,
       exportedAtLabel,
       ...page,
     });
@@ -507,6 +536,15 @@ const loadImage = async (url: string): Promise<ImageBitmap> => {
     throw new Error("Une photo du Passport ne peut pas être intégrée à l’export.");
   }
 };
+
+const loadSvgImage = async (svg: string): Promise<HTMLImageElement> => new Promise(
+  (resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Un drapeau ne peut pas être intégré à l’export."));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  },
+);
 
 const drawCoverImage = (
   context: CanvasRenderingContext2D,
@@ -634,6 +672,39 @@ const renderExportPage = async (
   const drawLabel = (label: string, x: number, y: number) => {
     drawText(label.toUpperCase(), x, y, 18, { bold: true, color: "#68645b" });
   };
+  const drawNationalities = async (
+    nationalities: AthletePassportNationality[],
+    x: number,
+    y: number,
+    maxWidth: number,
+  ): Promise<number> => {
+    let cursorX = x;
+    let cursorY = y;
+    for (const nationality of nationalities) {
+      setFont(18, true);
+      const textWidth = context.measureText(nationality.countryName).width;
+      const flagSvg = nationalityFlagSvg(nationality.countryCode);
+      const flagWidth = flagSvg ? 34 : 0;
+      const chipWidth = 22 + flagWidth + (flagSvg ? 10 : 0) + textWidth;
+      if (cursorX > x && cursorX + chipWidth > x + maxWidth) {
+        cursorX = x;
+        cursorY += 38;
+      }
+      context.fillStyle = "rgba(17, 16, 13, 0.72)";
+      context.beginPath();
+      context.roundRect(cursorX, cursorY - 24, chipWidth, 32, 16);
+      context.fill();
+      let textX = cursorX + 11;
+      if (flagSvg) {
+        const flag = await loadSvgImage(flagSvg);
+        context.drawImage(flag, textX, cursorY - 19, flagWidth, 23);
+        textX += flagWidth + 10;
+      }
+      drawText(nationality.countryName, textX, cursorY, 18, { bold: true, color: "#ffffff" });
+      cursorX += chipWidth + 10;
+    }
+    return cursorY;
+  };
 
   context.fillStyle = "#f3efe3";
   context.fillRect(0, 0, pageWidth, pageHeight);
@@ -680,10 +751,17 @@ const renderExportPage = async (
     gradient.addColorStop(1, "rgba(17, 16, 13, 0.92)");
     context.fillStyle = gradient;
     context.fillRect(imageX, imageY + 300, imageWidth, 350);
-    drawText("PROFIL BASKET", 95, 605, 19, { bold: true, color: "#f2d13d" });
-    drawText(page.athleteName.toUpperCase(), 95, 685, 64, { bold: true, color: "#ffffff" });
-    drawText(page.facts, 95, 732, 30, { bold: true, color: "#ffffff" });
-    drawText(page.clubTeam.toUpperCase(), 95, 770, 22, { bold: true, color: "#ffffff" });
+    context.fillStyle = "#f2d13d";
+    context.fillRect(95, 574, 178, 38);
+    drawText("PROFIL BASKET", 107, 600, 19, { bold: true, color: "#11100d" });
+    drawText(page.athleteName.toUpperCase(), 95, 670, 64, { bold: true, color: "#ffffff" });
+    const nationalityY = await drawNationalities(page.nationalities, 95, 708, 1010);
+    const factsY = page.nationalities.length > 0 ? nationalityY + 40 : 722;
+    drawText(page.facts, 95, factsY, 27, { bold: true, color: "#ffffff" });
+    drawText(page.clubTeam.toUpperCase(), 95, Math.min(780, factsY + 38), 20, {
+      bold: true,
+      color: "#ffffff",
+    });
     let y = 845;
     y = drawLines(page.presentationLines, 70, y, 24, 34, { color: "#11100d" }) + 16;
     if (page.confirmedTeam && page.confirmedTeam !== page.clubTeam) {
@@ -715,6 +793,52 @@ const renderExportPage = async (
       context.fillRect(60, y - 28, 8, blockHeight);
       drawLabel(detail.label, 90, y);
       y = drawLines(detail.lines, 90, y + 42, 25, 38) + 30;
+    }
+  } else if (page.kind === "career-path") {
+    drawText(page.continuation ? "PARCOURS · SUITE" : "PARCOURS", 60, 185, 64, { bold: true });
+    drawText("CLUBS, ÉQUIPES ET COMPÉTITIONS DOCUMENTÉS", 60, 225, 18, {
+      bold: true,
+      color: "#68645b",
+    });
+    let y = 270;
+    if (!page.continuation && page.hasPartialCoverage) {
+      context.fillStyle = "rgba(255, 255, 255, 0.68)";
+      context.fillRect(60, y, 1080, 62);
+      context.fillStyle = "#f2d13d";
+      context.fillRect(60, y, 9, 62);
+      drawText("Historique documenté, non exhaustif : couverture officielle partielle.", 90, y + 39, 20, {
+        bold: true,
+      });
+      y += 84;
+    }
+    for (const stage of page.stages) {
+      const competitionLines = wrapMeasuredText(stage.competitions.join(" · "), 850, 19, true);
+      const detailLines = stage.summaries.map((summary) => (
+        `${displaySeason(summary.season)} · ${summary.competition}`
+      ));
+      const blockHeight = 112 + competitionLines.length * 26 + detailLines.length * 24
+        + (stage.hasPartialCoverage ? 28 : 0);
+      context.fillStyle = "rgba(255, 255, 255, 0.66)";
+      context.fillRect(92, y, 1048, blockHeight);
+      context.fillStyle = "#f2d13d";
+      context.fillRect(92, y, 9, blockHeight);
+      context.fillStyle = "#11100d";
+      context.beginPath();
+      context.arc(67, y + 24, 10, 0, Math.PI * 2);
+      context.fill();
+      drawText(stage.seasonLabel, 120, y + 34, 20, { bold: true, color: "#68645b" });
+      drawText(stage.team.toUpperCase(), 1120, y + 34, 29, { bold: true, align: "right" });
+      let stageY = drawLines(competitionLines, 120, y + 70, 19, 26, { bold: true }) + 8;
+      if (stage.hasPartialCoverage) {
+        drawText("COUVERTURE INCOMPLÈTE · PARCOURS NON EXHAUSTIF", 120, stageY, 16, {
+          bold: true,
+          color: "#9a3412",
+        });
+        stageY += 28;
+      }
+      drawText("BILANS DÉTAILLÉS", 120, stageY, 15, { bold: true, color: "#68645b" });
+      drawLines(detailLines, 310, stageY, 16, 24, { bold: true });
+      y += blockHeight + 20;
     }
   } else if (page.kind === "career") {
     drawText(page.continuation ? "CARRIÈRE · SUITE" : "CARRIÈRE", 60, 185, 64, { bold: true });
