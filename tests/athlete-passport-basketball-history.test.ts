@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
-  BASKETBALL_HISTORY_PILOT_SCOPE,
+  BASKETBALL_HISTORY_LEGACY_SCOPE,
   collectSwissBasketballHistoricalPreview,
+  discoverSwissBasketballHistoricalScope,
   parseSwissBasketballHistoricalPhases,
 } from "@/lib/athlete-passports/swiss-basketball-history";
 import { mapOfficialBasketballStats } from "@/lib/athlete-passports/basketball-stats";
@@ -145,7 +146,73 @@ const historicalLnbXml = `<basketplan>
   </PersonOverView>
 </basketplan>`;
 
+const officialScopeIndexXml = `<basketplan>
+  <LLHSTLeagues>
+    <LLHSTLeague leagueName="Patrick Baumann Swiss Cup Women">
+      <LLHSTLeagueHoldings>
+        <LLHSTLeagueHolding>
+          <LLHSTLeagueHoldingSeasonTeams>
+            <LLHSTSeasonTeam gameCount="3" key="SeasonId: 30_TeamId: 124" seasonName="2025/2026">
+              <seasonId id="30"/>
+            </LLHSTSeasonTeam>
+          </LLHSTLeagueHoldingSeasonTeams>
+        </LLHSTLeagueHolding>
+      </LLHSTLeagueHoldings>
+      <leagueId id="165"/>
+    </LLHSTLeague>
+    <LLHSTLeague leagueName="U14F CSJR">
+      <LLHSTLeagueHoldings>
+        <LLHSTLeagueHolding>
+          <LLHSTLeagueHoldingSeasonTeams>
+            <LLHSTSeasonTeam gameCount="5" key="SeasonId: 26_TeamId: 6384" seasonName="2021/2022">
+              <seasonId id="26"/>
+            </LLHSTSeasonTeam>
+          </LLHSTLeagueHoldingSeasonTeams>
+        </LLHSTLeagueHolding>
+      </LLHSTLeagueHoldings>
+      <leagueId id="1100"/>
+    </LLHSTLeague>
+    <LLHSTLeague leagueName="Friendly Games">
+      <LLHSTLeagueHoldings>
+        <LLHSTLeagueHolding>
+          <LLHSTLeagueHoldingSeasonTeams>
+            <LLHSTSeasonTeam gameCount="2" key="SeasonId: 30_TeamId: 124" seasonName="2025/2026">
+              <seasonId id="30"/>
+            </LLHSTSeasonTeam>
+          </LLHSTLeagueHoldingSeasonTeams>
+        </LLHSTLeagueHolding>
+      </LLHSTLeagueHoldings>
+      <leagueId id="912"/>
+    </LLHSTLeague>
+    <LLHSTLeague leagueName="Ancienne catégorie">
+      <LLHSTLeagueHoldings>
+        <LLHSTLeagueHolding>
+          <LLHSTLeagueHoldingSeasonTeams>
+            <LLHSTSeasonTeam gameCount="4" key="SeasonId: 25_TeamId: 1" seasonName="2020/2021">
+              <seasonId id="25"/>
+            </LLHSTSeasonTeam>
+          </LLHSTLeagueHoldingSeasonTeams>
+        </LLHSTLeagueHolding>
+      </LLHSTLeagueHoldings>
+      <leagueId id="999"/>
+    </LLHSTLeague>
+  </LLHSTLeagues>
+</basketplan>`;
+
 describe("Player Passport basketball historical import", () => {
+  it("discovers official identifiers since 2021-2022 and excludes friendlies", () => {
+    const scope = discoverSwissBasketballHistoricalScope(officialScopeIndexXml);
+
+    expect(scope.seasonIdsByLeagueId).toEqual({
+      "165": ["30"],
+      "1100": ["26"],
+    });
+    expect([...scope.gameCountByScope]).toEqual([
+      ["30|165|124", 3],
+      ["26|1100|6384", 5],
+    ]);
+  });
+
   it("keeps an explicit sum zero even when empty is true, and keeps an absent sum null", () => {
     const xml = personXml
       .replace('<pointsAv empty="false" sum="10"/>', '<pointsAv average="0.0" empty="true" sum="0"/>')
@@ -197,10 +264,26 @@ describe("Player Passport basketball historical import", () => {
     ]);
   });
 
+  it("uses the official phase code to present EuroCup without hard-coding its league id", () => {
+    const euroCupXml = personXml
+      .replace(/leagueHoldingName="Phase régulière"/g, 'leagueHoldingName="ECW - Group A"')
+      .replace(/leagueHoldingName="Playoffs"/g, 'leagueHoldingName="ECW - Knockout"')
+      .replace(/leagueName="SB League Women"/g, 'leagueName="DNachw.ECL"');
+
+    const phases = parseSwissBasketballHistoricalPhases(euroCupXml, {
+      seasonIdsByLeagueId: { "6": ["30"] },
+    });
+
+    expect(phases.map((phase) => phase.competition)).toEqual([
+      "EuroCup Women",
+      "EuroCup Women",
+    ]);
+  });
+
   it("extends seasons 28 and 29 to LNB without widening the LNA scope", () => {
     const phases = parseSwissBasketballHistoricalPhases(
       historicalLnbXml,
-      BASKETBALL_HISTORY_PILOT_SCOPE,
+      BASKETBALL_HISTORY_LEGACY_SCOPE,
     );
 
     expect(phases.map((phase) => [phase.seasonId, phase.leagueId])).toEqual([
@@ -231,7 +314,7 @@ describe("Player Passport basketball historical import", () => {
     });
 
     const preview = await collectSwissBasketballHistoricalPreview("71375", {
-      scope: BASKETBALL_HISTORY_PILOT_SCOPE,
+      scope: BASKETBALL_HISTORY_LEGACY_SCOPE,
       dependencies: { fetch: fetchMock as typeof fetch },
     });
 
@@ -295,6 +378,7 @@ describe("Player Passport basketball historical import", () => {
       leagueId: "6",
       teamId: "124",
       officialGameCount: 3,
+      sourceScopeGameCount: null,
       namedSheetCount: 2,
       establishedParticipationCount: 1,
       phases: [
@@ -554,5 +638,39 @@ describe("Player Passport basketball historical import", () => {
         }],
       },
     });
+  });
+
+  it("keeps the official index gap visible for partial coverage", () => {
+    const [stats] = mapOfficialBasketballStats([{
+      seasonId: "27",
+      season: "2022/2023",
+      leagueId: "1583",
+      competition: "DU16CSJC-22/23",
+      teamId: "6568",
+      team: "Marin Basket",
+      officialGameCount: 26,
+      scheduledGameCount: 26,
+      sourceScopeGameCount: 21,
+      namedSheetCount: 26,
+      establishedParticipationCount: 21,
+      sourceCoverage: "partial",
+      phases: [],
+      games: [],
+      metrics: {
+        minutes: { total: null, average: null },
+        points: { total: 527, average: 527 / 26 },
+        rebounds: { total: null, average: null },
+        assists: { total: null, average: null },
+        steals: { total: null, average: null },
+        blocks: { total: null, average: null },
+        fieldGoalsMade: { total: null, average: null },
+        fieldGoalsAttempted: { total: null, average: null },
+      },
+    }]);
+
+    expect(stats.coverageLabel).toContain(
+      "couverture officielle partielle · index 21 / détail 26",
+    );
+    expect(stats.career.games).toBe(26);
   });
 });

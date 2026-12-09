@@ -217,6 +217,17 @@ export const mapOfficialBasketballStats = (
   summaries: AthletePassportBasketballHistoricalSummary[],
 ): AthletePassportBasketballStats[] => summaries.map((summary) => {
   const pointsPerGame = summary.metrics.points.average;
+  const coverageVerification = summary.sourceCoverage === "verified"
+    ? "périmètre officiel recoupé"
+    : summary.sourceCoverage === "partial"
+      ? summary.sourceScopeGameCount === null
+        || summary.sourceScopeGameCount === undefined
+        ? "couverture officielle partielle"
+        : `couverture officielle partielle · index ${summary.sourceScopeGameCount}`
+          + ` / détail ${summary.officialGameCount}`
+      : summary.sourceCoverage === "unverified"
+        ? "couverture officielle non recoupée"
+        : null;
   const coverageLabel = [
     countLabel(summary.officialGameCount, "match officiel", "matchs officiels"),
     countLabel(
@@ -224,6 +235,7 @@ export const mapOfficialBasketballStats = (
       "feuille nominative disponible",
       "feuilles nominatives disponibles",
     ),
+    ...(coverageVerification ? [coverageVerification] : []),
   ].join(" · ");
   const optionalStats = [
     perGameStat("minutesPerGame", "Minutes / match", summary.metrics.minutes.average, " min"),

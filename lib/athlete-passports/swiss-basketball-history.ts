@@ -10,10 +10,11 @@ import type {
 const BASE_URL = "https://swiss.basketball/basketplan/";
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_GAME_SHEETS = 160;
-const GAME_SHEET_CONCURRENCY = 6;
+const MAX_GAME_SHEETS = 320;
+const SCHEDULE_CONCURRENCY = 6;
+const GAME_SHEET_CONCURRENCY = 10;
 
-export const BASKETBALL_HISTORY_PILOT_SCOPE = {
+export const BASKETBALL_HISTORY_LEGACY_SCOPE = {
   federationId: "12",
   seasonIdsByLeagueId: {
     "6": ["30", "31"],
@@ -24,6 +25,10 @@ export const BASKETBALL_HISTORY_PILOT_SCOPE = {
 type HistoricalScope = {
   federationId: string;
   seasonIdsByLeagueId: Readonly<Record<string, readonly string[]>>;
+};
+
+type DiscoveredHistoricalScope = HistoricalScope & {
+  gameCountByScope: ReadonlyMap<string, number>;
 };
 
 type Dependencies = {
@@ -177,6 +182,74 @@ const combinedMetric = (
 const childId = (block: string, tag: string): string | null =>
   block.match(new RegExp(`<${tag}\\b[^>]*\\bid="(\\d+)"`))?.[1] ?? null;
 
+const scopeKey = (value: {
+  seasonId: string;
+  leagueId: string;
+  teamId: string;
+}): string => [value.seasonId, value.leagueId, value.teamId].join("|");
+
+const seasonStartYear = (value: string): number | null => {
+  const match = value.trim().match(/^(\d{4})\s*[/–-]\s*\d{2,4}$/);
+  return match ? Number(match[1]) : null;
+};
+
+const isFriendlyCompetition = (value: string): boolean =>
+  /\b(?:friendly|friendlies|amical(?:e|es|s)?)\b/i.test(value);
+
+const competitionLabel = (leagueName: string, holdingName: string): string =>
+  /^ECW\b/i.test(holdingName) ? "EuroCup Women" : leagueName;
+
+export const discoverSwissBasketballHistoricalScope = (
+  xml: string,
+  options: { minimumSeasonStartYear?: number; federationId?: string } = {},
+): DiscoveredHistoricalScope => {
+  const minimumSeasonStartYear = options.minimumSeasonStartYear ?? 2021;
+  const seasonIdsByLeagueId = new Map<string, Set<string>>();
+  const gameCountByScope = new Map<string, number>();
+
+  for (const leagueMatch of xml.matchAll(
+    /<LLHSTLeague\b([^>]*)>([\s\S]*?)<\/LLHSTLeague>/g,
+  )) {
+    const league = attributes(leagueMatch[1]);
+    if (isFriendlyCompetition(league.leagueName ?? "")) continue;
+    const leagueId = childId(leagueMatch[2], "leagueId");
+    if (!leagueId) continue;
+
+    for (const seasonTeamMatch of leagueMatch[2].matchAll(
+      /<LLHSTSeasonTeam\b([^>]*)>([\s\S]*?)<\/LLHSTSeasonTeam>/g,
+    )) {
+      const item = attributes(seasonTeamMatch[1]);
+      const seasonId = childId(seasonTeamMatch[2], "seasonId");
+      const teamId = item.key?.match(/(?:^|_)TeamId:\s*(\d+)(?:_|$)/)?.[1] ?? null;
+      const gameCount = nonNegativeInteger(item.gameCount);
+      const startYear = seasonStartYear(item.seasonName ?? "");
+      if (
+        !seasonId
+        || !teamId
+        || gameCount === null
+        || startYear === null
+        || startYear < minimumSeasonStartYear
+      ) continue;
+      const seasonIds = seasonIdsByLeagueId.get(leagueId) ?? new Set<string>();
+      seasonIds.add(seasonId);
+      seasonIdsByLeagueId.set(leagueId, seasonIds);
+      const key = scopeKey({ seasonId, leagueId, teamId });
+      gameCountByScope.set(key, (gameCountByScope.get(key) ?? 0) + gameCount);
+    }
+  }
+
+  return {
+    federationId: options.federationId ?? "12",
+    seasonIdsByLeagueId: Object.fromEntries(
+      [...seasonIdsByLeagueId].map(([leagueId, seasonIds]) => [
+        leagueId,
+        [...seasonIds],
+      ]),
+    ),
+    gameCountByScope,
+  };
+};
+
 const fetchXml = async (url: string, dependencies: Dependencies): Promise<string> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -264,7 +337,7 @@ export const parseSwissBasketballHistoricalPhases = (
         seasonId,
         season: seasonItem.seasonName ?? "",
         leagueId,
-        competition: item.leagueName ?? "",
+        competition: competitionLabel(item.leagueName ?? "", item.leagueHoldingName ?? ""),
         leagueHoldingId,
         name: item.leagueHoldingName ?? "",
         teamId,
@@ -400,6 +473,7 @@ const aggregate = (
   phases: Phase[],
   gamesByPhase: Map<string, ScheduledGame[]>,
   sheetByGame: Map<string, AthletePassportBasketballHistoricalGame | null>,
+  sourceGameCountByScope: ReadonlyMap<string, number> | null,
 ): AthletePassportBasketballHistoricalSummary[] => {
   const groups = new Map<string, Phase[]>();
   for (const phase of phases) {
@@ -409,6 +483,17 @@ const aggregate = (
   return [...groups.values()].map((group) => {
     const first = group[0];
     const officialGameCount = group.reduce((sum, phase) => sum + phase.officialGameCount, 0);
+    const scheduledGameCount = new Set(group.flatMap((phase) => (
+      (gamesByPhase.get(phase.leagueHoldingId) ?? []).map((game) => game.gameId)
+    ))).size;
+    const sourceScopeGameCount = sourceGameCountByScope?.get(scopeKey(first)) ?? null;
+    const sourceCoverage: AthletePassportBasketballHistoricalSummary["sourceCoverage"] =
+      sourceScopeGameCount === null
+      ? "unverified"
+      : sourceScopeGameCount === officialGameCount
+        && scheduledGameCount >= officialGameCount
+        ? "verified"
+        : "partial";
     const namedGames = [...new Map(group.flatMap((phase) => (
       (gamesByPhase.get(phase.leagueHoldingId) ?? [])
         .map((game) => sheetByGame.get(game.gameId) ?? null)
@@ -427,14 +512,21 @@ const aggregate = (
       teamId: first.teamId,
       team: first.team,
       officialGameCount,
+      scheduledGameCount,
+      sourceScopeGameCount,
       namedSheetCount: namedGames.length,
       establishedParticipationCount: namedGames.filter(
         (game) => game.participationStatus === "established",
       ).length,
+      sourceCoverage,
       phases: group.map((phase) => ({
         leagueHoldingId: phase.leagueHoldingId,
         name: phase.name,
         officialGameCount: phase.officialGameCount,
+        scheduledGameCount: new Set(
+          (gamesByPhase.get(phase.leagueHoldingId) ?? []).map((game) => game.gameId),
+        ).size,
+        sourceScopeGameCount,
       })),
       games: namedGames,
       metrics: {
@@ -467,8 +559,6 @@ export const collectSwissBasketballHistoricalPreview = async (
   } = {},
 ): Promise<AthletePassportBasketballHistoricalPreview> => {
   const officialPersonId = requireNumericId(officialPersonIdInput, "identifiant personne");
-  const scope = options.scope ?? BASKETBALL_HISTORY_PILOT_SCOPE;
-  const federationId = requireNumericId(scope.federationId, "identifiant de fédération");
   const dependencies: Dependencies = {
     fetch,
     now: () => new Date(),
@@ -477,13 +567,27 @@ export const collectSwissBasketballHistoricalPreview = async (
   const sourceUrl = personUrl(officialPersonId);
   const xml = await fetchXml(sourceUrl, dependencies);
   const person = parsePerson(xml);
+  const discoveredScope = options.scope
+    ? null
+    : discoverSwissBasketballHistoricalScope(xml);
+  const scope = options.scope ?? discoveredScope ?? BASKETBALL_HISTORY_LEGACY_SCOPE;
+  const federationId = requireNumericId(scope.federationId, "identifiant de fédération");
   const phases = parseSwissBasketballHistoricalPhases(xml, scope);
-  if (phases.length === 0) fail("aucun bilan LNA/LNB ne correspond aux saisons pilotes.");
+  if (phases.length === 0) {
+    fail("aucun bilan officiel non amical ne correspond aux saisons depuis 2021–2022.");
+  }
 
   const gamesByPhase = new Map<string, ScheduledGame[]>();
   const scheduledGames = new Map<string, ScheduledGame>();
-  for (const phase of phases) {
-    const schedule = await fetchXml(scheduleUrl(federationId, phase), dependencies);
+  const phaseSchedules = await mapWithConcurrency(
+    phases,
+    SCHEDULE_CONCURRENCY,
+    async (phase) => ({
+      phase,
+      schedule: await fetchXml(scheduleUrl(federationId, phase), dependencies),
+    }),
+  );
+  for (const { phase, schedule } of phaseSchedules) {
     const games = scheduleGames(schedule, phase);
     gamesByPhase.set(phase.leagueHoldingId, games);
     for (const game of games) scheduledGames.set(game.gameId, game);
@@ -508,7 +612,12 @@ export const collectSwissBasketballHistoricalPreview = async (
     officialPersonId,
     officialName: person.officialName,
     birthYear: person.birthYear,
-    summaries: aggregate(phases, gamesByPhase, sheetByGame),
+    summaries: aggregate(
+      phases,
+      gamesByPhase,
+      sheetByGame,
+      discoveredScope?.gameCountByScope ?? null,
+    ),
     collectedAt: dependencies.now().toISOString(),
   };
 };

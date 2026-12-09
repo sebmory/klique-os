@@ -18,6 +18,16 @@ const formatMetric = (value: number | null): string =>
     ? "Non publié"
     : new Intl.NumberFormat("fr-CH", { maximumFractionDigits: 1 }).format(value);
 
+const coverageLabel = (
+  summary: AthletePassportBasketballHistoricalPreview["summaries"][number],
+): string => summary.sourceCoverage === "verified"
+  ? "Recoupée"
+  : summary.sourceCoverage === "partial"
+    ? summary.sourceScopeGameCount === null || summary.sourceScopeGameCount === undefined
+      ? "Partielle"
+      : `Partielle (index ${summary.sourceScopeGameCount} / détail ${summary.officialGameCount})`
+    : "Non recoupée";
+
 export function AthletePassportBasketballHistoricalImport({
   athleteId,
   onImported,
@@ -97,7 +107,8 @@ export function AthletePassportBasketballHistoricalImport({
       <div>
         <h3 style={{ margin: 0, fontSize: "1rem" }}>Historique Swiss Basketball</h3>
         <p style={{ margin: "0.3rem 0 0", color: "#6b7280", fontSize: "0.8rem" }}>
-          Prévisualisation privée des bilans LNA/LNB 2025–2027, indépendante de Sports Watch.
+          Prévisualisation privée des bilans officiels non amicaux depuis 2021–2022,
+          indépendante de Sports Watch.
         </p>
       </div>
       {binding ? (
@@ -138,7 +149,9 @@ export function AthletePassportBasketballHistoricalImport({
                   <th align="left">Saison</th>
                   <th align="left">Équipe / compétition</th>
                   <th align="right">Bilan officiel</th>
+                  <th align="right">Calendrier trouvé</th>
                   <th align="right">Feuilles nominatives</th>
+                  <th align="left">Couverture</th>
                   <th align="right">Pts/match</th>
                 </tr>
               </thead>
@@ -148,7 +161,9 @@ export function AthletePassportBasketballHistoricalImport({
                     <td>{summary.season}</td>
                     <td>{summary.team} · {summary.competition}</td>
                     <td align="right">{summary.officialGameCount}</td>
+                    <td align="right">{summary.scheduledGameCount ?? "—"}</td>
                     <td align="right">{summary.namedSheetCount}</td>
+                    <td>{coverageLabel(summary)}</td>
                     <td align="right">{formatMetric(summary.metrics.points.average)}</td>
                   </tr>
                 ))}

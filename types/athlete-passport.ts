@@ -180,7 +180,14 @@ export type AthletePassportBasketballHistoricalPhase = {
   leagueHoldingId: string;
   name: string;
   officialGameCount: number;
+  scheduledGameCount?: number;
+  sourceScopeGameCount?: number | null;
 };
+
+export type AthletePassportBasketballHistoricalCoverage =
+  | "verified"
+  | "partial"
+  | "unverified";
 
 export type AthletePassportBasketballParticipationEvidence = {
   field:
@@ -236,8 +243,11 @@ export type AthletePassportBasketballHistoricalSummary = {
   teamId: string;
   team: string;
   officialGameCount: number;
+  scheduledGameCount?: number;
+  sourceScopeGameCount?: number | null;
   namedSheetCount: number;
   establishedParticipationCount: number;
+  sourceCoverage?: AthletePassportBasketballHistoricalCoverage;
   phases: AthletePassportBasketballHistoricalPhase[];
   games?: AthletePassportBasketballHistoricalGame[] | null;
   metrics: {

@@ -153,26 +153,51 @@ export const AthletePassportBasketballHistoryRepository = {
       const key = scopeKey(game);
       gamesByScope.set(key, [...(gamesByScope.get(key) ?? []), game]);
     }
-    return rows.map((row) => ({
-      seasonId: row.season_id,
-      season: row.season_name,
-      leagueId: row.league_id,
-      competition: row.league_name,
-      teamId: row.team_id,
-      team: row.team_name,
-      officialGameCount: Number(row.official_game_count),
-      namedSheetCount: Number(row.named_sheet_count),
-      establishedParticipationCount: Number(row.established_participation_count),
-      phases: jsonValue(row.phases),
-      games: row.game_details_imported_at === null
-        ? null
-        : gamesByScope.get(scopeKey({
-            seasonId: row.season_id,
-            leagueId: row.league_id,
-            teamId: row.team_id,
-          })) ?? [],
-      metrics: jsonValue(row.metrics),
-    }));
+    return rows.map((row) => {
+      const phases = jsonValue(row.phases);
+      const officialGameCount = Number(row.official_game_count);
+      const hasScheduledGameCount = phases.some(
+        (phase) => phase.scheduledGameCount !== undefined,
+      );
+      const scheduledGameCount = hasScheduledGameCount
+        ? phases.reduce((sum, phase) => sum + (phase.scheduledGameCount ?? 0), 0)
+        : undefined;
+      const coveragePhase = phases.find(
+        (phase) => phase.sourceScopeGameCount !== undefined,
+      );
+      const sourceScopeGameCount = coveragePhase?.sourceScopeGameCount;
+      return {
+        seasonId: row.season_id,
+        season: row.season_name,
+        leagueId: row.league_id,
+        competition: row.league_name,
+        teamId: row.team_id,
+        team: row.team_name,
+        officialGameCount,
+        scheduledGameCount,
+        sourceScopeGameCount,
+        namedSheetCount: Number(row.named_sheet_count),
+        establishedParticipationCount: Number(row.established_participation_count),
+        sourceCoverage: coveragePhase === undefined
+          ? undefined
+          : sourceScopeGameCount === null
+            ? "unverified"
+            : sourceScopeGameCount === officialGameCount
+              && scheduledGameCount !== undefined
+              && scheduledGameCount >= officialGameCount
+              ? "verified"
+              : "partial",
+        phases,
+        games: row.game_details_imported_at === null
+          ? null
+          : gamesByScope.get(scopeKey({
+              seasonId: row.season_id,
+              leagueId: row.league_id,
+              teamId: row.team_id,
+            })) ?? [],
+        metrics: jsonValue(row.metrics),
+      };
+    });
   },
 
   async saveConfirmedImport(input: {
