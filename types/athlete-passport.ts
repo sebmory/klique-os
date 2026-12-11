@@ -317,6 +317,7 @@ export type AthletePassportBasketballHistoricalPreview = {
   officialName: string;
   birthYear: string | null;
   summaries: AthletePassportBasketballHistoricalSummary[];
+  inspectedGameIds?: string[];
   collectedAt: string;
 };
 
@@ -324,4 +325,15 @@ export type AthletePassportBasketballOfficialBinding = {
   officialPersonId: string;
   officialName: string;
   confirmedAt: string;
+};
+
+export type AthletePassportRefreshState = {
+  sourceKey: "swiss-badminton" | "swiss-basketball";
+  status: "idle" | "running" | "failed";
+  lastAttemptAt: string | null;
+  lastSuccessfulAt: string | null;
+  coverage: "complete" | "partial" | "unverified" | null;
+  createdCount: number;
+  correctedCount: number;
+  error: string | null;
 };

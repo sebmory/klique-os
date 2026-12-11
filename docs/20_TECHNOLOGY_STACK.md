@@ -378,6 +378,26 @@ collecteurs existants, sans IA, validation, notification ni publication. Les
 verrous Postgres de workspace et de source empêchent le chevauchement avec les
 lancements Admin manuels. Le bilan complet, partiel ou en échec reste
 consultable dans `/today`.
+
+Les Player Passports basket et badminton existants réutilisent cette même
+orchestration et les mêmes rattachements confirmés. Chaque collecte relit les
+30 derniers jours. Le badminton reste projeté depuis les candidats Sports
+Watch idempotents. Le basket redécouvre les périmètres non amicaux de la
+saison depuis l’identité joueur confirmée, puis fusionne uniquement les
+feuilles récentes : une source indisponible ne supprime jamais l’historique.
+Les zéros publiés, les valeurs absentes et la présence nominative sans
+participation établie restent distincts. Aucune collecte ne valide un candidat,
+un résultat ou un palmarès.
+
+L’activation Production exige, dans cet ordre, l’application manuelle de
+`20261211_athlete_passport_automatic_refresh.sql`, la présence des migrations
+Passport basket précédentes, puis l’activation conjointe de
+`KLIQUE_SPORTS_WATCH_ENABLED=true` et
+`KLIQUE_SPORTS_WATCH_SCHEDULED_ENABLED=true`. `CRON_SECRET` doit être configuré
+par la plateforme. L’état Passport conserve séparément la dernière tentative
+et la dernière réussite ; un échec ne déplace jamais la date de réussite.
+La relance Admin utilise le même service, les mêmes verrous Sports Watch et
+une lease Passport de six minutes.
 Le connecteur Kenpokan réutilise le collecteur RSS borné de BC Bulle. Il exige
 la présence du nom complet et la concordance du sport, du club CRM et du
 contexte du dojo. Une attribution ambiguë reste consultable et rejetable, mais

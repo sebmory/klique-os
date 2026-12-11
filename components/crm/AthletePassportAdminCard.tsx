@@ -7,6 +7,7 @@ import { AthletePassportHonoursEditor } from "@/components/crm/AthletePassportHo
 import { AthletePassportGalleryEditor } from "@/components/crm/AthletePassportGalleryEditor";
 import { AthletePassportSportingProjectEditor } from "@/components/crm/AthletePassportSportingProjectEditor";
 import { AthletePassportBasketballHistoricalImport } from "@/components/crm/AthletePassportBasketballHistoricalImport";
+import { AthletePassportAutomaticRefreshCard } from "@/components/crm/AthletePassportAutomaticRefreshCard";
 import type {
   AthletePassportBasketballStats,
   AthletePassportBadmintonTournament,
@@ -280,6 +281,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
                   onImported={reloadBasketballStats}
                 />
               ) : null}
+              {passport ? <AthletePassportAutomaticRefreshCard athleteId={athleteId} /> : null}
               <AthletePassportHonoursEditor
                 honours={data.honours}
                 existingDistinctions={existingDistinctions}

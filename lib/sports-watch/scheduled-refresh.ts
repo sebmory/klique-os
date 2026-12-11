@@ -24,6 +24,7 @@ import type {
 import { FootballPublicRepository } from "@/lib/sports-watch/football-public-repository";
 import type { FootballPublicBinding } from "@/types/sports-watch";
 import { isTestAthlete } from "@/lib/public-athletes";
+import { AthletePassportAutomaticRefresh } from "@/lib/athlete-passports/automatic-refresh";
 
 const SCHEDULED_ACTOR = "sports-watch-scheduled-refresh";
 
@@ -84,15 +85,21 @@ const defaultDependencies: ScheduledRefreshDependencies = {
       footballBindings,
     };
   },
-  executeTask: (task, identity) => SportsWatchService.run(
-    task.sourceKey,
-    task.athlete.id,
-    identity,
-    {
-      preparedAthlete: task.athlete,
-      refreshBatchId: task.batchId,
-    },
-  ),
+  executeTask: async (task, identity) => {
+    return AthletePassportAutomaticRefresh.run({
+      workspaceId: task.workspaceId,
+      athleteId: task.athlete.id,
+      sourceKey: task.sourceKey,
+    }, () => SportsWatchService.run(
+      task.sourceKey,
+      task.athlete.id,
+      identity,
+      {
+        preparedAthlete: task.athlete,
+        refreshBatchId: task.batchId,
+      },
+    ));
+  },
 };
 
 const utcDate = (date: Date): string => date.toISOString().slice(0, 10);

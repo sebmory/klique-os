@@ -514,6 +514,7 @@ export type SportsWatchRunResult = {
   scannedCount: number;
   recentCount: number;
   createdCount: number;
+  correctedCount?: number;
   observations?: SportsWatchCollectionObservation[];
   footballReport?: FootballCollectionReport;
   candidates: SportsWatchCandidate[];

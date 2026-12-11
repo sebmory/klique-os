@@ -1641,6 +1641,12 @@ export const createSportsWatchService = (
             beBasketIdentity: beBasketBinding?.officialIdentity,
             footballBinding: footballBinding ?? undefined,
           });
+      const correctedCount = footballBinding
+        ? 0
+        : await dependencies.repository.countCandidateCorrections?.(
+            identity.workspaceId,
+            collection.candidates,
+          ) ?? 0;
       const createdCount = footballBinding
         ? await FootballPublicRepository.saveCollectedCandidates(
             identity.workspaceId,
@@ -1692,6 +1698,7 @@ export const createSportsWatchService = (
         scannedCount: collection.scannedCount,
         recentCount: collection.recentCount,
         createdCount,
+        correctedCount,
         observations: collection.observations,
         footballReport: collection.footballReport,
         candidates: await dependencies.repository.listCandidates(identity.workspaceId),

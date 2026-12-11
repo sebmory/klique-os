@@ -421,6 +421,46 @@ describe("Player Passport basketball historical import", () => {
     });
   });
 
+  it("re-reads only the rolling window while retaining discovered current scopes", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const value = String(url);
+      if (value.includes("showPersonStatisticOverView")) return new Response(personXml);
+      if (value.includes("leagueHoldingId=100")) {
+        return new Response(`${schedule("9001", "2026-10-01").replace("</basketplan>", "")}
+          <GameRSS id="9003" date="2026-11-20">
+            <homeTeam id="124" clubId="199" name="Club A"/>
+            <guestTeam id="999" clubId="998" name="Club B"/>
+          </GameRSS>
+        </basketplan>`);
+      }
+      if (value.includes("leagueHoldingId=101")) return new Response("<basketplan></basketplan>");
+      if (value.includes("gameId=9003")) return new Response(game("9003", "71375", "0"));
+      return new Response("", { status: 404 });
+    });
+
+    const preview = await collectSwissBasketballHistoricalPreview("71375", {
+      scope: { federationId: "12", seasonIdsByLeagueId: { "6": ["30"] } },
+      lookbackDays: 30,
+      dependencies: {
+        fetch: fetchMock as typeof fetch,
+        now: () => new Date("2026-12-08T08:00:00.000Z"),
+      },
+    });
+
+    expect(preview.inspectedGameIds).toEqual(["9003"]);
+    expect(preview.summaries[0].games).toEqual([
+      expect.objectContaining({
+        gameId: "9003",
+        points: 0,
+        participationStatus: "not_established",
+      }),
+    ]);
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("gameId=9001"),
+      expect.anything(),
+    );
+  });
+
   it("keeps explicit zero and absent points distinct when another official field proves participation", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
       const value = String(url);

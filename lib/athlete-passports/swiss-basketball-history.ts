@@ -555,6 +555,7 @@ export const collectSwissBasketballHistoricalPreview = async (
   officialPersonIdInput: string,
   options: {
     scope?: HistoricalScope;
+    lookbackDays?: number;
     dependencies?: Partial<Dependencies>;
   } = {},
 ): Promise<AthletePassportBasketballHistoricalPreview> => {
@@ -595,8 +596,15 @@ export const collectSwissBasketballHistoricalPreview = async (
   if (scheduledGames.size > MAX_GAME_SHEETS) {
     fail("le nombre de feuilles à relire dépasse la limite autorisée.");
   }
+  const cutoff = options.lookbackDays === undefined
+    ? null
+    : new Date(
+        dependencies.now().getTime() - Math.max(1, options.lookbackDays) * 86_400_000,
+      ).toISOString().slice(0, 10);
+  const inspectedGames = [...scheduledGames.values()].filter((game) =>
+    cutoff === null || game.date === null || game.date >= cutoff);
   const sheetResults = await mapWithConcurrency(
-    [...scheduledGames.values()],
+    inspectedGames,
     GAME_SHEET_CONCURRENCY,
     async (game) => ({
     gameId: game.gameId,
@@ -618,6 +626,7 @@ export const collectSwissBasketballHistoricalPreview = async (
       sheetByGame,
       discoveredScope?.gameCountByScope ?? null,
     ),
+    inspectedGameIds: inspectedGames.map((game) => game.gameId),
     collectedAt: dependencies.now().toISOString(),
   };
 };

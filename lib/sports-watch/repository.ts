@@ -402,6 +402,10 @@ export type SportsWatchRepository = {
     message: string;
   }): Promise<void>;
   failRun(input: { workspaceId: string; runId: string; message: string }): Promise<void>;
+  countCandidateCorrections?(
+    workspaceId: string,
+    candidates: CollectedSportsWatchCandidate[],
+  ): Promise<number>;
   saveCandidates(workspaceId: string, candidates: CollectedSportsWatchCandidate[]): Promise<number>;
   listCandidates(workspaceId: string): Promise<SportsWatchCandidate[]>;
   listCandidatePage(
@@ -665,6 +669,33 @@ export const PostgresSportsWatchRepository: SportsWatchRepository = {
       SET status = 'failed', message = $3, completed_at = NOW()
       WHERE workspace_id = $1 AND id = $2::uuid AND status = 'running'
     `, [input.workspaceId, input.runId, input.message]);
+  },
+
+  async countCandidateCorrections(workspaceId, candidates) {
+    if (candidates.length === 0) return 0;
+    const sql = createContentStorageClient();
+    const rows = await sql.query(`
+      SELECT COUNT(*)::integer AS count
+      FROM jsonb_to_recordset($2::jsonb)
+        candidate(athlete_id TEXT, logical_key TEXT, content_hash TEXT)
+      JOIN LATERAL (
+        SELECT stored.content_hash
+        FROM sports_watch_candidates stored
+        WHERE stored.workspace_id = $1
+          AND stored.athlete_id = candidate.athlete_id
+          AND stored.logical_key = candidate.logical_key
+        ORDER BY stored.created_at DESC
+        LIMIT 1
+      ) previous ON previous.content_hash <> candidate.content_hash
+    `, [
+      workspaceId,
+      JSON.stringify(candidates.map((candidate) => ({
+        athlete_id: candidate.athlete.id,
+        logical_key: candidate.logicalKey,
+        content_hash: candidate.contentHash,
+      }))),
+    ]) as Array<{ count: number | string }>;
+    return Number(rows[0]?.count ?? 0);
   },
 
   async saveCandidates(workspaceId, candidates) {
