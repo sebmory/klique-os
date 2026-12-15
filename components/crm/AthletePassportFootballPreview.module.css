@@ -1,0 +1,235 @@
+.profileBody,
+.contentPage,
+.explorerPage {
+  display: grid;
+  gap: clamp(0.7rem, 2cqi, 1.15rem);
+  padding: clamp(1rem, 4cqi, 2rem);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(0.75rem, 2cqi, 1.2rem);
+}
+
+.portrait {
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 4 / 5;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #d7d0bc;
+}
+
+.identity {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+}
+
+.identity h1,
+.contentPage h1,
+.explorerPage h1 {
+  margin: 0;
+  font: 900 clamp(1.35rem, 5cqi, 2.8rem) / 0.95 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.identity p,
+.contentPage p,
+.explorerPage p {
+  margin: 0;
+}
+
+.yellowRule {
+  width: 3rem;
+  height: 0.5rem;
+  background: #f2d13d;
+}
+
+.factGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.fact,
+.panel,
+.timelineItem,
+.journalItem,
+.honour {
+  padding: clamp(0.55rem, 1.8cqi, 0.9rem);
+  border: 1px solid rgba(17, 16, 13, 0.15);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.fact strong,
+.panel strong {
+  display: block;
+  font: 900 clamp(0.6rem, 1.5cqi, 0.78rem) / 1 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.fact span,
+.panel span {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: clamp(0.62rem, 1.5cqi, 0.82rem);
+}
+
+.pitch {
+  width: 100%;
+  aspect-ratio: 1.54 / 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2f6d45;
+}
+
+.pitchLine {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.72);
+  stroke-width: 1.2;
+}
+
+.primaryMarker {
+  fill: #f2d13d;
+  stroke: #11100d;
+  stroke-width: 1.4;
+}
+
+.secondaryMarker {
+  fill: #f3efe3;
+  stroke: #11100d;
+  stroke-width: 1.2;
+}
+
+.markerText {
+  fill: #11100d;
+  font: 900 5px Arial, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.sectionHeader {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.eyebrow {
+  color: #665f4e;
+  font: 900 clamp(0.58rem, 1.35cqi, 0.75rem) / 1 "Arial Narrow", Impact, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.timeline,
+.journal,
+.honours {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.timelineItem,
+.journalItem,
+.honour {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 1.25rem;
+}
+
+.timelineItem::before,
+.honour::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.42rem;
+  border-radius: 10px 0 0 10px;
+  background: #f2d13d;
+  content: "";
+}
+
+.timelineItem strong,
+.journalItem strong,
+.honour strong {
+  font-size: clamp(0.68rem, 1.75cqi, 0.92rem);
+}
+
+.timelineItem span,
+.journalItem span,
+.honour span {
+  color: #665f4e;
+  font-size: clamp(0.56rem, 1.35cqi, 0.74rem);
+}
+
+.status {
+  justify-self: start;
+  padding: 0.2rem 0.42rem;
+  border-radius: 999px;
+  background: #e6dfcc;
+  color: #11100d !important;
+  font-weight: 850;
+}
+
+.controls {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.controls select {
+  min-width: 0;
+  border: 1px solid rgba(17, 16, 13, 0.3);
+  border-radius: 999px;
+  padding: 0.35rem 0.55rem;
+  background: #fff;
+  color: #11100d;
+  font: 750 clamp(0.55rem, 1.3cqi, 0.72rem) / 1 Arial, sans-serif;
+}
+
+.chart {
+  display: flex;
+  min-height: clamp(8rem, 34cqi, 14rem);
+  align-items: end;
+  gap: clamp(0.25rem, 1cqi, 0.55rem);
+  padding: 0.8rem;
+  border-radius: 12px;
+  background: #11100d;
+}
+
+.bar {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  align-items: end;
+  justify-items: center;
+  gap: 0.25rem;
+  color: #fff;
+  font-size: clamp(0.45rem, 1.1cqi, 0.62rem);
+}
+
+.bar i {
+  width: min(100%, 2.3rem);
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: #f2d13d;
+}
+
+.bar span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sourceNote {
+  color: #665f4e;
+  font-size: clamp(0.52rem, 1.25cqi, 0.7rem);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  }
+}

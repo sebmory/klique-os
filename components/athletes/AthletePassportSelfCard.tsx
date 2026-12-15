@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
 import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
+import { AthletePassportFootballPreview } from "@/components/crm/AthletePassportFootballPreview";
 import type {
   AthletePassportBasketballStats,
   AthletePassportBadmintonData,
   AthletePassportBadmintonTournament,
   AthletePassportCrmProjectReference,
+  AthletePassportFootballData,
   AthletePassportPrivateDto,
 } from "@/types/athlete-passport";
 
@@ -16,11 +18,24 @@ type PassportPayload = {
   basketballStats?: AthletePassportBasketballStats[];
   badmintonTournaments?: AthletePassportBadmintonTournament[];
   badmintonData?: AthletePassportBadmintonData;
+  footballData?: AthletePassportFootballData | null;
   projectReference?: AthletePassportCrmProjectReference;
   error?: string;
 };
 
 const value = (text: string): string => text.trim() || "Non renseigné";
+
+const emptyFootballData: AthletePassportFootballData = {
+  source: null,
+  profile: null,
+  availability: null,
+  career: [],
+  seasons: [],
+  matches: [],
+  documentedHonours: [],
+  highlights: [],
+  version: null,
+};
 
 export function AthletePassportSelfCard() {
   const [passport, setPassport] = useState<AthletePassportPrivateDto | null>(null);
@@ -35,6 +50,7 @@ export function AthletePassportSelfCard() {
     interclubs: [],
     documentedHonours: [],
   });
+  const [footballData, setFootballData] = useState(emptyFootballData);
   const [projectReference, setProjectReference] = useState<AthletePassportCrmProjectReference>({
     objective: "",
     longTerm: "",
@@ -63,6 +79,7 @@ export function AthletePassportSelfCard() {
             interclubs: [],
             documentedHonours: [],
           });
+          setFootballData(payload.footballData ?? emptyFootballData);
           if (payload.projectReference) setProjectReference(payload.projectReference);
         }
       } catch (loadError) {
@@ -111,7 +128,8 @@ export function AthletePassportSelfCard() {
               <div><dt style={{ color: "#6b7280", fontSize: "0.76rem", fontWeight: 800 }}>Club / équipe</dt><dd style={{ margin: "0.1rem 0 0", color: "#111827" }}>{value(passport.data.clubTeam)}</dd></div>
               <div><dt style={{ color: "#6b7280", fontSize: "0.76rem", fontWeight: 800 }}>Présentation</dt><dd style={{ margin: "0.1rem 0 0", color: "#111827", whiteSpace: "pre-wrap" }}>{value(passport.data.shortPresentation)}</dd></div>
             </dl>
-            {/\b(?:basket(?:ball)?|badminton)\b/i.test(passport.data.sport) ? (
+            {/\b(?:basket(?:ball)?|badminton|football)\b/i.test(passport.data.sport)
+              && !/\b(?:football\s+am[eé]ricain|foot\s+us|futsal)\b/i.test(passport.data.sport) ? (
               <button
                 type="button"
                 onClick={() => setViewerOpen(true)}
@@ -140,6 +158,17 @@ export function AthletePassportSelfCard() {
           onClose={() => setViewerOpen(false)}
         />
       ) : null}
+      {passport
+        && viewerOpen
+        && /\bfootball\b/i.test(passport.data.sport)
+        && !/\b(?:football\s+am[eé]ricain|foot\s+us|futsal)\b/i.test(passport.data.sport) ? (
+          <AthletePassportFootballPreview
+            data={passport.data}
+            footballData={footballData}
+            crmReference={projectReference}
+            onClose={() => setViewerOpen(false)}
+          />
+        ) : null}
     </section>
   );
 }

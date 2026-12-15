@@ -236,6 +236,198 @@ export type AthletePassportBadmintonImportPreview = {
   warnings: string[];
 };
 
+export type AthletePassportFootballEvidenceLevel =
+  | "declared"
+  | "verified"
+  | "official";
+export type AthletePassportFootballSourceKind =
+  | "manual"
+  | "asf_api"
+  | "aff_api"
+  | "footstats_api";
+export type AthletePassportFootballCoverage =
+  | "complete"
+  | "partial"
+  | "unknown";
+export type AthletePassportFootballCompetitionKind =
+  | "league"
+  | "cup"
+  | "friendly"
+  | "other";
+export type AthletePassportFootballPosition =
+  | "goalkeeper"
+  | "right_back"
+  | "centre_back"
+  | "left_back"
+  | "defensive_midfielder"
+  | "central_midfielder"
+  | "attacking_midfielder"
+  | "right_winger"
+  | "left_winger"
+  | "second_striker"
+  | "striker";
+export type AthletePassportFootballPresenceStatus =
+  | "roster_only"
+  | "match_sheet"
+  | "unused_substitute"
+  | "starter"
+  | "substitute_entered"
+  | "participation_unknown";
+
+export type AthletePassportFootballProvenance = {
+  sourceKind: AthletePassportFootballSourceKind;
+  sourceName: string;
+  sourceUrl: string;
+  observedAt: string;
+  evidenceLevel: AthletePassportFootballEvidenceLevel;
+  coverage: AthletePassportFootballCoverage;
+  coverageNote: string;
+};
+
+export type AthletePassportFootballProfile = {
+  birthDate: string | null;
+  nationalities: AthletePassportNationality[];
+  heightCm: number | null;
+  weightKg: number | null;
+  shirtNumber: number | null;
+  club: string;
+  team: string;
+  division: string;
+  strongFoot: "left" | "right" | "both" | null;
+  primaryPosition: AthletePassportFootballPosition | null;
+  secondaryPositions: AthletePassportFootballPosition[];
+  sportingPresentation: string;
+  qualities: string[];
+  project: string;
+  languages: string[];
+  education: string;
+  videoLinks: Array<{ label: string; url: string }>;
+};
+
+export type AthletePassportFootballAvailability = {
+  contractStatus: "under_contract" | "free_agent" | "amateur" | "unknown" | null;
+  availableFrom: string | null;
+  soughtLevel: string;
+  mobility: string;
+  soughtRegions: string[];
+  soughtCountries: string[];
+  openToTrials: boolean | null;
+  representation: string;
+  contactAuthorized: boolean | null;
+};
+
+export type AthletePassportFootballCareerPeriod = {
+  id: string;
+  club: string;
+  team: string;
+  division: string;
+  from: string | null;
+  to: string | null;
+};
+
+export type AthletePassportFootballSeasonTotals = {
+  appearances: number | null;
+  starts: number | null;
+  minutes: number | null;
+  goals: number | null;
+  assists: number | null;
+  yellowCards: number | null;
+  redCards: number | null;
+  goalsConceded: number | null;
+  cleanSheets: number | null;
+  saves: number | null;
+  penaltiesSaved: number | null;
+};
+
+export type AthletePassportFootballSeason = {
+  id: string;
+  season: string;
+  club: string;
+  team: string;
+  division: string;
+  competition: string;
+  competitionKind: AthletePassportFootballCompetitionKind;
+  totals: AthletePassportFootballSeasonTotals;
+  totalsCoverage: AthletePassportFootballCoverage;
+  minutesCoverage: AthletePassportFootballCoverage;
+};
+
+export type AthletePassportFootballMatch = {
+  id: string;
+  seasonId: string;
+  officialMatchId: string | null;
+  eventDate: string | null;
+  competition: string;
+  competitionKind: AthletePassportFootballCompetitionKind;
+  team: string;
+  opponent: string;
+  score: string;
+  presenceStatus: AthletePassportFootballPresenceStatus;
+  starter: boolean | null;
+  entryMinute: number | null;
+  exitMinute: number | null;
+  minutes: number | null;
+  goals: number | null;
+  assists: number | null;
+  yellowCards: number | null;
+  redCards: number | null;
+  goalsConceded: number | null;
+  cleanSheet: boolean | null;
+  saves: number | null;
+  penaltiesSaved: number | null;
+};
+
+export type AthletePassportFootballDocumentedHonour = {
+  id: string;
+  period: string;
+  kind: "title" | "final" | "promotion" | "selection" | "distinction";
+  competition: string;
+  team: string;
+  fact: string;
+};
+
+export type AthletePassportFootballHighlight = {
+  id: string;
+  label: string;
+  url: string;
+};
+
+export type AthletePassportFootballData = {
+  source: AthletePassportFootballProvenance | null;
+  profile: AthletePassportFootballProfile | null;
+  availability: AthletePassportFootballAvailability | null;
+  career: AthletePassportFootballCareerPeriod[];
+  seasons: AthletePassportFootballSeason[];
+  matches: AthletePassportFootballMatch[];
+  documentedHonours: AthletePassportFootballDocumentedHonour[];
+  highlights: AthletePassportFootballHighlight[];
+  version: number | null;
+};
+
+export type AthletePassportFootballImportPayload = {
+  source: AthletePassportFootballProvenance;
+  profile: AthletePassportFootballProfile | null;
+  availability: AthletePassportFootballAvailability | null;
+  career: AthletePassportFootballCareerPeriod[];
+  seasons: AthletePassportFootballSeason[];
+  matches: AthletePassportFootballMatch[];
+  documentedHonours: AthletePassportFootballDocumentedHonour[];
+  highlights: AthletePassportFootballHighlight[];
+};
+
+export type AthletePassportFootballImportPreview = {
+  fingerprint: string;
+  payload: AthletePassportFootballImportPayload;
+  counts: {
+    careerPeriods: number;
+    seasons: number;
+    matches: number;
+    documentedHonours: number;
+    highlights: number;
+  };
+  warnings: string[];
+};
+
 export type AthletePassportBasketballStatKey =
   | "gamesPlayed"
   | "minutesPerGame"

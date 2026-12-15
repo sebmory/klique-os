@@ -12,12 +12,17 @@ import {
   loadAthletePassportBadmintonData,
   loadAthletePassportBadmintonTournaments,
 } from "@/lib/athlete-passports/badminton";
+import {
+  isAssociationFootballSport,
+  loadAthletePassportFootballData,
+} from "@/lib/athlete-passports/football";
 import { parseConfirmedNationalities } from "@/lib/athlete-passports/nationalities";
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
 import type {
   AthletePassportBasketballStats,
   AthletePassportBadmintonData,
   AthletePassportBadmintonTournament,
+  AthletePassportFootballData,
   AthletePassportRecord,
 } from "@/types/athlete-passport";
 
@@ -47,6 +52,10 @@ type HandlerDependencies = {
     workspaceId: string,
     athleteId: string,
   ) => Promise<AthletePassportBadmintonData>;
+  getFootballData?: (
+    workspaceId: string,
+    athleteId: string,
+  ) => Promise<AthletePassportFootballData>;
 };
 
 const defaultDependencies: HandlerDependencies = {
@@ -59,6 +68,7 @@ const defaultDependencies: HandlerDependencies = {
   getBasketballStats: AthletePassportBasketballStatsRepository.list,
   getBadmintonTournaments: loadAthletePassportBadmintonTournaments,
   getBadmintonData: loadAthletePassportBadmintonData,
+  getFootballData: loadAthletePassportFootballData,
 };
 
 const isBasketballPassport = (passport: AthletePassportRecord | null): boolean =>
@@ -66,6 +76,9 @@ const isBasketballPassport = (passport: AthletePassportRecord | null): boolean =
 
 const isBadmintonPassport = (passport: AthletePassportRecord | null): boolean =>
   Boolean(passport && /\bbadminton\b/i.test(passport.data.sport));
+
+const isFootballPassport = (passport: AthletePassportRecord | null): boolean =>
+  Boolean(passport && isAssociationFootballSport(passport.data.sport));
 
 export const createAthletePassportHandlers = (
   dependencies: HandlerDependencies = defaultDependencies,
@@ -95,12 +108,17 @@ export const createAthletePassportHandlers = (
               ?? defaultDependencies.getBadmintonData!)(workspaceId, eligible.athleteId),
           ])
         : [[], { rankings: [], interclubs: [], documentedHonours: [] }];
+      const footballData = isFootballPassport(passport)
+        ? await (dependencies.getFootballData
+          ?? defaultDependencies.getFootballData!)(workspaceId, eligible.athleteId)
+        : null;
       return athletePassportPrivateJson({
         ok: true,
         passport: passport ? toAthletePassportPrivateDto(passport) : null,
         basketballStats,
         badmintonTournaments,
         badmintonData,
+        footballData,
         projectReference: {
           objective: String(eligible.athlete.objective ?? "").trim(),
           longTerm: String(eligible.athlete.longTerm ?? "").trim(),

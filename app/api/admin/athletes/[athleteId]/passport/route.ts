@@ -20,6 +20,10 @@ import {
   loadAthletePassportBadmintonData,
   loadAthletePassportBadmintonTournaments,
 } from "@/lib/athlete-passports/badminton";
+import {
+  isAssociationFootballSport,
+  loadAthletePassportFootballData,
+} from "@/lib/athlete-passports/football";
 import { parseConfirmedNationalities } from "@/lib/athlete-passports/nationalities";
 import { AthletePassportVisualsRepository } from "@/lib/athlete-passports/visuals";
 import {
@@ -35,6 +39,7 @@ import type {
   AthletePassportCrmProjectReference,
   AthletePassportData,
   AthletePassportExistingDistinction,
+  AthletePassportFootballData,
   AthletePassportRecord,
   AthletePassportVisualOption,
 } from "@/types/athlete-passport";
@@ -70,6 +75,10 @@ type HandlerDependencies = {
     workspaceId: string,
     athleteId: string,
   ) => Promise<AthletePassportBadmintonData>;
+  getFootballData?: (
+    workspaceId: string,
+    athleteId: string,
+  ) => Promise<AthletePassportFootballData>;
   getExistingDistinctions: (
     athleteId: string,
     workspaceId: string,
@@ -104,6 +113,7 @@ const defaultDependencies: HandlerDependencies = {
   getBasketballStats: AthletePassportBasketballStatsRepository.list,
   getBadmintonTournaments: loadAthletePassportBadmintonTournaments,
   getBadmintonData: loadAthletePassportBadmintonData,
+  getFootballData: loadAthletePassportFootballData,
   getExistingDistinctions: listAthleteDistinctions,
   getAvailableVisuals: (workspaceId, athleteId, eligible) =>
     AthletePassportVisualsRepository.list(workspaceId, athleteId, {
@@ -195,6 +205,9 @@ const isBasketballPassport = (data: AthletePassportData): boolean =>
 const isBadmintonPassport = (data: AthletePassportData): boolean =>
   /\bbadminton\b/i.test(data.sport.normalize("NFKD").replace(/\p{Diacritic}/gu, ""));
 
+const isFootballPassport = (data: AthletePassportData): boolean =>
+  isAssociationFootballSport(data.sport);
+
 export const createAdminAthletePassportHandlers = (
   dependencies: HandlerDependencies = defaultDependencies,
 ) => ({
@@ -243,6 +256,12 @@ export const createAdminAthletePassportHandlers = (
             ),
           ])
         : [[], { rankings: [], interclubs: [], documentedHonours: [] }];
+      const footballData = isFootballPassport(displayedData)
+        ? await (dependencies.getFootballData ?? defaultDependencies.getFootballData!)(
+            authorization.access.workspaceId,
+            eligible.athleteId,
+          )
+        : null;
       return athletePassportPrivateJson({
         ok: true,
         passport: passport ? toAthletePassportPrivateDto(passport) : null,
@@ -250,6 +269,7 @@ export const createAdminAthletePassportHandlers = (
         basketballStats,
         badmintonTournaments,
         badmintonData,
+        footballData,
         existingDistinctions: existingDistinctions.map(toExistingDistinction),
         existingPalmares: eligible.athlete.palmares.trim(),
         availableVisuals,
@@ -342,12 +362,19 @@ export const createAdminAthletePassportHandlers = (
             ),
           ])
         : [[], { rankings: [], interclubs: [], documentedHonours: [] }];
+      const footballData = isFootballPassport(result.passport.data)
+        ? await (dependencies.getFootballData ?? defaultDependencies.getFootballData!)(
+            authorization.access.workspaceId,
+            eligible.athleteId,
+          )
+        : null;
       return athletePassportPrivateJson({
         ok: true,
         passport: toAthletePassportPrivateDto(result.passport),
         basketballStats,
         badmintonTournaments,
         badmintonData,
+        footballData,
       }, result.status === "created" ? 201 : 200);
     } catch (error) {
       return athletePassportErrorResponse(error);
