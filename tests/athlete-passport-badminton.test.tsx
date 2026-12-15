@@ -7,6 +7,7 @@ import {
 import {
   buildBadmintonPassportPages,
 } from "@/lib/athlete-passports/badminton-passport-export";
+import { badmintonPassportLocalFixture } from "@/lib/athlete-passports/badminton-local-fixture";
 import type {
   AthletePassportData,
 } from "@/types/athlete-passport";
@@ -56,12 +57,19 @@ const candidate: SportsWatchCandidate = {
   version: 1,
 };
 
+const emptyBadmintonData = {
+  rankings: [],
+  interclubs: [],
+  documentedHonours: [],
+};
+
 describe("badminton Player Passport", () => {
   it("builds career pages from collected matches without claiming complete coverage", () => {
     const tournaments = buildAthletePassportBadmintonTournaments([candidate]);
     const pages = buildBadmintonPassportPages({
       data,
       tournaments,
+      badmintonData: emptyBadmintonData,
       crmReference: {
         objective: "",
         longTerm: "",
@@ -94,6 +102,7 @@ describe("badminton Player Passport", () => {
     expect(pages.map((page) => page.kind)).toEqual([
       "profile",
       "path",
+      "explorer",
       "career",
     ]);
   });
@@ -128,6 +137,7 @@ describe("badminton Player Passport", () => {
         },
       },
       tournaments: [],
+      badmintonData: emptyBadmintonData,
       crmReference: {
         objective: "",
         longTerm: "",
@@ -154,6 +164,7 @@ describe("badminton Player Passport", () => {
       <AthletePassportBadmintonPreview
         data={data}
         tournaments={[]}
+        badmintonData={emptyBadmintonData}
         crmReference={{
           objective: "",
           longTerm: "",
@@ -174,5 +185,48 @@ describe("badminton Player Passport", () => {
     expect(markup).not.toContain("Club / équipe CRM");
     expect(markup).not.toContain("Non renseigné");
     expect(markup).not.toContain("en préparation");
+  });
+
+  it("adds rankings, interclubs, documented honours and the performance explorer", () => {
+    const tournaments = buildAthletePassportBadmintonTournaments([candidate]);
+    const pages = buildBadmintonPassportPages({
+      data,
+      tournaments,
+      badmintonData: badmintonPassportLocalFixture,
+      crmReference: {
+        objective: "",
+        longTerm: "",
+        desiredAreas: "",
+        heightWeight: "",
+        birthDate: "2007-06-28",
+        nationalities: [],
+      },
+    });
+    const markup = renderToStaticMarkup(
+      <AthletePassportBadmintonPreview
+        data={data}
+        tournaments={tournaments}
+        badmintonData={badmintonPassportLocalFixture}
+        crmReference={{
+          objective: "",
+          longTerm: "",
+          desiredAreas: "",
+          heightWeight: "",
+          birthDate: "2007-06-28",
+          nationalities: [],
+        }}
+      />,
+    );
+
+    expect(pages.map((page) => page.kind)).toEqual(expect.arrayContaining([
+      "profile",
+      "interclubs",
+      "documented-honours",
+      "explorer",
+    ]));
+    expect(markup).toContain("National");
+    expect(markup).toContain("#154");
+    expect(markup).toContain("Interclubs");
+    expect(markup).toContain("Performance");
   });
 });

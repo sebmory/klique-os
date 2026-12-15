@@ -55,6 +55,7 @@ import {
   verifySwissBadmintonProfile,
   type SwissBadmintonProfileConfig,
 } from "@/lib/sports-watch/swiss-badminton-collector";
+import { isSwissBadmintonAutomatedCollectionEnabled } from "@/lib/sports-watch/activation";
 import {
   SWISS_BASKETBALL_BASE_URL,
   SWISS_BASKETBALL_DEFAULT_FEDERATION_ID,
@@ -936,6 +937,15 @@ export const createSportsWatchService = (
     playerId: unknown,
     identity: SportsWatchAdminIdentity,
   ): Promise<SwissBadmintonIdentityVerification> => {
+    if (
+      process.env.NODE_ENV !== "test"
+      && !isSwissBadmintonAutomatedCollectionEnabled()
+    ) {
+      throw new SportsWatchError(
+        "validation",
+        "La vérification automatisée Swiss Badminton est désactivée. Les routes officielles identifiées par l’audit interdisent la collecte automatisée ; utilisez l’import manuel structuré.",
+      );
+    }
     const athlete = await resolveAuthoritativeAthlete(athleteId, identity);
     const url = normalize(profileUrl);
     if (!url) throw new SportsWatchError("validation", "Saisissez l’URL du profil officiel.");
@@ -1501,6 +1511,16 @@ export const createSportsWatchService = (
     } = {},
   ): Promise<SportsWatchRunResult> {
     const sourceKey = requireSourceKey(sourceKeyValue);
+    if (
+      sourceKey === "swiss-badminton"
+      && process.env.NODE_ENV !== "test"
+      && !isSwissBadmintonAutomatedCollectionEnabled()
+    ) {
+      throw new SportsWatchError(
+        "validation",
+        "La collecte automatisée Swiss Badminton est désactivée. Sont suspendus : lancement Admin, actualisation quotidienne Sports Watch et actualisation automatique du Player Passport. L’import manuel structuré reste disponible.",
+      );
+    }
     const source = sourceDefinitions[sourceKey];
     const athlete = options.preparedAthlete
       ?? await resolveAuthoritativeAthlete(athleteId, identity);

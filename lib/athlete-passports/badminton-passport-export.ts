@@ -1,11 +1,20 @@
 import type {
   AthletePassportBadmintonDiscipline,
+  AthletePassportBadmintonData,
+  AthletePassportBadmintonDocumentedHonour,
+  AthletePassportBadmintonInterclubSeason,
   AthletePassportBadmintonMatch,
   AthletePassportBadmintonTournament,
   AthletePassportCrmProjectReference,
   AthletePassportData,
 } from "@/types/athlete-passport";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
+import {
+  badmintonPerformanceMatches,
+  bestDocumentedBadmintonRank,
+  latestBadmintonRankings,
+  summarizeBadmintonPerformance,
+} from "@/lib/athlete-passports/badminton-performance";
 
 export type BadmintonPassportPage =
   | { id: string; kind: "profile"; title: string }
@@ -17,6 +26,21 @@ export type BadmintonPassportPage =
     tournaments: AthletePassportBadmintonTournament[];
     continuation: number;
   }
+  | {
+    id: string;
+    kind: "interclubs";
+    title: string;
+    seasons: AthletePassportBadmintonInterclubSeason[];
+    continuation: number;
+  }
+  | {
+    id: string;
+    kind: "documented-honours";
+    title: string;
+    honours: AthletePassportBadmintonDocumentedHonour[];
+    continuation: number;
+  }
+  | { id: string; kind: "explorer"; title: string }
   | {
     id: string;
     kind: "honours";
@@ -44,6 +68,7 @@ export type BadmintonPassportPage =
 export type BadmintonPassportExportInput = {
   data: AthletePassportData;
   tournaments: AthletePassportBadmintonTournament[];
+  badmintonData: AthletePassportBadmintonData;
   crmReference: AthletePassportCrmProjectReference;
 };
 
@@ -114,6 +139,15 @@ export const buildBadmintonPassportPages = (
       });
     }
   }
+  for (let index = 0; index < input.badmintonData.interclubs.length; index += 5) {
+    pages.push({
+      id: `interclubs-${index / 5}`,
+      kind: "interclubs",
+      title: "Interclubs",
+      seasons: input.badmintonData.interclubs.slice(index, index + 5),
+      continuation: index / 5,
+    });
+  }
   for (let index = 0; index < input.data.honours.length; index += 6) {
     pages.push({
       id: `honours-${index / 6}`,
@@ -122,6 +156,21 @@ export const buildBadmintonPassportPages = (
       honours: input.data.honours.slice(index, index + 6),
       continuation: index / 6,
     });
+  }
+  for (let index = 0; index < input.badmintonData.documentedHonours.length; index += 6) {
+    pages.push({
+      id: `documented-honours-${index / 6}`,
+      kind: "documented-honours",
+      title: "Palmarès officiel",
+      honours: input.badmintonData.documentedHonours.slice(index, index + 6),
+      continuation: index / 6,
+    });
+  }
+  if (
+    input.badmintonData.rankings.length > 0
+    || badmintonPerformanceMatches(input.tournaments, input.badmintonData).length > 0
+  ) {
+    pages.push({ id: "explorer", kind: "explorer", title: "Performance" });
   }
   for (let index = 0; index < input.data.gallery.length; index += 4) {
     pages.push({
@@ -349,11 +398,194 @@ const drawProfile = async (
       maxWidth: 1010,
     });
   }
+  const rankingFamilies = [
+    { family: "national" as const, label: "CLASSEMENT NATIONAL" },
+    { family: "junior" as const, label: "JUNIOR SERIES" },
+  ].map((entry) => ({
+    ...entry,
+    rankings: latestBadmintonRankings(input.badmintonData.rankings, entry.family),
+  })).filter((entry) => entry.rankings.length > 0);
+  let rankingY = imageY + 35;
+  for (const entry of rankingFamilies) {
+    const height = 50 + entry.rankings.length * 38;
+    context.fillStyle = "rgba(17, 16, 13, 0.82)";
+    roundedRect(context, 720, rankingY, 385, height, 12);
+    context.fill();
+    drawText(context, entry.label, 742, rankingY + 28, 15, {
+      color: "#f2d13d",
+      weight: 900,
+    });
+    entry.rankings.forEach((ranking, index) => {
+      const lineY = rankingY + 58 + index * 38;
+      drawText(context, disciplineLabels[ranking.discipline].toUpperCase(), 742, lineY, 14, {
+        color: "#ffffff",
+        weight: 800,
+      });
+      context.textAlign = "right";
+      drawText(context, ranking.rank === null ? "—" : `#${ranking.rank}`, 1080, lineY, 24, {
+        color: "#ffffff",
+        weight: 900,
+      });
+      context.textAlign = "left";
+    });
+    rankingY += height + 12;
+  }
   if (input.data.shortPresentation.trim()) {
     context.font = "700 27px Arial, sans-serif";
     context.fillStyle = "#11100d";
     wrapText(context, input.data.shortPresentation, 70, 980, 1060, 38, 8);
   }
+};
+
+const drawInterclubs = (
+  context: CanvasRenderingContext2D,
+  page: Extract<BadmintonPassportPage, { kind: "interclubs" }>,
+) => {
+  drawPageHeading(context, "Carrière", "Clubs & interclubs", page.continuation > 0);
+  let y = 300;
+  for (const season of page.seasons) {
+    const completed = season.matches.filter((match) =>
+      match.outcome === "victory" || match.outcome === "defeat");
+    const victories = completed.filter((match) => match.outcome === "victory").length;
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(60, y, 1080, 174);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(60, y, 10, 174);
+    drawText(context, season.season.toUpperCase(), 95, y + 38, 17, {
+      color: "#68645b",
+      weight: 900,
+    });
+    drawText(context, season.club.toUpperCase(), 95, y + 82, 30, {
+      weight: 900,
+      maxWidth: 680,
+    });
+    drawText(context, `${season.team} · ${season.division}`, 95, y + 116, 18, {
+      color: "#68645b",
+      weight: 800,
+      maxWidth: 680,
+    });
+    context.textAlign = "right";
+    drawText(context, `${season.matches.length} MATCHS`, 1105, y + 58, 18, {
+      weight: 900,
+    });
+    drawText(context, completed.length === 0 ? "BILAN INCOMPLET" : `${victories} V · ${completed.length - victories} D`, 1105, y + 94, 17, {
+      color: completed.length === 0 ? "#68645b" : "#166534",
+      weight: 900,
+    });
+    context.textAlign = "left";
+    drawText(context, season.provenance.coverage === "complete" ? "COUVERTURE COMPLÈTE" : "COUVERTURE PARTIELLE", 95, y + 151, 14, {
+      color: "#68645b",
+      weight: 800,
+    });
+    y += 194;
+  }
+};
+
+const drawDocumentedHonours = (
+  context: CanvasRenderingContext2D,
+  page: Extract<BadmintonPassportPage, { kind: "documented-honours" }>,
+) => {
+  drawPageHeading(context, "Preuves officielles", "Palmarès documenté", page.continuation > 0);
+  let y = 300;
+  for (const honour of page.honours) {
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(60, y, 1080, 148);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(60, y, 1080, 8);
+    drawText(context, `${honour.year} · ${honour.kind === "winner" ? "VICTOIRE" : "FINALE"}`, 90, y + 42, 17, {
+      color: "#68645b",
+      weight: 900,
+    });
+    drawText(context, honour.tournament, 90, y + 88, 27, {
+      weight: 900,
+      maxWidth: 1010,
+    });
+    drawText(context, honour.event, 90, y + 122, 18, {
+      color: "#68645b",
+      weight: 800,
+      maxWidth: 1010,
+    });
+    y += 168;
+  }
+};
+
+const drawExplorer = (
+  context: CanvasRenderingContext2D,
+  input: BadmintonPassportExportInput,
+) => {
+  drawPageHeading(context, "Performance", "Explorateur badminton");
+  const matches = badmintonPerformanceMatches(input.tournaments, input.badmintonData);
+  const summary = summarizeBadmintonPerformance(matches);
+  const national = latestBadmintonRankings(input.badmintonData.rankings, "national");
+  const best = bestDocumentedBadmintonRank(input.badmintonData.rankings);
+  const cards = [
+    { label: "MATCHS DOCUMENTÉS", value: String(summary.matches) },
+    { label: "VICTOIRES", value: String(summary.victories) },
+    { label: "DÉFAITES", value: String(summary.defeats) },
+    {
+      label: "TAUX DE VICTOIRE",
+      value: summary.winRate === null ? "—" : `${Math.round(summary.winRate * 100)} %`,
+    },
+    { label: "SETS GAGNÉS", value: summary.setsWon === null ? "—" : String(summary.setsWon) },
+    { label: "SETS PERDUS", value: summary.setsLost === null ? "—" : String(summary.setsLost) },
+  ];
+  cards.forEach((card, index) => {
+    const x = 60 + (index % 3) * 370;
+    const y = 300 + Math.floor(index / 3) * 145;
+    context.fillStyle = index === 0 ? "#11100d" : "rgba(255, 255, 255, 0.62)";
+    context.fillRect(x, y, 350, 125);
+    drawText(context, card.label, x + 24, y + 34, 14, {
+      color: index === 0 ? "#f2d13d" : "#68645b",
+      weight: 900,
+    });
+    drawText(context, card.value, x + 24, y + 92, 48, {
+      color: index === 0 ? "#ffffff" : "#11100d",
+      weight: 900,
+    });
+  });
+  drawText(context, "CLASSEMENT NATIONAL ACTUEL", 60, 640, 17, {
+    color: "#68645b",
+    weight: 900,
+  });
+  national.forEach((ranking, index) => {
+    const x = 60 + index * 370;
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(x, 675, 350, 180);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(x, 675, 350, 8);
+    drawText(context, disciplineLabels[ranking.discipline].toUpperCase(), x + 24, 718, 17, {
+      weight: 900,
+    });
+    drawText(context, ranking.rank === null ? "—" : `#${ranking.rank}`, x + 24, 785, 52, {
+      weight: 900,
+    });
+    drawText(context, ranking.points === null ? "Points non documentés" : `${ranking.points.toLocaleString("fr-CH")} points`, x + 24, 828, 16, {
+      color: "#68645b",
+      weight: 800,
+    });
+  });
+  context.fillStyle = "#11100d";
+  context.fillRect(60, 910, 1080, 190);
+  drawText(context, "MEILLEUR CLASSEMENT DOCUMENTÉ", 90, 958, 16, {
+    color: "#f2d13d",
+    weight: 900,
+  });
+  drawText(context, best?.rank === null || best === null ? "—" : `#${best.rank}`, 90, 1040, 66, {
+    color: "#ffffff",
+    weight: 900,
+  });
+  if (best) {
+    drawText(context, `${disciplineLabels[best.discipline]} · ${best.family === "national" ? "National" : "Junior"} · S${best.week}/${best.year}`, 280, 1020, 22, {
+      color: "#ffffff",
+      weight: 850,
+      maxWidth: 800,
+    });
+  }
+  drawText(context, "Les ruptures et valeurs manquantes restent visibles ; aucune donnée n’est interpolée.", 60, 1190, 18, {
+    color: "#68645b",
+    weight: 800,
+    maxWidth: 1080,
+  });
 };
 
 const drawProject = (
@@ -551,7 +783,10 @@ const renderPage = async (
   if (page.kind === "profile") await drawProfile(context, input);
   if (page.kind === "project") drawProject(context, input);
   if (page.kind === "path") drawPath(context, input, page);
+  if (page.kind === "interclubs") drawInterclubs(context, page);
   if (page.kind === "honours") drawHonours(context, page);
+  if (page.kind === "documented-honours") drawDocumentedHonours(context, page);
+  if (page.kind === "explorer") drawExplorer(context, input);
   if (page.kind === "gallery") await drawGallery(context, page);
   if (page.kind === "career") drawCareer(context, page);
   drawFooter(context, pageNumber, total);

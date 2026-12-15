@@ -181,6 +181,68 @@
   color: #fff;
 }
 
+.profileRankings {
+  position: absolute;
+  z-index: 2;
+  top: clamp(0.75rem, 2.5cqi, 1.25rem);
+  right: clamp(0.75rem, 2.5cqi, 1.25rem);
+  display: grid;
+  width: min(45%, 18rem);
+  gap: clamp(0.35rem, 0.9cqi, 0.55rem);
+}
+
+.profileRankings section {
+  padding: clamp(0.45rem, 1.2cqi, 0.7rem);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  background: rgba(17, 16, 13, 0.82);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+
+.profileRankings p {
+  margin: 0 0 0.35rem;
+  color: var(--passport-yellow);
+  font-size: clamp(0.45rem, 1cqi, 0.56rem);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.profileRankings ul {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profileRankings li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.35rem;
+  align-items: baseline;
+}
+
+.profileRankings li span {
+  overflow: hidden;
+  font-size: clamp(0.48rem, 1.05cqi, 0.6rem);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileRankings li strong {
+  font: 900 clamp(0.78rem, 1.8cqi, 1rem) / 1 "Arial Narrow", Impact, sans-serif;
+}
+
+.profileRankings li small {
+  grid-column: 1 / -1;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: clamp(0.4rem, 0.85cqi, 0.48rem);
+  font-weight: 750;
+}
+
 .profileIdentity > p {
   width: fit-content;
   margin: 0 0 clamp(0.45rem, 1.2cqi, 0.65rem);
@@ -397,6 +459,15 @@
   font-weight: 800;
 }
 
+.timeline article > small {
+  display: block;
+  margin-top: 0.32rem;
+  color: rgba(17, 16, 13, 0.52);
+  font-size: clamp(0.44rem, 0.95cqi, 0.54rem);
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
 .coverageNote {
   margin: clamp(0.75rem, 2cqi, 1rem) 0 0;
   padding: clamp(0.48rem, 1.2cqi, 0.65rem);
@@ -521,6 +592,302 @@
   font-size: clamp(0.64rem, 1.4cqi, 0.8rem);
 }
 
+.honoursList strong small {
+  display: block;
+  margin-top: 0.25rem;
+  color: rgba(17, 16, 13, 0.58);
+  font-size: 0.82em;
+  font-weight: 750;
+}
+
+.performanceExplorer {
+  --chart-line: #11100d;
+}
+
+.performanceFilters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.35rem, 1cqi, 0.6rem);
+  margin-bottom: clamp(0.7rem, 1.8cqi, 1rem);
+}
+
+.performanceFilters label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.42rem, 0.9cqi, 0.52rem);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.performanceFilters select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid rgba(17, 16, 13, 0.22);
+  border-radius: 6px;
+  padding: clamp(0.3rem, 0.75cqi, 0.42rem);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--passport-ink);
+  font-size: clamp(0.48rem, 1cqi, 0.58rem);
+  font-weight: 800;
+}
+
+.metricTabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: clamp(0.7rem, 1.8cqi, 1rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.metricTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.metricTabs button {
+  flex: 0 0 auto;
+  border: 1px solid rgba(17, 16, 13, 0.24);
+  border-radius: 999px;
+  padding: 0.35rem 0.55rem;
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--passport-ink);
+  cursor: pointer;
+  font-size: clamp(0.44rem, 0.9cqi, 0.54rem);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.metricTabs button[data-active="true"] {
+  border-color: var(--passport-yellow);
+  background: var(--passport-yellow);
+}
+
+.performanceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(11rem, 0.65fr);
+  gap: clamp(0.6rem, 1.5cqi, 0.9rem);
+}
+
+.performanceChart,
+.performanceSummary,
+.performanceRelations section {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid rgba(17, 16, 13, 0.15);
+  border-radius: 8px;
+  padding: clamp(0.6rem, 1.5cqi, 0.85rem);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.performanceChart figcaption {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.performanceChart figcaption div {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.performanceChart figcaption span,
+.performanceSummary header p {
+  margin: 0;
+  color: rgba(17, 16, 13, 0.56);
+  font-size: clamp(0.44rem, 0.95cqi, 0.54rem);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.performanceChart figcaption strong {
+  font: 900 clamp(0.9rem, 2cqi, 1.2rem) / 1 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.performanceChart figcaption p {
+  margin: 0;
+  color: rgba(17, 16, 13, 0.62);
+  font-size: clamp(0.42rem, 0.9cqi, 0.52rem);
+  font-weight: 750;
+  text-align: right;
+}
+
+.rankingChart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rankingChart circle {
+  fill: var(--passport-yellow);
+  stroke: var(--passport-ink);
+  stroke-width: 0.8;
+}
+
+.chartGridLine {
+  stroke: rgba(17, 16, 13, 0.12);
+  stroke-width: 0.5;
+}
+
+.chartSeriesLine {
+  stroke: var(--chart-line);
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.rankingChart ol {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0 0;
+  overflow-x: auto;
+  border-top: 1px solid rgba(17, 16, 13, 0.12);
+  list-style: none;
+}
+
+.rankingChart li {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 0.08rem;
+  min-width: 3.5rem;
+  font-size: clamp(0.4rem, 0.82cqi, 0.48rem);
+}
+
+.rankingChart li span {
+  color: rgba(17, 16, 13, 0.58);
+  font-weight: 750;
+}
+
+.rankingChart li strong {
+  font-size: 1.08em;
+  font-weight: 900;
+}
+
+.performanceEmpty {
+  margin: 0;
+  padding: 2rem 1rem;
+  color: rgba(17, 16, 13, 0.62);
+  font-size: clamp(0.5rem, 1.05cqi, 0.62rem);
+  font-weight: 750;
+  text-align: center;
+}
+
+.metricValue {
+  display: grid;
+  min-height: 9rem;
+  align-content: center;
+  justify-items: center;
+}
+
+.metricValue strong {
+  font: 900 clamp(3rem, 9cqi, 5rem) / 0.9 "Arial Narrow", Impact, sans-serif;
+}
+
+.metricValue span {
+  margin-top: 0.45rem;
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.46rem, 1cqi, 0.58rem);
+  font-weight: 800;
+}
+
+.performanceSummary {
+  background: var(--passport-ink);
+  color: #fff;
+}
+
+.performanceSummary header h4 {
+  margin: 0.28rem 0 0;
+  font: 900 clamp(1.2rem, 3cqi, 1.8rem) / 1 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.performanceSummary dl {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.8rem 0 0;
+}
+
+.performanceSummary dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.performanceSummary dt {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: clamp(0.44rem, 0.95cqi, 0.54rem);
+  font-weight: 750;
+}
+
+.performanceSummary dd {
+  margin: 0;
+  color: var(--passport-yellow);
+  font-size: clamp(0.62rem, 1.3cqi, 0.78rem);
+  font-weight: 900;
+}
+
+.performanceRelations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.6rem, 1.5cqi, 0.9rem);
+  margin-top: clamp(0.6rem, 1.5cqi, 0.9rem);
+}
+
+.performanceRelations h4 {
+  margin: 0 0 0.5rem;
+  font: 900 clamp(0.7rem, 1.5cqi, 0.9rem) / 1 "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase;
+}
+
+.performanceRelations p {
+  margin: 0;
+  color: rgba(17, 16, 13, 0.58);
+  font-size: clamp(0.46rem, 1cqi, 0.58rem);
+}
+
+.performanceRelations ol {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.performanceRelations li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.05rem 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid rgba(17, 16, 13, 0.1);
+}
+
+.performanceRelations li span {
+  overflow: hidden;
+  font-size: clamp(0.46rem, 1cqi, 0.58rem);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.performanceRelations li strong {
+  font-size: clamp(0.5rem, 1.05cqi, 0.62rem);
+  font-weight: 900;
+}
+
+.performanceRelations li small {
+  grid-column: 1 / -1;
+  color: rgba(17, 16, 13, 0.55);
+  font-size: clamp(0.4rem, 0.82cqi, 0.48rem);
+  font-weight: 750;
+}
+
 .galleryGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -571,5 +938,18 @@
 
   .projectGrid {
     grid-template-columns: 1fr;
+  }
+
+  .profileRankings {
+    width: min(52%, 16rem);
+  }
+
+  .performanceFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .performanceGrid,
+  .performanceRelations {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -63,6 +63,11 @@ type SportsWatchDashboardPayload = {
   beBasketBindings?: BeBasketBinding[];
   swissBasketballBindings?: SwissBasketballBinding[];
   latestRefresh?: SportsWatchRefreshBatchSummary | null;
+  swissBadmintonAutomatedCollection?: {
+    enabled: boolean;
+    affectedOperations: string[];
+    manualImportAvailable: boolean;
+  };
   message?: string;
 };
 
@@ -435,6 +440,16 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
     useState<SportsWatchRefreshSummary[]>([]);
   const [refreshAllDetailsOpen, setRefreshAllDetailsOpen] = useState(false);
   const [latestRefresh, setLatestRefresh] = useState<SportsWatchRefreshBatchSummary | null>(null);
+  const [
+    swissBadmintonAutomatedCollection,
+    setSwissBadmintonAutomatedCollection,
+  ] = useState<NonNullable<
+    SportsWatchDashboardPayload["swissBadmintonAutomatedCollection"]
+  >>({
+    enabled: false,
+    affectedOperations: [],
+    manualImportAvailable: true,
+  });
   const [workspaceId, setWorkspaceId] = useState("");
   const [navigationReady, setNavigationReady] = useState(false);
   const [openAthleteIds, setOpenAthleteIds] = useState<Set<string>>(new Set());
@@ -535,7 +550,9 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
       safvBindings,
       beBasketBindings,
       swissBasketballBindings,
-    }),
+    }).filter((task) =>
+      task.sourceKey !== "swiss-badminton"
+      || swissBadmintonAutomatedCollection.enabled),
     [
       athletes,
       beBasketBindings,
@@ -543,6 +560,7 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
       safvBindings,
       swissBasketballBindings,
       swissBindings,
+      swissBadmintonAutomatedCollection.enabled,
     ],
   );
 
@@ -594,6 +612,13 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
           setBeBasketBindings(payload.beBasketBindings ?? []);
           setSwissBasketballBindings(payload.swissBasketballBindings ?? []);
           setLatestRefresh(payload.latestRefresh ?? null);
+          setSwissBadmintonAutomatedCollection(
+            payload.swissBadmintonAutomatedCollection ?? {
+              enabled: false,
+              affectedOperations: [],
+              manualImportAvailable: true,
+            },
+          );
           setRefreshAllReady(true);
         }
       })
@@ -1238,6 +1263,13 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
       setBeBasketBindings(payload.beBasketBindings ?? []);
       setSwissBasketballBindings(payload.swissBasketballBindings ?? []);
       setLatestRefresh(payload.latestRefresh ?? null);
+      setSwissBadmintonAutomatedCollection(
+        payload.swissBadmintonAutomatedCollection ?? {
+          enabled: false,
+          affectedOperations: [],
+          manualImportAvailable: true,
+        },
+      );
       const failures = executions.filter((execution) => execution.error).length;
       const excludedCount = executions.reduce(
         (total, execution) => total + (execution.value?.observations?.filter((observation) =>
@@ -1848,6 +1880,26 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
           background: "#eff6ff",
         }}
       >
+        {!swissBadmintonAutomatedCollection.enabled ? (
+          <aside
+            role="status"
+            style={{
+              padding: "0.65rem 0.75rem",
+              border: "1px solid #f59e0b",
+              borderRadius: "9px",
+              background: "#fffbeb",
+              color: "#78350f",
+              fontSize: "0.76rem",
+            }}
+          >
+            <strong>Collecte Swiss Badminton suspendue</strong>
+            <p style={{ margin: "0.3rem 0 0", lineHeight: 1.45 }}>
+              L’audit d’accès interdit l’automatisation des routes officielles. Sont désactivés :
+              {" "}{swissBadmintonAutomatedCollection.affectedOperations.join(", ") || "vérification du profil, lancement Admin, actualisation quotidienne et actualisation du Passport"}.
+              {" "}L’import manuel structuré du Player Passport reste disponible.
+            </p>
+          </aside>
+        ) : null}
         {latestRefresh ? (
           <details
             style={{
@@ -2194,6 +2246,10 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
             busy
             || refreshAllBusy
             || !selectedAthleteId
+            || (
+              selectedSourceKey === "swiss-badminton"
+              && !swissBadmintonAutomatedCollection.enabled
+            )
             || (selectedSourceKey === "swiss-badminton" && !selectedSwissBinding?.active)
             || (selectedSourceKey === "iwwf-wakesurf" && !selectedIwwfBinding?.active)
             || (selectedSourceKey === "safv" && !selectedSafvBinding?.active)

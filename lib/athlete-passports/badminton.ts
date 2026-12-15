@@ -1,6 +1,15 @@
 import { buildSportsWatchTournamentGroups } from "@/lib/sports-watch/presentation";
+import {
+  AthletePassportBadmintonHistoryRepository,
+  isBadmintonHistorySchemaMissingError,
+} from "@/lib/athlete-passports/badminton-history-repository";
+import {
+  badmintonPassportLocalFixture,
+  badmintonPassportLocalFixtureEnabled,
+} from "@/lib/athlete-passports/badminton-local-fixture";
 import { PostgresSportsWatchRepository } from "@/lib/sports-watch/repository";
 import type {
+  AthletePassportBadmintonData,
   AthletePassportBadmintonTournament,
 } from "@/types/athlete-passport";
 import type { SportsWatchCandidate } from "@/types/sports-watch";
@@ -63,4 +72,25 @@ export const loadAthletePassportBadmintonTournaments = async (
     athleteId,
   );
   return buildAthletePassportBadmintonTournaments(candidates);
+};
+
+export const emptyAthletePassportBadmintonData = (): AthletePassportBadmintonData => ({
+  rankings: [],
+  interclubs: [],
+  documentedHonours: [],
+});
+
+export const loadAthletePassportBadmintonData = async (
+  workspaceId: string,
+  athleteId: string,
+): Promise<AthletePassportBadmintonData> => {
+  if (badmintonPassportLocalFixtureEnabled()) return badmintonPassportLocalFixture;
+  try {
+    return await AthletePassportBadmintonHistoryRepository.list(workspaceId, athleteId);
+  } catch (error) {
+    if (isBadmintonHistorySchemaMissingError(error)) {
+      return emptyAthletePassportBadmintonData();
+    }
+    throw error;
+  }
 };

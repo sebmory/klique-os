@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   isScheduledSportsWatchRefreshEnabled,
   isSportsWatchEnabled,
+  isSwissBadmintonAutomatedCollectionEnabled,
 } from "@/lib/sports-watch/activation";
 import { PostgresSportsWatchRefreshRepository } from "@/lib/sports-watch/refresh-repository";
 import {
@@ -95,6 +96,16 @@ export async function GET(request: Request) {
         beBasketBindings,
         swissBasketballBindings,
         latestRefresh,
+        swissBadmintonAutomatedCollection: {
+          enabled: isSwissBadmintonAutomatedCollectionEnabled(),
+          affectedOperations: [
+            "Vérification et confirmation du profil officiel",
+            "Lancement Admin Sports Watch",
+            "Actualisation quotidienne planifiée",
+            "Actualisation automatique du Player Passport",
+          ],
+          manualImportAvailable: true,
+        },
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );

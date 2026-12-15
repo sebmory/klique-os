@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
 import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
+import { AthletePassportBadmintonImport } from "@/components/crm/AthletePassportBadmintonImport";
 import { AthletePassportHonoursEditor } from "@/components/crm/AthletePassportHonoursEditor";
 import { AthletePassportGalleryEditor } from "@/components/crm/AthletePassportGalleryEditor";
 import { AthletePassportSportingProjectEditor } from "@/components/crm/AthletePassportSportingProjectEditor";
@@ -10,6 +11,7 @@ import { AthletePassportBasketballHistoricalImport } from "@/components/crm/Athl
 import { AthletePassportAutomaticRefreshCard } from "@/components/crm/AthletePassportAutomaticRefreshCard";
 import type {
   AthletePassportBasketballStats,
+  AthletePassportBadmintonData,
   AthletePassportBadmintonTournament,
   AthletePassportCrmProjectReference,
   AthletePassportData,
@@ -24,6 +26,7 @@ type PassportPayload = {
   prefill?: AthletePassportData;
   basketballStats?: AthletePassportBasketballStats[];
   badmintonTournaments?: AthletePassportBadmintonTournament[];
+  badmintonData?: AthletePassportBadmintonData;
   existingDistinctions?: AthletePassportExistingDistinction[];
   existingPalmares?: string;
   availableVisuals?: AthletePassportVisualOption[];
@@ -91,6 +94,11 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
   const [badmintonTournaments, setBadmintonTournaments] = useState<
     AthletePassportBadmintonTournament[]
   >([]);
+  const [badmintonData, setBadmintonData] = useState<AthletePassportBadmintonData>({
+    rankings: [],
+    interclubs: [],
+    documentedHonours: [],
+  });
   const [existingDistinctions, setExistingDistinctions] = useState<
     AthletePassportExistingDistinction[]
   >([]);
@@ -116,6 +124,11 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
         setData(loadedPassport?.data ?? payload.prefill ?? emptyData);
         setBasketballStats(payload.basketballStats ?? []);
         setBadmintonTournaments(payload.badmintonTournaments ?? []);
+        setBadmintonData(payload.badmintonData ?? {
+          rankings: [],
+          interclubs: [],
+          documentedHonours: [],
+        });
         setExistingDistinctions(payload.existingDistinctions ?? []);
         setExistingPalmares(payload.existingPalmares ?? "");
         setAvailableVisuals(payload.availableVisuals ?? []);
@@ -160,6 +173,11 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
       setData(payload.passport.data);
       setBasketballStats(payload.basketballStats ?? []);
       setBadmintonTournaments(payload.badmintonTournaments ?? []);
+      setBadmintonData(payload.badmintonData ?? {
+        rankings: [],
+        interclubs: [],
+        documentedHonours: [],
+      });
       setPreviewOpen(false);
       setSaved(true);
     } catch (saveError) {
@@ -174,6 +192,18 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
     const payload = await response.json() as PassportPayload;
     if (!response.ok) throw new Error(payload.error || "Impossible de recharger la carrière.");
     setBasketballStats(payload.basketballStats ?? []);
+  };
+
+  const reloadBadmintonData = async () => {
+    const response = await fetch(endpoint, { credentials: "include", cache: "no-store" });
+    const payload = await response.json() as PassportPayload;
+    if (!response.ok) throw new Error(payload.error || "Impossible de recharger les données badminton.");
+    setBadmintonTournaments(payload.badmintonTournaments ?? []);
+    setBadmintonData(payload.badmintonData ?? {
+      rankings: [],
+      interclubs: [],
+      documentedHonours: [],
+    });
   };
 
   const isBasketball = /\bbasket(?:ball)?\b/i.test(data.sport);
@@ -281,6 +311,12 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
                   onImported={reloadBasketballStats}
                 />
               ) : null}
+              {passport && isBadminton ? (
+                <AthletePassportBadmintonImport
+                  athleteId={athleteId}
+                  onImported={reloadBadmintonData}
+                />
+              ) : null}
               {passport ? <AthletePassportAutomaticRefreshCard athleteId={athleteId} /> : null}
               <AthletePassportHonoursEditor
                 honours={data.honours}
@@ -358,6 +394,7 @@ export function AthletePassportAdminCard({ athleteId }: { athleteId: string }) {
             <AthletePassportBadmintonPreview
               data={data}
               tournaments={badmintonTournaments}
+              badmintonData={badmintonData}
               crmReference={projectReference}
               onClose={() => setPreviewOpen(false)}
             />

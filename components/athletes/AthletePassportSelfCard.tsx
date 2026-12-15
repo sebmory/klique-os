@@ -5,6 +5,7 @@ import { AthletePassportBasketballPreview } from "@/components/crm/AthletePasspo
 import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
 import type {
   AthletePassportBasketballStats,
+  AthletePassportBadmintonData,
   AthletePassportBadmintonTournament,
   AthletePassportCrmProjectReference,
   AthletePassportPrivateDto,
@@ -14,6 +15,7 @@ type PassportPayload = {
   passport?: AthletePassportPrivateDto | null;
   basketballStats?: AthletePassportBasketballStats[];
   badmintonTournaments?: AthletePassportBadmintonTournament[];
+  badmintonData?: AthletePassportBadmintonData;
   projectReference?: AthletePassportCrmProjectReference;
   error?: string;
 };
@@ -28,6 +30,11 @@ export function AthletePassportSelfCard() {
   const [badmintonTournaments, setBadmintonTournaments] = useState<
     AthletePassportBadmintonTournament[]
   >([]);
+  const [badmintonData, setBadmintonData] = useState<AthletePassportBadmintonData>({
+    rankings: [],
+    interclubs: [],
+    documentedHonours: [],
+  });
   const [projectReference, setProjectReference] = useState<AthletePassportCrmProjectReference>({
     objective: "",
     longTerm: "",
@@ -51,6 +58,11 @@ export function AthletePassportSelfCard() {
           setPassport(payload.passport ?? null);
           setBasketballStats(payload.basketballStats ?? []);
           setBadmintonTournaments(payload.badmintonTournaments ?? []);
+          setBadmintonData(payload.badmintonData ?? {
+            rankings: [],
+            interclubs: [],
+            documentedHonours: [],
+          });
           if (payload.projectReference) setProjectReference(payload.projectReference);
         }
       } catch (loadError) {
@@ -123,6 +135,7 @@ export function AthletePassportSelfCard() {
         <AthletePassportBadmintonPreview
           data={passport.data}
           tournaments={badmintonTournaments}
+          badmintonData={badmintonData}
           crmReference={projectReference}
           onClose={() => setViewerOpen(false)}
         />

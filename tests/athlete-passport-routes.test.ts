@@ -466,6 +466,8 @@ describe("Athlete Passport private routes", () => {
       disciplines: [],
     }];
     const getBadmintonTournaments = vi.fn().mockResolvedValue(badmintonTournaments);
+    const badmintonData = { rankings: [], interclubs: [], documentedHonours: [] };
+    const getBadmintonData = vi.fn().mockResolvedValue(badmintonData);
     const handlers = createAthletePassportHandlers({
       getAccess: vi.fn().mockResolvedValue({
         role: "athlete",
@@ -477,6 +479,7 @@ describe("Athlete Passport private routes", () => {
       getPassport: vi.fn().mockResolvedValue(badmintonPassport),
       getBasketballStats: vi.fn(),
       getBadmintonTournaments,
+      getBadmintonData,
     });
 
     const response = await handlers.GET(new Request("http://localhost/api/athlete/passport"));
@@ -486,7 +489,11 @@ describe("Athlete Passport private routes", () => {
       "workspace-session",
       "athlete-session",
     );
-    expect(await response.json()).toMatchObject({ badmintonTournaments });
+    expect(getBadmintonData).toHaveBeenCalledWith(
+      "workspace-session",
+      "athlete-session",
+    );
+    expect(await response.json()).toMatchObject({ badmintonTournaments, badmintonData });
   });
 
   it("refuses partner access before reading any Passport", async () => {

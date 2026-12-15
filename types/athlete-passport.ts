@@ -139,6 +139,103 @@ export type AthletePassportBadmintonTournament = {
   disciplines: AthletePassportBadmintonDisciplineGroup[];
 };
 
+export type AthletePassportBadmintonRankingFamily = "national" | "junior";
+export type AthletePassportBadmintonCoverage = "complete" | "partial" | "unknown";
+export type AthletePassportBadmintonSourceKind = "manual" | "official_api";
+
+export type AthletePassportBadmintonProvenance = {
+  sourceKind: AthletePassportBadmintonSourceKind;
+  sourceName: string;
+  sourceUrl: string;
+  observedAt: string;
+  coverage: AthletePassportBadmintonCoverage;
+  coverageNote: string;
+};
+
+export type AthletePassportBadmintonRankingSnapshot = {
+  id: string;
+  family: AthletePassportBadmintonRankingFamily;
+  discipline: AthletePassportBadmintonDiscipline;
+  publicationId: string;
+  week: number;
+  year: number;
+  rank: number | null;
+  points: number | null;
+  level: string | null;
+  resultCount: number | null;
+  provenance: AthletePassportBadmintonProvenance;
+  version: number;
+};
+
+export type AthletePassportBadmintonInterclubMatch = {
+  id: string;
+  officialMatchId: string;
+  eventDate: string | null;
+  discipline: AthletePassportBadmintonDiscipline;
+  partner: string | null;
+  opponents: string;
+  outcome: AthletePassportBadmintonMatch["outcome"];
+  athleteScore: string;
+  setsWon: number | null;
+  setsLost: number | null;
+  provenance: AthletePassportBadmintonProvenance;
+  version: number;
+};
+
+export type AthletePassportBadmintonInterclubSeason = {
+  id: string;
+  season: string;
+  club: string;
+  team: string;
+  division: string;
+  matches: AthletePassportBadmintonInterclubMatch[];
+  provenance: AthletePassportBadmintonProvenance;
+  version: number;
+};
+
+export type AthletePassportBadmintonDocumentedHonour = {
+  id: string;
+  year: number;
+  kind: "winner" | "finalist";
+  tournament: string;
+  event: string;
+  provenance: AthletePassportBadmintonProvenance;
+  version: number;
+};
+
+export type AthletePassportBadmintonData = {
+  rankings: AthletePassportBadmintonRankingSnapshot[];
+  interclubs: AthletePassportBadmintonInterclubSeason[];
+  documentedHonours: AthletePassportBadmintonDocumentedHonour[];
+};
+
+export type AthletePassportBadmintonImportPayload = {
+  source: AthletePassportBadmintonProvenance;
+  rankings: Array<Omit<AthletePassportBadmintonRankingSnapshot, "id" | "provenance" | "version">>;
+  interclubs: Array<
+    Omit<AthletePassportBadmintonInterclubSeason, "id" | "matches" | "provenance" | "version"> & {
+      matches: Array<
+        Omit<AthletePassportBadmintonInterclubMatch, "id" | "provenance" | "version">
+      >;
+    }
+  >;
+  documentedHonours: Array<
+    Omit<AthletePassportBadmintonDocumentedHonour, "id" | "provenance" | "version">
+  >;
+};
+
+export type AthletePassportBadmintonImportPreview = {
+  fingerprint: string;
+  payload: AthletePassportBadmintonImportPayload;
+  counts: {
+    rankings: number;
+    interclubSeasons: number;
+    interclubMatches: number;
+    documentedHonours: number;
+  };
+  warnings: string[];
+};
+
 export type AthletePassportBasketballStatKey =
   | "gamesPlayed"
   | "minutesPerGame"

@@ -25,6 +25,7 @@ import { FootballPublicRepository } from "@/lib/sports-watch/football-public-rep
 import type { FootballPublicBinding } from "@/types/sports-watch";
 import { isTestAthlete } from "@/lib/public-athletes";
 import { AthletePassportAutomaticRefresh } from "@/lib/athlete-passports/automatic-refresh";
+import { isSwissBadmintonAutomatedCollectionEnabled } from "@/lib/sports-watch/activation";
 
 const SCHEDULED_ACTOR = "sports-watch-scheduled-refresh";
 
@@ -133,6 +134,13 @@ export const createScheduledSportsWatchRefresh = (
           ...bindings,
         }).flatMap((task) => {
           if (isTestAthlete(task.athleteId)) return [];
+          if (
+            task.sourceKey === "swiss-badminton"
+            && process.env.NODE_ENV !== "test"
+            && !isSwissBadmintonAutomatedCollectionEnabled()
+          ) {
+            return [];
+          }
           const athlete = athleteById.get(task.athleteId);
           if (!athlete) return [];
           return [{
