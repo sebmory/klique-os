@@ -5,9 +5,32 @@ import type {
   AthletePassportCrmProjectReference,
   AthletePassportData,
 } from "@/types/athlete-passport";
+import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 
 export type BadmintonPassportPage =
-  | { id: string; kind: "profile" | "project" | "path" | "honours" | "gallery"; title: string }
+  | { id: string; kind: "profile"; title: string }
+  | { id: string; kind: "project"; title: string }
+  | {
+    id: string;
+    kind: "path";
+    title: string;
+    tournaments: AthletePassportBadmintonTournament[];
+    continuation: number;
+  }
+  | {
+    id: string;
+    kind: "honours";
+    title: string;
+    honours: AthletePassportData["honours"];
+    continuation: number;
+  }
+  | {
+    id: string;
+    kind: "gallery";
+    title: string;
+    gallery: AthletePassportData["gallery"];
+    continuation: number;
+  }
   | {
     id: string;
     kind: "career";
@@ -58,27 +81,68 @@ const tournamentPeriod = (tournament: AthletePassportBadmintonTournament): strin
   return `${from} – ${formatDate(tournament.eventDateTo)}`;
 };
 
+export const badmintonPassportProjectItems = (
+  input: BadmintonPassportExportInput,
+): Array<{ label: string; value: string }> => [
+  { label: "Objectif", value: input.crmReference.objective },
+  { label: "Projection long terme", value: input.crmReference.longTerm },
+  { label: "Domaines souhaités", value: input.crmReference.desiredAreas },
+  { label: "Disponibilité", value: input.data.sportingProject.availability },
+  { label: "Projets recherchés", value: input.data.sportingProject.soughtProjects },
+  { label: "Formation", value: input.data.sportingProject.education },
+  { label: "Diplôme", value: input.data.sportingProject.diploma },
+  { label: "Langues", value: input.data.sportingProject.languages },
+].filter((item) => item.value.trim());
+
 export const buildBadmintonPassportPages = (
   input: BadmintonPassportExportInput,
 ): BadmintonPassportPage[] => {
-  const pages: BadmintonPassportPage[] = [
-    { id: "profile", kind: "profile", title: "Profil" },
-    { id: "project", kind: "project", title: "Projet" },
-    { id: "path", kind: "path", title: "Parcours" },
-    { id: "honours", kind: "honours", title: "Palmarès" },
-    { id: "gallery", kind: "gallery", title: "Galerie" },
-  ];
+  const pages: BadmintonPassportPage[] = [{ id: "profile", kind: "profile", title: "Profil" }];
+  if (badmintonPassportProjectItems(input).length > 0) {
+    pages.push({ id: "project", kind: "project", title: "Projet" });
+  }
+  const pathTournaments = input.tournaments;
+  if (input.data.clubTeam.trim() || pathTournaments.length > 0) {
+    const chunks = Math.max(1, Math.ceil(pathTournaments.length / 6));
+    for (let index = 0; index < chunks; index += 1) {
+      pages.push({
+        id: `path-${index}`,
+        kind: "path",
+        title: "Parcours",
+        tournaments: pathTournaments.slice(index * 6, index * 6 + 6),
+        continuation: index,
+      });
+    }
+  }
+  for (let index = 0; index < input.data.honours.length; index += 6) {
+    pages.push({
+      id: `honours-${index / 6}`,
+      kind: "honours",
+      title: "Palmarès",
+      honours: input.data.honours.slice(index, index + 6),
+      continuation: index / 6,
+    });
+  }
+  for (let index = 0; index < input.data.gallery.length; index += 4) {
+    pages.push({
+      id: `gallery-${index / 4}`,
+      kind: "gallery",
+      title: "Galerie",
+      gallery: input.data.gallery.slice(index, index + 4),
+      continuation: index / 4,
+    });
+  }
   for (const tournament of input.tournaments) {
     for (const discipline of tournament.disciplines) {
-      for (let index = 0; index < discipline.matches.length; index += 5) {
+      for (let index = 0; index < discipline.matches.length; index += 6) {
         pages.push({
-          id: `${tournament.id}-${discipline.discipline}-${index / 5}`,
+          id: `${tournament.id}-${discipline.discipline}-${index / 6}`,
           kind: "career",
           title: "Carrière",
           tournament,
           discipline: discipline.discipline,
-          matches: discipline.matches.slice(index, index + 5),
-          continuation: index / 5,
+          matches: discipline.matches.slice(index, index + 6),
+          continuation: index / 6,
         });
       }
     }
@@ -92,6 +156,13 @@ const loadImage = (source: string): Promise<HTMLImageElement> => new Promise((re
   image.onload = () => resolve(image);
   image.onerror = () => reject(new Error(`Impossible de charger le visuel d’export : ${source}`));
   image.src = source;
+});
+
+const loadSvgImage = (svg: string): Promise<HTMLImageElement> => new Promise((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = () => reject(new Error("Un drapeau ne peut pas être intégré à l’export."));
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 });
 
 const roundedRect = (
@@ -114,7 +185,7 @@ const drawText = (
   size: number,
   options: { color?: string; weight?: number; maxWidth?: number } = {},
 ) => {
-  context.fillStyle = options.color ?? "#111827";
+  context.fillStyle = options.color ?? "#11100d";
   context.font = `${options.weight ?? 500} ${size}px Arial, sans-serif`;
   context.fillText(text, x, y, options.maxWidth);
 };
@@ -151,203 +222,252 @@ const wrapText = (
 
 const drawCover = (
   context: CanvasRenderingContext2D,
-  page: BadmintonPassportPage,
-  athleteName: string,
 ) => {
-  context.fillStyle = "#f3d53b";
-  context.fillRect(0, 0, pageWidth, 190);
-  drawText(context, "KLIQUE · PLAYER PASSPORT", 70, 72, 26, { weight: 800 });
-  drawText(context, "PRIVÉ", 1050, 72, 22, { weight: 800 });
-  drawText(context, page.title.toUpperCase(), 70, 142, 42, { weight: 900 });
+  drawText(context, "KLIQUE · PLAYER PASSPORT", 60, 72, 20, { weight: 900 });
   context.textAlign = "right";
-  drawText(context, athleteName.toUpperCase(), 1130, 142, 24, {
-    weight: 800,
-    maxWidth: 480,
-  });
+  drawText(context, "PRIVÉ", 1140, 72, 18, { weight: 900 });
   context.textAlign = "left";
+  context.strokeStyle = "rgba(17, 16, 13, 0.18)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(60, 92);
+  context.lineTo(1140, 92);
+  context.stroke();
+  context.fillStyle = "#f2d13d";
+  context.fillRect(60, 110, 75, 12);
 };
 
 const drawFooter = (context: CanvasRenderingContext2D, pageNumber: number, total: number) => {
-  context.fillStyle = "#111827";
-  context.fillRect(0, 1425, pageWidth, 75);
-  drawText(context, "app.klique.ch", 70, 1473, 22, { color: "#ffffff", weight: 700 });
+  context.strokeStyle = "rgba(17, 16, 13, 0.18)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(60, 1425);
+  context.lineTo(1140, 1425);
+  context.stroke();
+  drawText(context, "APP.KLIQUE.CH", 60, 1470, 17, { color: "#68645b", weight: 800 });
   context.textAlign = "right";
-  drawText(context, `${pageNumber} / ${total}`, 1130, 1473, 22, {
-    color: "#ffffff",
-    weight: 700,
+  drawText(context, `${pageNumber} / ${total}`, 1140, 1470, 17, {
+    color: "#68645b",
+    weight: 800,
   });
   context.textAlign = "left";
 };
 
-const drawLabelValue = (
+const drawPageHeading = (
   context: CanvasRenderingContext2D,
-  label: string,
-  value: string,
-  x: number,
-  y: number,
-  width: number,
-): number => {
-  drawText(context, label.toUpperCase(), x, y, 18, { color: "#6b7280", weight: 800 });
-  context.font = "700 30px Arial, sans-serif";
-  context.fillStyle = "#111827";
-  return wrapText(context, value || "Non renseigné", x, y + 42, width, 38, 4) + 32;
+  eyebrow: string,
+  title: string,
+  continuation = false,
+) => {
+  drawText(context, eyebrow.toUpperCase(), 150, 178, 17, { color: "#68645b", weight: 900 });
+  context.fillStyle = "#f2d13d";
+  context.fillRect(60, 165, 70, 10);
+  drawText(context, `${title.toUpperCase()}${continuation ? " · SUITE" : ""}`, 60, 245, 58, {
+    weight: 900,
+    maxWidth: 1080,
+  });
 };
 
 const drawProfile = async (
   context: CanvasRenderingContext2D,
   input: BadmintonPassportExportInput,
 ) => {
+  const imageX = 60;
+  const imageY = 145;
+  const imageWidth = 1080;
+  const imageHeight = input.data.shortPresentation.trim() ? 760 : 1210;
+  context.fillStyle = "#d3ccbc";
+  context.fillRect(imageX, imageY, imageWidth, imageHeight);
   if (input.data.portraitUrl) {
     const image = await loadImage(input.data.portraitUrl);
-    context.save();
-    roundedRect(context, 70, 250, 400, 500, 28);
-    context.clip();
-    const ratio = Math.max(400 / image.width, 500 / image.height);
+    const ratio = Math.max(imageWidth / image.width, imageHeight / image.height);
     const width = image.width * ratio;
     const height = image.height * ratio;
-    context.drawImage(image, 70 + (400 - width) / 2, 250 + (500 - height) / 2, width, height);
+    context.save();
+    context.beginPath();
+    context.rect(imageX, imageY, imageWidth, imageHeight);
+    context.clip();
+    context.drawImage(
+      image,
+      imageX + (imageWidth - width) / 2,
+      imageY + (imageHeight - height) / 2,
+      width,
+      height,
+    );
     context.restore();
+  } else {
+    drawText(context, input.data.athleteName.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join(""), 600, 570, 180, {
+      weight: 900,
+    });
   }
-  context.fillStyle = "#f3d53b";
-  roundedRect(context, 520, 250, 610, 56, 16);
-  context.fill();
-  drawText(context, "PROFIL BADMINTON", 548, 288, 24, { weight: 900 });
-  let y = 375;
-  y = drawLabelValue(context, "Identité", input.data.athleteName, 520, y, 610);
-  y = drawLabelValue(context, "Club / équipe", input.data.clubTeam, 520, y, 610);
-  y = drawLabelValue(
-    context,
-    "Discipline",
-    input.data.positionDiscipline === "-" ? "" : input.data.positionDiscipline,
-    520,
-    y,
-    610,
-  );
-  const nationalities = input.crmReference.nationalities?.map((item) => item.countryName).join(" · ") ?? "";
-  drawLabelValue(context, "Nationalité(s) confirmée(s)", nationalities, 520, y, 610);
-  context.fillStyle = "#f8fafc";
-  roundedRect(context, 70, 820, 1060, 470, 24);
-  context.fill();
-  drawText(context, "PRÉSENTATION", 110, 880, 22, { color: "#6b7280", weight: 800 });
-  context.font = "600 31px Arial, sans-serif";
-  context.fillStyle = "#111827";
-  wrapText(
-    context,
-    input.data.shortPresentation || "Présentation en préparation.",
-    110,
-    940,
-    980,
-    42,
-    7,
-  );
+  const gradient = context.createLinearGradient(0, imageY + imageHeight * 0.42, 0, imageY + imageHeight);
+  gradient.addColorStop(0, "rgba(17, 16, 13, 0)");
+  gradient.addColorStop(1, "rgba(17, 16, 13, 0.92)");
+  context.fillStyle = gradient;
+  context.fillRect(imageX, imageY + imageHeight * 0.42, imageWidth, imageHeight * 0.58);
+  const identityY = imageY + imageHeight - 190;
+  context.fillStyle = "#f2d13d";
+  context.fillRect(95, identityY - 92, 220, 38);
+  drawText(context, "PROFIL BADMINTON", 107, identityY - 66, 18, { color: "#11100d", weight: 900 });
+  drawText(context, input.data.athleteName.toUpperCase(), 95, identityY, 62, {
+    color: "#ffffff",
+    weight: 900,
+    maxWidth: 1010,
+  });
+  let chipX = 95;
+  let chipY = identityY + 45;
+  for (const nationality of input.crmReference.nationalities ?? []) {
+    const chipWidth = Math.max(150, nationality.countryName.length * 12 + 64);
+    if (chipX + chipWidth > 1110) {
+      chipX = 95;
+      chipY += 42;
+    }
+    context.fillStyle = "rgba(17, 16, 13, 0.72)";
+    roundedRect(context, chipX, chipY, chipWidth, 34, 17);
+    context.fill();
+    let textX = chipX + 12;
+    const flagSvg = nationalityFlagSvg(nationality.countryCode);
+    if (flagSvg) {
+      const flag = await loadSvgImage(flagSvg);
+      context.drawImage(flag, textX, chipY + 6, 32, 22);
+      textX += 42;
+    }
+    drawText(context, nationality.countryName, textX, chipY + 24, 17, {
+      color: "#ffffff",
+      weight: 800,
+    });
+    chipX += chipWidth + 10;
+  }
+  const facts = [
+    input.data.positionDiscipline !== "-" ? input.data.positionDiscipline : "",
+    input.data.clubTeam,
+  ].filter((value) => value.trim());
+  if (facts.length > 0) {
+    drawText(context, facts.join(" · ").toUpperCase(), 95, Math.min(imageY + imageHeight - 30, chipY + 78), 22, {
+      color: "#ffffff",
+      weight: 900,
+      maxWidth: 1010,
+    });
+  }
+  if (input.data.shortPresentation.trim()) {
+    context.font = "700 27px Arial, sans-serif";
+    context.fillStyle = "#11100d";
+    wrapText(context, input.data.shortPresentation, 70, 980, 1060, 38, 8);
+  }
 };
 
 const drawProject = (
   context: CanvasRenderingContext2D,
   input: BadmintonPassportExportInput,
 ) => {
-  const items = [
-    ["Objectif CRM", input.crmReference.objective],
-    ["Projection long terme", input.crmReference.longTerm],
-    ["Domaines recherchés", input.crmReference.desiredAreas],
-    ["Disponibilité confirmée", input.data.sportingProject.availability],
-    ["Projets recherchés", input.data.sportingProject.soughtProjects],
-    ["Formation", input.data.sportingProject.education],
-    ["Langues", input.data.sportingProject.languages],
-  ] as const;
-  let y = 270;
-  for (const [label, value] of items) {
-    context.fillStyle = "#f8fafc";
-    roundedRect(context, 70, y, 1060, 128, 18);
-    context.fill();
-    drawText(context, label.toUpperCase(), 105, y + 36, 17, { color: "#6b7280", weight: 800 });
-    context.font = "700 26px Arial, sans-serif";
-    context.fillStyle = "#111827";
-    wrapText(context, value || "Non renseigné", 105, y + 78, 990, 32, 2);
-    y += 145;
+  drawPageHeading(context, "Projet", "Projet sportif");
+  for (const [index, item] of badmintonPassportProjectItems(input).entries()) {
+    const x = index % 2 === 0 ? 60 : 610;
+    const y = 300 + Math.floor(index / 2) * 245;
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(x, y, 530, 210);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(x, y, 530, 8);
+    drawText(context, item.label.toUpperCase(), x + 25, y + 45, 16, { color: "#68645b", weight: 900 });
+    context.font = "750 24px Arial, sans-serif";
+    context.fillStyle = "#11100d";
+    wrapText(context, item.value, x + 25, y + 85, 480, 31, 4);
   }
 };
 
 const drawPath = (
   context: CanvasRenderingContext2D,
   input: BadmintonPassportExportInput,
+  page: Extract<BadmintonPassportPage, { kind: "path" }>,
 ) => {
-  let y = 270;
-  y = drawLabelValue(context, "Club / équipe CRM", input.data.clubTeam, 80, y, 1040);
-  drawText(context, "TOURNOIS DOCUMENTÉS", 80, y + 20, 20, { color: "#6b7280", weight: 800 });
-  y += 70;
-  for (const tournament of input.tournaments.slice(0, 7)) {
-    context.fillStyle = "#f8fafc";
-    roundedRect(context, 80, y, 1040, 120, 18);
+  drawPageHeading(context, "Carrière", "Parcours", page.continuation > 0);
+  const stages = [
+    ...(page.continuation === 0 && input.data.clubTeam.trim()
+      ? [{ period: "Club / équipe", title: input.data.clubTeam, detail: "" }]
+      : []),
+    ...page.tournaments.map((tournament) => ({
+      period: tournamentPeriod(tournament),
+      title: tournament.title,
+      detail: tournament.disciplines.map((group) => disciplineLabels[group.discipline]).join(" · "),
+    })),
+  ];
+  let y = 300;
+  for (const stage of stages) {
+    context.strokeStyle = "rgba(17, 16, 13, 0.22)";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(75, y + 22);
+    context.lineTo(75, y + 134);
+    context.stroke();
+    context.fillStyle = "#f2d13d";
+    context.beginPath();
+    context.arc(75, y + 22, 10, 0, Math.PI * 2);
     context.fill();
-    drawText(context, tournamentPeriod(tournament), 110, y + 38, 18, {
-      color: "#6b7280",
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(100, y, 1040, 120);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(100, y, 8, 120);
+    drawText(context, stage.period.toUpperCase(), 130, y + 36, 16, { color: "#68645b", weight: 900 });
+    drawText(context, stage.title.toUpperCase(), 130, y + 76, 25, { weight: 900, maxWidth: 960 });
+    if (stage.detail) {
+      drawText(context, stage.detail, 130, y + 104, 16, { color: "#68645b", weight: 800 });
+    }
+    y += 138;
+  }
+  if (page.tournaments.length > 0) {
+    context.fillStyle = "rgba(255, 255, 255, 0.55)";
+    context.fillRect(60, 1345, 1080, 48);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(60, 1345, 7, 48);
+    drawText(context, "Parcours documenté par les matchs collectés ; le parcours complet n’est pas attesté.", 82, 1376, 16, {
+      color: "#68645b",
       weight: 800,
     });
-    drawText(context, tournament.title, 110, y + 82, 27, { weight: 800, maxWidth: 960 });
-    y += 140;
   }
-  drawText(
-    context,
-    "Parcours construit à partir des seuls matchs collectés ; aucune exhaustivité n’est déduite.",
-    80,
-    1355,
-    19,
-    { color: "#92400e", weight: 700, maxWidth: 1040 },
-  );
 };
 
 const drawHonours = (
   context: CanvasRenderingContext2D,
-  input: BadmintonPassportExportInput,
+  page: Extract<BadmintonPassportPage, { kind: "honours" }>,
 ) => {
-  if (input.data.honours.length === 0) {
-    drawText(context, "Aucun palmarès vérifié enregistré.", 80, 320, 32, {
-      color: "#6b7280",
-      weight: 700,
+  drawPageHeading(context, "Repères", "Palmarès", page.continuation > 0);
+  let y = 300;
+  for (const honour of page.honours) {
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(60, y, 1080, 140);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(60, y, 1080, 8);
+    drawText(context, `${honour.period} · ${honour.status === "validated" ? "VÉRIFIÉ" : "BROUILLON"}`, 90, y + 42, 16, {
+      color: "#68645b",
+      weight: 900,
     });
-    return;
-  }
-  let y = 270;
-  for (const honour of input.data.honours.slice(0, 7)) {
-    context.fillStyle = honour.status === "validated" ? "#ecfdf5" : "#fffbeb";
-    roundedRect(context, 80, y, 1040, 130, 18);
-    context.fill();
-    drawText(context, `${honour.period} · ${honour.status === "validated" ? "VÉRIFIÉ" : "BROUILLON"}`, 110, y + 36, 17, {
-      color: honour.status === "validated" ? "#166534" : "#92400e",
-      weight: 800,
-    });
-    drawText(context, honour.fact, 110, y + 82, 27, { weight: 800, maxWidth: 960 });
-    y += 150;
+    drawText(context, honour.fact, 90, y + 92, 26, { weight: 900, maxWidth: 1010 });
+    y += 160;
   }
 };
 
 const drawGallery = async (
   context: CanvasRenderingContext2D,
-  input: BadmintonPassportExportInput,
+  page: Extract<BadmintonPassportPage, { kind: "gallery" }>,
 ) => {
-  if (input.data.gallery.length === 0) {
-    drawText(context, "Galerie en préparation.", 80, 320, 32, {
-      color: "#6b7280",
-      weight: 700,
-    });
-    return;
-  }
-  const items = input.data.gallery.slice(0, 4);
-  for (let index = 0; index < items.length; index += 1) {
-    const item = items[index];
-    const x = 70 + (index % 2) * 535;
-    const y = 250 + Math.floor(index / 2) * 535;
+  drawPageHeading(context, "Images", "Galerie", page.continuation > 0);
+  for (let index = 0; index < page.gallery.length; index += 1) {
+    const item = page.gallery[index];
+    const x = 60 + (index % 2) * 550;
+    const y = 300 + Math.floor(index / 2) * 520;
     const image = await loadImage(item.url);
     context.save();
-    roundedRect(context, x, y, 500, 430, 20);
+    context.beginPath();
+    context.rect(x, y, 530, 430);
     context.clip();
-    const ratio = Math.max(500 / image.width, 430 / image.height);
+    const ratio = Math.max(530 / image.width, 430 / image.height);
     const width = image.width * ratio;
     const height = image.height * ratio;
-    context.drawImage(image, x + (500 - width) / 2, y + (430 - height) / 2, width, height);
+    context.drawImage(image, x + (530 - width) / 2, y + (430 - height) / 2, width, height);
     context.restore();
-    drawText(context, item.caption || "Visuel", x, y + 468, 21, { weight: 800, maxWidth: 500 });
+    if (item.caption.trim()) {
+      drawText(context, item.caption, x, y + 462, 18, { weight: 800, maxWidth: 530 });
+    }
   }
 };
 
@@ -355,61 +475,60 @@ const drawCareer = (
   context: CanvasRenderingContext2D,
   page: Extract<BadmintonPassportPage, { kind: "career" }>,
 ) => {
-  drawText(context, page.tournament.title, 70, 255, 34, { weight: 900, maxWidth: 1060 });
-  drawText(context, tournamentPeriod(page.tournament), 70, 300, 20, {
-    color: "#6b7280",
-    weight: 700,
+  drawPageHeading(context, "Carrière", page.tournament.title, page.continuation > 0);
+  context.fillStyle = "#f2d13d";
+  context.fillRect(60, 275, 160, 42);
+  drawText(context, disciplineLabels[page.discipline].toUpperCase(), 80, 304, 18, { weight: 900 });
+  context.textAlign = "right";
+  drawText(context, tournamentPeriod(page.tournament).toUpperCase(), 1140, 304, 17, {
+    color: "#68645b",
+    weight: 900,
   });
-  const continuation = page.continuation > 0 ? ` · SUITE ${page.continuation + 1}` : "";
-  drawText(
-    context,
-    `${disciplineLabels[page.discipline].toUpperCase()}${continuation}`,
-    70,
-    360,
-    24,
-    { color: "#92400e", weight: 900 },
-  );
-  let y = 400;
+  context.textAlign = "left";
+  const columns = [60, 230, 690, 920, 1140];
+  context.fillStyle = "#11100d";
+  context.fillRect(60, 345, 1080, 46);
+  ["RÉSULTAT", "RENCONTRE", "TOUR", "SCORE"].forEach((label, index) => {
+    drawText(context, label, columns[index] + 16, 376, 15, { color: "#ffffff", weight: 900 });
+  });
+  let y = 391;
   for (const match of page.matches) {
-    context.fillStyle = match.outcome === "victory" ? "#ecfdf5" : match.outcome === "defeat" ? "#fef2f2" : "#f8fafc";
-    roundedRect(context, 70, y, 1060, 172, 20);
-    context.fill();
-    drawText(context, match.outcomeLabel.toUpperCase(), 100, y + 38, 18, {
+    context.fillStyle = page.matches.indexOf(match) % 2 === 0 ? "rgba(255, 255, 255, 0.58)" : "rgba(255, 255, 255, 0.25)";
+    context.fillRect(60, y, 1080, 142);
+    drawText(context, match.outcomeLabel.toUpperCase(), 76, y + 35, 17, {
       color: match.outcome === "victory" ? "#166534" : match.outcome === "defeat" ? "#991b1b" : "#374151",
       weight: 900,
     });
-    drawText(context, `${match.tableau}${match.round ? ` · ${match.round}` : ""}`, 430, y + 38, 18, {
-      color: "#6b7280",
-      weight: 700,
-      maxWidth: 670,
+    drawText(context, match.verificationStatus === "verified" ? "VÉRIFIÉ" : match.verificationStatus === "disputed" ? "CONTESTÉ" : "À VÉRIFIER", 76, y + 64, 13, {
+      color: "#68645b",
+      weight: 800,
     });
-    drawText(context, `vs ${match.opponents}`, 100, y + 82, 25, { weight: 800, maxWidth: 1000 });
-    drawText(
-      context,
-      `${match.partner ? `Avec ${match.partner} · ` : ""}${match.athleteScore} · ${
-        match.verificationStatus === "verified"
-          ? "vérifié"
-          : match.verificationStatus === "disputed"
-            ? "contesté"
-            : "à vérifier"
-      }`,
-      100,
-      y + 124,
-      21,
-      { color: "#374151", weight: 700, maxWidth: 1000 },
-    );
+    drawText(context, match.opponents, 246, y + 35, 19, { weight: 900, maxWidth: 410 });
+    if (match.partner) {
+      drawText(context, `avec ${match.partner}`, 246, y + 64, 15, { color: "#68645b", weight: 700, maxWidth: 410 });
+    }
+    drawText(context, match.round || match.tableau, 706, y + 35, 17, { weight: 800, maxWidth: 190 });
+    if (match.eventDate) {
+      drawText(context, formatDate(match.eventDate), 706, y + 64, 14, { color: "#68645b", weight: 700 });
+    }
+    drawText(context, match.athleteScore, 936, y + 35, 18, { weight: 900, maxWidth: 185 });
     if (match.explicitRanking !== null) {
-      drawText(context, `Classement final explicite : ${match.explicitRanking}`, 100, y + 154, 17, {
-        color: "#92400e",
+      drawText(context, `Classement publié : ${match.explicitRanking}`, 936, y + 64, 13, {
+        color: "#68645b",
         weight: 800,
+        maxWidth: 185,
       });
     }
-    y += 188;
+    y += 142;
   }
-  drawText(context, page.tournament.coverageNote, 70, 1370, 18, {
-    color: "#92400e",
-    weight: 700,
-    maxWidth: 1060,
+  context.fillStyle = "rgba(255, 255, 255, 0.55)";
+  context.fillRect(60, 1345, 1080, 48);
+  context.fillStyle = "#f2d13d";
+  context.fillRect(60, 1345, 7, 48);
+  drawText(context, page.tournament.coverageNote, 82, 1376, 15, {
+    color: "#68645b",
+    weight: 800,
+    maxWidth: 1035,
   });
 };
 
@@ -426,14 +545,14 @@ const renderPage = async (
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Le navigateur ne permet pas de préparer l’export.");
   context.scale(scale, scale);
-  context.fillStyle = "#ffffff";
+  context.fillStyle = "#f3efe3";
   context.fillRect(0, 0, pageWidth, pageHeight);
-  drawCover(context, page, input.data.athleteName);
+  drawCover(context);
   if (page.kind === "profile") await drawProfile(context, input);
   if (page.kind === "project") drawProject(context, input);
-  if (page.kind === "path") drawPath(context, input);
-  if (page.kind === "honours") drawHonours(context, input);
-  if (page.kind === "gallery") await drawGallery(context, input);
+  if (page.kind === "path") drawPath(context, input, page);
+  if (page.kind === "honours") drawHonours(context, page);
+  if (page.kind === "gallery") await drawGallery(context, page);
   if (page.kind === "career") drawCareer(context, page);
   drawFooter(context, pageNumber, total);
   return canvas;

@@ -93,11 +93,59 @@ describe("badminton Player Passport", () => {
     ]);
     expect(pages.map((page) => page.kind)).toEqual([
       "profile",
+      "path",
+      "career",
+    ]);
+  });
+
+  it("keeps only populated common sections and paginates compact content", () => {
+    const pages = buildBadmintonPassportPages({
+      data: {
+        ...data,
+        honours: Array.from({ length: 7 }, (_, index) => ({
+          id: `honour-${index}`,
+          kind: "individual_distinction" as const,
+          period: `202${index}`,
+          teamSelection: "",
+          category: "",
+          competition: "",
+          fact: `Repère ${index}`,
+          source: "",
+          status: "draft" as const,
+          selectionParticipation: null,
+          confirmedSelectionCount: null,
+          sourceDistinctionId: null,
+        })),
+        gallery: Array.from({ length: 5 }, (_, index) => ({
+          visualId: `visual-${index}`,
+          url: `https://example.test/${index}.jpg`,
+          caption: `Visuel ${index}`,
+          credit: "",
+        })),
+        sportingProject: {
+          ...data.sportingProject,
+          availability: "Disponible",
+        },
+      },
+      tournaments: [],
+      crmReference: {
+        objective: "",
+        longTerm: "",
+        desiredAreas: "",
+        heightWeight: "",
+        birthDate: "2007-06-28",
+        nationalities: [],
+      },
+    });
+
+    expect(pages.map((page) => page.kind)).toEqual([
+      "profile",
       "project",
       "path",
       "honours",
+      "honours",
       "gallery",
-      "career",
+      "gallery",
     ]);
   });
 
@@ -122,5 +170,9 @@ describe("badminton Player Passport", () => {
     expect(markup).toContain("BC Yverdon-les-Bains");
     expect(markup).toContain("Suisse");
     expect(markup).not.toContain("Résultat collectif");
+    expect(markup).not.toContain("Objectif CRM");
+    expect(markup).not.toContain("Club / équipe CRM");
+    expect(markup).not.toContain("Non renseigné");
+    expect(markup).not.toContain("en préparation");
   });
 });
