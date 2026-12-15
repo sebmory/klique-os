@@ -4,6 +4,7 @@ import {
   collectSwissBadmintonCandidates,
   verifySwissBadmintonProfile,
 } from "@/lib/sports-watch/swiss-badminton-collector";
+import { readSwissBadmintonDiscipline } from "@/lib/sports-watch/swiss-badminton-discipline";
 
 const SWISS_BADMINTON_PROFILE_URL =
   "https://sb.tournamentsoftware.com/player-profile/E4A0E261-0D72-4F64-AA20-CF9AAB291A68";
@@ -185,6 +186,35 @@ const collectYann = (html: string, now = "2026-12-06T10:00:00.000Z") =>
   });
 
 describe("Swiss Badminton sports watch collector", () => {
+  it.each([
+    ["HE U19", "simple"],
+    ["DE U17", "simple"],
+    ["HD U19", "double"],
+    ["DD U15", "double"],
+    ["XD U13", "mixte"],
+    ["HE-U11", "simple"],
+    ["DD / U9", "double"],
+    ["XD — Série 2", "mixte"],
+    ["HD: U19 A", "double"],
+    ["DE élite", "simple"],
+    ["DD - actif", "double"],
+    ["XD / Aktiv", "mixte"],
+    ["Simple Hommes U17", "simple"],
+    ["Double Dames - U15", "double"],
+    ["Double Mixte / U13", "mixte"],
+  ] as const)("recognizes the official discipline label %s", (label, expected) => {
+    expect(readSwissBadmintonDiscipline(label)).toBe(expected);
+  });
+
+  it.each([
+    "HDU19 inconnu",
+    "HE loisirs",
+    "Double arbitre U17",
+    "XD U21",
+  ])("rejects an unsupported or ambiguous discipline label %s", (label) => {
+    expect(readSwissBadmintonDiscipline(label)).toBeNull();
+  });
+
   it("reads the profile owner identity without confusing match participants", async () => {
     const dependencies = {
       fetch: vi.fn<typeof fetch>().mockImplementation(
@@ -262,6 +292,7 @@ describe("Swiss Badminton sports watch collector", () => {
       winnerTeamIndex: 1,
       scores: [["15", "9"], ["8", "15"], ["8", "15"]],
     });
+
     const result = await collect(profileHtml(tournamentHtml(eventHtml("DM2", 9, doubles))));
 
     expect(result.candidates[0].resultKind).toBe("collective_result");
@@ -277,6 +308,75 @@ describe("Swiss Badminton sports watch collector", () => {
       "Scores du point de vue de l’équipe d’Antoine Majeux : 9-15, 15-8, 15-8.",
     );
     expect(result.candidates[0].excerpt).not.toContain("Vainqueur explicite : Antoine Majeux.");
+  });
+
+  it("collects all three HD U19 matches without weakening team identity proofs", async () => {
+    const matches = [
+      matchHtml({
+        date: "13.12.2026",
+        stage: "Ronde van 16",
+        teams: [
+          [
+            { name: "Antoine Majeux", id: SWISS_BADMINTON_PLAYER_ID },
+            { name: "Partenaire U19", id: "300001" },
+          ],
+          [
+            { name: "Adversaire Un", id: "300002" },
+            { name: "Adversaire Deux", id: "300003" },
+          ],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["21", "17"], ["21", "18"]],
+      }),
+      matchHtml({
+        date: "13.12.2026",
+        stage: "Kwartfinale",
+        teams: [
+          [
+            { name: "Antoine Majeux", id: SWISS_BADMINTON_PLAYER_ID },
+            { name: "Partenaire U19", id: "300001" },
+          ],
+          [
+            { name: "Adversaire Trois", id: "300004" },
+            { name: "Adversaire Quatre", id: "300005" },
+          ],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["21", "19"], ["21", "15"]],
+      }),
+      matchHtml({
+        date: "14.12.2026",
+        stage: "Halve finale",
+        teams: [
+          [
+            { name: "Adversaire Cinq", id: "300006" },
+            { name: "Adversaire Six", id: "300007" },
+          ],
+          [
+            { name: "Antoine Majeux", id: SWISS_BADMINTON_PLAYER_ID },
+            { name: "Partenaire U19", id: "300001" },
+          ],
+        ],
+        winnerTeamIndex: 0,
+        scores: [["21", "16"], ["21", "18"]],
+      }),
+    ].join("");
+    const result = await collect(
+      profileHtml(tournamentHtml(eventHtml("HD U19", 18, matches))),
+      "2026-12-15T10:00:00.000Z",
+    );
+
+    expect(result).toMatchObject({ scannedCount: 3, recentCount: 3 });
+    expect(result.observations).toBeUndefined();
+    expect(result.candidates).toHaveLength(3);
+    expect(result.candidates.every((candidate) =>
+      candidate.title.endsWith("— HD U19")
+      && candidate.resultKind === "collective_result"
+      && candidate.articleUrl.endsWith(`id=${tournamentId}&draw=18`)
+      && candidate.excerpt.includes("Partenaire d’Antoine Majeux : Partenaire U19.")
+      && candidate.attributionEvidence.includes(
+        "Équipe et position confirmées dans le match par l’identifiant membre 206063.",
+      ))).toBe(true);
   });
 
   it("reads the real Double Hommes 1 label without weakening identity checks", async () => {

@@ -2,8 +2,12 @@ import type {
   SportsWatchAthleteCandidateTotals,
   SportsWatchCandidate,
 } from "@/types/sports-watch";
+import {
+  readSwissBadmintonDiscipline,
+  type SwissBadmintonDiscipline,
+} from "@/lib/sports-watch/swiss-badminton-discipline";
 
-export type SportsWatchDiscipline = "simple" | "double" | "mixte";
+export type SportsWatchDiscipline = SwissBadmintonDiscipline;
 export type SportsWatchOutcome = "victory" | "defeat" | "forfeit" | "retirement" | "unknown";
 
 export type SportsWatchPresentedMatch = {
@@ -70,28 +74,6 @@ const disciplineOrder: SportsWatchDiscipline[] = ["simple", "double", "mixte"];
 const structuredMatchHeader =
   /^(.+) — (.+?) \((simple|double|mixte)\)(?: — (.+?))?\. (.+)$/;
 
-const disciplineFromEventCode = (eventCode: string): SportsWatchDiscipline | null => {
-  if (
-    /^(?:SM|SD|HE|DE|MS|WS|SH|SF)\d*(?:\s*-\s*.+)?$/i.test(eventCode)
-    || /^Simple (?:Hommes|Dames) \d+$/.test(eventCode)
-  ) {
-    return "simple";
-  }
-  if (
-    /^(?:DX|MX|XD)\d*(?:\s*-\s*.+)?$/i.test(eventCode)
-    || /^(?:Double Mixte|Mixte) \d+$/.test(eventCode)
-  ) {
-    return "mixte";
-  }
-  if (
-    /^(?:DM|DD|HD|MD|WD|DH|DF)\d*(?:\s*-\s*.+)?$/i.test(eventCode)
-    || /^Double (?:Hommes|Dames) \d+$/.test(eventCode)
-  ) {
-    return "double";
-  }
-  return null;
-};
-
 const readCandidateTitle = (
   title: string,
 ): { competitionName: string; eventCode: string; discipline: SportsWatchDiscipline } | null => {
@@ -99,7 +81,7 @@ const readCandidateTitle = (
   if (separatorIndex <= 0) return null;
   const competitionName = title.slice(0, separatorIndex).trim();
   const eventCode = title.slice(separatorIndex + 3).trim();
-  const discipline = disciplineFromEventCode(eventCode);
+  const discipline = readSwissBadmintonDiscipline(eventCode);
   return competitionName && discipline ? { competitionName, eventCode, discipline } : null;
 };
 
@@ -170,7 +152,7 @@ export const parseSportsWatchPresentedMatch = (
   if (!header) return null;
   const [, competitionName, eventCode, disciplineValue, roundValue, body] = header;
   const discipline = disciplineValue as SportsWatchDiscipline;
-  if (disciplineFromEventCode(eventCode) !== discipline) return null;
+  if (readSwissBadmintonDiscipline(eventCode) !== discipline) return null;
   if (candidate.title !== `${competitionName} — ${eventCode}`) return null;
   const round = roundValue ? translateRound(roundValue) : null;
 
@@ -456,7 +438,7 @@ export const buildSportsWatchAthleteGroups = (
 };
 
 export const sportsWatchPresentationTestUtils = {
-  disciplineFromEventCode,
+  disciplineFromEventCode: readSwissBadmintonDiscipline,
   normalizeIdentityLabel,
   parseStructuredCandidate: parseSportsWatchPresentedMatch,
   readCandidateTitle,

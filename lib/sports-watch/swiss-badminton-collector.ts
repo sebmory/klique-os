@@ -10,6 +10,7 @@ import type {
   SwissBadmintonIdentityVerification,
   SwissBadmintonOfficialIdentity,
 } from "@/types/sports-watch";
+import { readSwissBadmintonDiscipline } from "@/lib/sports-watch/swiss-badminton-discipline";
 
 export const SWISS_BADMINTON_SOURCE_KEY = "swiss-badminton";
 export const SWISS_BADMINTON_SOURCE_NAME = "Swiss Badminton / Tournamentsoftware";
@@ -344,27 +345,12 @@ const readDiscipline = (
   eventCode: string,
   teams: [string[], string[]],
 ): ParsedMatch["discipline"] | null => {
-  const matchesCode = (codes: string[]): boolean =>
-    new RegExp(`^(?:${codes.join("|")})(?:\\d+|\\s*[-–—]\\s*.+)?$`, "i")
-      .test(eventCode.trim());
+  const discipline = readSwissBadmintonDiscipline(eventCode);
   if (teams.every((team) => team.length === 1)) {
-    return matchesCode(["SM", "SD", "HE", "DE", "MS", "WS", "SH", "SF"])
-      || /^simple (?:hommes|dames) \d+$/.test(normalize(eventCode))
-      ? "simple"
-      : null;
+    return discipline === "simple" ? discipline : null;
   }
   if (!teams.every((team) => team.length === 2)) return null;
-  if (
-    matchesCode(["DX", "MX", "XD"])
-    || /^double mixte \d+$/.test(normalize(eventCode))
-    || /^mixte \d+$/.test(normalize(eventCode))
-  ) {
-    return "mixte";
-  }
-  return matchesCode(["DM", "DD", "HD", "MD", "WD", "DH", "DF"])
-    || /^double (?:hommes|dames) \d+$/.test(normalize(eventCode))
-    ? "double"
-    : null;
+  return discipline === "double" || discipline === "mixte" ? discipline : null;
 };
 
 const readH2hTeams = (
@@ -429,6 +415,17 @@ const readDisplayedScores = (html: string): Array<[string, string]> | null => {
     : null;
 };
 
+const readMatchStage = (html: string): string | null => {
+  const header = html.match(
+    /<div\b[^>]*class=(?:"match__header"|'match__header')[^>]*>([\s\S]*?)<\/div>/i,
+  );
+  if (!header) return null;
+  return toPlainText(header[1])
+    .replace(/\b(?:\d+\s*h(?:\s*\d+\s*m)?|\d+\s*m)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim() || null;
+};
+
 const parseMatch = (
   matchHtml: string,
   context: {
@@ -445,12 +442,7 @@ const parseMatch = (
   const orderedPlayerIds = readH2hTeams(matchHtml, profile.profileUrl);
   const displayedScores = readDisplayedScores(matchHtml);
   const matchDate = readDottedDate(matchHtml);
-  const header = matchHtml.match(
-    /<div\b[^>]*class=(?:"match__header"|'match__header')[^>]*>([\s\S]*?)<\/div>/i,
-  );
-  const stage = header
-    ? toPlainText(header[1]).replace(/\b\d+\s*m\b/i, "").trim() || null
-    : null;
+  const stage = readMatchStage(matchHtml);
   if (!rows || !orderedPlayerIds || !displayedScores || !matchDate) {
     throw sourceError(`un match attribué à ${profile.name} possède un HTML incomplet.`);
   }
@@ -597,10 +589,7 @@ const parseProfile = (
           } catch (error) {
             if (!(error instanceof SportsWatchSourceError)) throw error;
             const matchDate = readDottedDate(matchBlock.html) ?? "";
-            const header = matchBlock.html.match(
-              /<div\b[^>]*class=(?:"match__header"|'match__header')[^>]*>([\s\S]*?)<\/div>/i,
-            );
-            const stage = header ? toPlainText(header[1]).replace(/\b\d+\s*m\b/i, "").trim() : "";
+            const stage = readMatchStage(matchBlock.html) ?? "";
             const title = [tournamentTitle, eventCode, stage].filter(Boolean).join(" — ");
             observations.push({
               matchUrl: drawUrl,

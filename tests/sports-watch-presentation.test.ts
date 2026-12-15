@@ -180,6 +180,47 @@ const fribourgMatches = (): SportsWatchCandidate[] => {
 };
 
 describe("sports watch tournament presentation", () => {
+  it.each([
+    ["Ronde van 16", "Huitième de finale"],
+    ["Kwartfinale", "Quart de finale"],
+    ["Halve finale", "Demi-finale"],
+    ["Finale", "Finale"],
+  ])("translates the Dutch round %s", (round, expected) => {
+    expect(sportsWatchPresentationTestUtils.translateRound(round)).toBe(expected);
+  });
+
+  it("structures age-category event codes with the shared discipline parser", () => {
+    const hdU19 = candidate(
+      "hd-u19",
+      "Championnats Suisses Relève 2026 — HD U19",
+      teamExcerpt(
+        "HD U19",
+        "double",
+        "Kwartfinale",
+        "Partenaire U19",
+        "Adversaire A et Adversaire B",
+        "Antoine Majeux et Partenaire U19",
+        "21-17, 21-18",
+      ).replace("Neuch'Cup 2026", "Championnats Suisses Relève 2026"),
+      18,
+      "2026-12-13",
+    );
+
+    const groups = buildSportsWatchTournamentGroups([hdU19]);
+
+    expect(groups[0]).toMatchObject({
+      matchCount: 1,
+      unstructuredCount: 0,
+      disciplines: [{
+        discipline: "double",
+        matches: [expect.objectContaining({
+          round: "Quart de finale",
+          partner: "Partenaire U19",
+        })],
+      }],
+    });
+  });
+
   it("groups suffixed Swiss Badminton tableaux and retains explicit rankings only", () => {
     const yann = candidate(
       "yann-mixte",

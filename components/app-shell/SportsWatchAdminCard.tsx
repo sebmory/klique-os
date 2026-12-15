@@ -516,8 +516,12 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
     0,
   );
   const refreshAllPartial = refreshAllFailureCount > 0 || refreshAllExcludedCount > 0;
-  const refreshAllCreatedCount = refreshAllSummaries.reduce(
-    (total, summary) => total + (summary.result?.createdCount ?? 0),
+  const refreshAllDetectedCount = refreshAllSummaries.reduce(
+    (total, summary) => total + (summary.result?.scannedCount ?? 0),
+    0,
+  );
+  const refreshAllExploitableCount = refreshAllSummaries.reduce(
+    (total, summary) => total + (summary.result?.recentCount ?? 0),
     0,
   );
   const refreshAllComplete = !refreshAllBusy
@@ -1959,7 +1963,8 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
                 fontWeight: refreshAllPartial ? 700 : 400,
               }}
             >
-              {pluralize(refreshAllCreatedCount, "nouveau résultat", "nouveaux résultats")}
+              {pluralize(refreshAllDetectedCount, "rencontre détectée", "rencontres détectées")}
+              {" · "}{pluralize(refreshAllExploitableCount, "rencontre exploitable", "rencontres exploitables")}
               {" · "}{pluralize(refreshAllExcludedCount, "rencontre écartée", "rencontres écartées")}
               {" · "}{pluralize(refreshAllFailureCount, "échec")}
             </p>
@@ -1992,6 +1997,12 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
                   const source = sourceOptions.find((option) => option.key === summary.task.sourceKey);
                   const warningGroups = groupedWarnings(summary);
                   const partial = warningGroups.length > 0;
+                  const excludedCount = warningGroups.reduce(
+                    (total, group) => total + group.count,
+                    0,
+                  );
+                  const technicalDetails = summary.error ?? summary.result?.message;
+                  const sourceUrl = summary.result?.sourceUrl ?? source?.url;
                   return (
                     <article
                       key={`${summary.task.sourceKey}:${summary.task.athleteId}`}
@@ -2007,14 +2018,9 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
                       <strong style={{ display: "block", fontSize: "0.78rem" }}>
                         {summary.task.athleteName}
                       </strong>
-                      <a
-                        href={summary.result?.sourceUrl ?? source?.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ display: "block", color: "#1d4ed8", fontSize: "0.72rem" }}
-                      >
+                      <span style={{ display: "block", color: "#475569", fontSize: "0.72rem" }}>
                         {source?.label ?? summary.task.sourceKey}
-                      </a>
+                      </span>
                       <span
                         style={{
                           display: "block",
@@ -2026,18 +2032,30 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
                       >
                         {refreshSummaryStatus(summary)}
                       </span>
-                      <span style={{ display: "block", marginTop: "0.2rem", color: "#64748b", fontSize: "0.7rem" }}>
-                        {summary.error ?? summary.result?.message}
+                      <span style={{ display: "block", marginTop: "0.2rem", color: "#475569", fontSize: "0.7rem" }}>
+                        {pluralize(summary.result?.scannedCount ?? 0, "rencontre détectée", "rencontres détectées")}
+                        {" · "}{pluralize(summary.result?.recentCount ?? 0, "exploitable", "exploitables")}
+                        {" · "}{pluralize(excludedCount, "écartée", "écartées")}
                       </span>
-                      {warningGroups.length > 0 ? (
-                        <details style={{ marginTop: "0.4rem", color: "#78350f", fontSize: "0.7rem" }}>
+                      {technicalDetails || sourceUrl || warningGroups.length > 0 ? (
+                        <details style={{ marginTop: "0.4rem", color: partial ? "#78350f" : "#475569", fontSize: "0.7rem" }}>
                           <summary style={{ cursor: "pointer", fontWeight: 700 }}>
-                            {pluralize(
-                              warningGroups.reduce((total, group) => total + group.count, 0),
-                              "rencontre écartée",
-                              "rencontres écartées",
-                            )}
+                            Détails techniques et source
                           </summary>
+                          {technicalDetails ? (
+                            <p style={{ margin: "0.35rem 0 0" }}>{technicalDetails}</p>
+                          ) : null}
+                          {sourceUrl ? (
+                            <a
+                              href={sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ display: "inline-block", marginTop: "0.3rem" }}
+                            >
+                              Ouvrir la source
+                            </a>
+                          ) : null}
+                          {warningGroups.length > 0 ? (
                           <ul style={{ margin: "0.35rem 0 0", paddingLeft: "1rem" }}>
                             {warningGroups.map((group) => (
                               <li key={`${group.reason}:${group.url}`} style={{ marginTop: "0.3rem" }}>
@@ -2052,6 +2070,7 @@ export function SportsWatchAdminCard({ athletes }: { athletes: AthleteSummary[] 
                               </li>
                             ))}
                           </ul>
+                          ) : null}
                         </details>
                       ) : null}
                     </article>

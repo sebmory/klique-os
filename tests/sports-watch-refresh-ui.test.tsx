@@ -115,7 +115,7 @@ describe("sports watch refresh all UI", () => {
     });
 
     expect(container.textContent).toContain("2/2 veilles traitées");
-    expect(container.textContent).toContain("1 nouveau résultat");
+    expect(container.textContent).toContain("1 rencontre détectée");
     expect(container.textContent).toContain("Actualisation partielle");
     expect(container.textContent).toContain("Voir le détail des 2 veilles");
     expect(container.textContent).not.toContain("Alice BadmintonSwiss Badminton");
@@ -189,18 +189,28 @@ describe("sports watch refresh all UI", () => {
       await flush();
     });
 
-    expect(container.textContent).toContain("3 nouveaux résultats · 4 rencontres écartées · 0 échecs");
+    expect(container.textContent).toContain(
+      "7 rencontres détectées · 3 rencontres exploitables · 4 rencontres écartées · 0 échecs",
+    );
     expect(container.textContent).toContain("Couverture partielle");
     const partialPanel = Array.from(container.querySelectorAll<HTMLElement>("div"))
       .find((item) =>
         item.style.background === "rgb(255, 251, 235)"
-        && item.textContent?.includes("3 nouveaux résultats · 4 rencontres écartées"));
+        && item.textContent?.includes("7 rencontres détectées · 3 rencontres exploitables"));
     expect(partialPanel).toBeDefined();
 
     const detailsButton = Array.from(container.querySelectorAll("button"))
       .find((item) => item.textContent?.includes("Voir le détail"));
     await act(async () => {
       detailsButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await flush();
+    });
+
+    expect(container.textContent).toContain("7 rencontres détectées · 3 exploitables · 4 écartées");
+    const technicalDetails = Array.from(container.querySelectorAll("summary"))
+      .find((item) => item.textContent === "Détails techniques et source");
+    await act(async () => {
+      technicalDetails?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await flush();
     });
 
