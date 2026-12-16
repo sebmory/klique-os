@@ -133,14 +133,19 @@ describe("Basketball Passport viewer", () => {
 
     await clickNav("Carrière");
     expect(container.textContent).toContain("NLB Women");
-    expect(container.textContent).not.toContain("Coupe Suisse");
-    expect(container.textContent).toContain("Carrière · 1/2");
+    expect(container.textContent).toContain("Coupe Suisse");
+    expect(container.textContent).toContain("Carrière · 1/3");
     const next = container.querySelector(
-      'button[aria-label="Page suivante : 2025–2026"]',
+      'button[aria-label="Page suivante : NLB Women · 2026–2027"]',
     );
     expect((next as HTMLButtonElement).disabled).toBe(false);
     await act(async () => (next as HTMLButtonElement)?.click());
-    expect(container.textContent).not.toContain("NLB Women");
+    expect(container.textContent).toContain("NLB Women");
+    expect(container.textContent).toContain("Carrière · 2/3");
+    const nextSeason = container.querySelector(
+      'button[aria-label="Page suivante : Coupe Suisse · 2025–2026"]',
+    );
+    await act(async () => (nextSeason as HTMLButtonElement)?.click());
     expect(container.textContent).toContain("Coupe Suisse");
 
     await clickNav("Palmarès");
@@ -179,12 +184,16 @@ describe("Basketball Passport viewer", () => {
     const career = Array.from(container.querySelectorAll("nav button"))
       .find((candidate) => candidate.textContent === "Carrière");
     await act(async () => (career as HTMLButtonElement | undefined)?.click());
+    const next = container.querySelector(
+      'button[aria-label="Page suivante : NLB Women · 2026–2027"]',
+    );
+    await act(async () => (next as HTMLButtonElement | undefined)?.click());
     await clickButton("Explorer les performances");
     expect(container.textContent).toContain("PNG de la fiche Carrière");
     await clickButton("PNG de la fiche Carrière");
     expect(downloadBasketballPassportPng).toHaveBeenCalledWith(
       expect.any(Object),
-      { section: "career", pageIndex: 0 },
+      { section: "career", pageIndex: 1 },
     );
   });
 

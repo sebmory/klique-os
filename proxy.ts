@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { getLocalUserAccessProfileByClerkUserId } from "@/lib/clerk-access/service";
+import { getAgentAccessContext } from "@/lib/agents/repository";
+import { isAgentAccessEnabled } from "@/lib/agents/fixtures";
 import { isAthleteVisibleToExternalRoles } from "@/lib/public-athletes";
 
 const isPublicRoute = createRouteMatcher([
@@ -10,12 +12,36 @@ const isPublicRoute = createRouteMatcher([
   "/api/auth/logout",
   "/api/internal/partner-application-sync",
   "/api/internal/partner-introduction-outbox",
+  "/api/public/agent-consent",
+  "/agent/consent",
   "/__clerk/(.*)",
 ]);
 
 const accessPendingPath = "/access-pending";
 
 const isApiRoute = (pathname: string): boolean => pathname === "/api" || pathname.startsWith("/api/");
+
+export const isAgentFeatureRoute = (pathname: string): boolean =>
+  pathname === "/agent"
+  || pathname.startsWith("/agent/")
+  || pathname === "/athlete/agent"
+  || pathname.startsWith("/athlete/agent/")
+  || pathname === "/settings/agent-agencies"
+  || pathname.startsWith("/settings/agent-agencies/")
+  || pathname.startsWith("/dossier/")
+  || pathname === "/api/agent"
+  || pathname.startsWith("/api/agent/")
+  || pathname.startsWith("/api/admin/agent-")
+  || pathname === "/api/athlete/agent"
+  || pathname.startsWith("/api/athlete/agent/")
+  || pathname === "/api/public/agent-consent"
+  || pathname.startsWith("/api/recruitment-dossiers/")
+  || pathname.startsWith("/api/internal/agent-");
+
+const agentFeatureDisabledResponse = (request: NextRequest) =>
+  isApiRoute(request.nextUrl.pathname)
+    ? NextResponse.json({ error: "Ressource indisponible." }, { status: 404 })
+    : NextResponse.redirect(new URL("/", request.url));
 
 export const isPublicMembershipPlansApi = (pathname: string, method: string): boolean =>
   pathname === "/api/public/membership-plans" && method === "GET";
@@ -28,6 +54,24 @@ export const isScheduledSportsWatchRefreshCron = (
   method: string,
 ): boolean =>
   pathname === "/api/internal/sports-watch-refresh" && method === "GET";
+
+export const isScheduledAgentMandateExpiration = (
+  pathname: string,
+  method: string,
+): boolean =>
+  pathname === "/api/internal/agent-mandate-expiration" && method === "GET";
+
+export const isScheduledAgentConsentDelivery = (
+  pathname: string,
+  method: string,
+): boolean =>
+  pathname === "/api/internal/agent-external-consent-delivery" && method === "GET";
+
+export const isScheduledAgentExternalPassportRefresh = (
+  pathname: string,
+  method: string,
+): boolean =>
+  pathname === "/api/internal/agent-external-passport-refresh" && method === "GET";
 
 export const isPublicHomePage = (pathname: string): boolean => pathname === "/";
 
@@ -42,6 +86,13 @@ export const isProspectMembershipOrderApi = (pathname: string, method: string): 
   && (method === "GET" || method === "POST" || method === "DELETE");
 
 export const isPublicPassPage = (pathname: string): boolean => pathname === "/pass";
+
+export const isPublicRecruitmentDossierRoute = (pathname: string, method: string): boolean =>
+  method === "GET"
+  && (
+    pathname.startsWith("/dossier/")
+    || /^\/api\/recruitment-dossiers\/public\/[^/]+\/pdf$/.test(pathname)
+  );
 
 export const isProspectPassPage = (pathname: string): boolean => pathname === "/join/pass";
 
@@ -102,6 +153,10 @@ export const isAthleteAllowedRoute = (pathname: string, method: string): boolean
 
   if (pathname === "/api/athlete/passport") {
     return method === "GET";
+  }
+
+  if (pathname === "/api/athlete/agent" || pathname === "/api/athlete/agent/agencies") {
+    return method === "GET" || method === "POST" || method === "PATCH";
   }
 
   if (pathname === "/api/athlete/subscription/content-requests") {
@@ -255,6 +310,14 @@ export const isCreativeAllowedRoute = (pathname: string, method: string): boolea
   )
   || (pathname === "/api/clerk/access" && method === "GET");
 
+export const isAgentAllowedRoute = (pathname: string, method: string): boolean =>
+  pathname === "/agent"
+  || pathname.startsWith("/agent/")
+  || pathname === "/api/clerk/access"
+  || (pathname === "/api/notifications" && (method === "GET" || method === "PATCH"))
+  || pathname === "/api/agent"
+  || pathname.startsWith("/api/agent/");
+
 export const isHiddenExternalAthleteProfileRoute = (pathname: string): boolean => {
   const match = /^\/(?:partner|media)\/athletes\/([^/]+)$/.exec(pathname);
   if (!match) return false;
@@ -282,9 +345,13 @@ const isUnauthenticatedPublicRequest = (request: NextRequest): boolean => {
     || isPublicAthletesPage(pathname, request.method)
     || isPublicSeoMetadataRoute(pathname, request.method)
     || isPublicPassPage(pathname)
+    || isPublicRecruitmentDossierRoute(pathname, request.method)
     || isPublicKliqueStatsApi(pathname, request.method)
     || isPublicMembershipPlansApi(pathname, request.method)
-    || isScheduledSportsWatchRefreshCron(pathname, request.method);
+    || isScheduledSportsWatchRefreshCron(pathname, request.method)
+    || isScheduledAgentMandateExpiration(pathname, request.method)
+    || isScheduledAgentConsentDelivery(pathname, request.method)
+    || isScheduledAgentExternalPassportRefresh(pathname, request.method);
 };
 
 export const handleKliqueProxyRequest = async (
@@ -292,6 +359,10 @@ export const handleKliqueProxyRequest = async (
   request: NextRequest,
 ) => {
   const { pathname } = request.nextUrl;
+
+  if (isAgentFeatureRoute(pathname) && !isAgentAccessEnabled()) {
+    return agentFeatureDisabledResponse(request);
+  }
 
   if (isUnauthenticatedPublicRequest(request)) {
     return NextResponse.next();
@@ -309,6 +380,10 @@ export const handleKliqueProxyRequest = async (
     return NextResponse.next();
   }
 
+  if (pathname === "/agent/activate" || pathname === "/api/agent/activate") {
+    return NextResponse.next();
+  }
+
   if (!clerkUserId) {
     return isApiRoute(pathname)
       ? NextResponse.next()
@@ -316,6 +391,7 @@ export const handleKliqueProxyRequest = async (
   }
 
   const profile = await getLocalUserAccessProfileByClerkUserId(clerkUserId);
+  const agentContext = await getAgentAccessContext(clerkUserId);
   const access = profile?.userAccess;
   const creativeAccess = profile?.creativeAccess;
   const hasWorkspace = Boolean(access?.workspaceId?.trim());
@@ -331,14 +407,30 @@ export const handleKliqueProxyRequest = async (
     && creativeAccess.creativeProfileStatus === "active"
     && Boolean(creativeAccess.workspaceId?.trim())
     && Boolean(creativeAccess.creativeProfileId?.trim());
+  const hasActiveAgentAccess = Boolean(
+    agentContext
+    && agentContext.agency.status === "active"
+    && agentContext.membership.status === "active"
+    && agentContext.membership.workspaceId.trim()
+    && agentContext.membership.agencyId.trim(),
+  );
 
-  if (!hasActiveUserAccess && !hasActiveCreativeAccess) {
+  if (!hasActiveUserAccess && !hasActiveCreativeAccess && !hasActiveAgentAccess) {
     return isApiRoute(pathname)
       ? NextResponse.next()
       : NextResponse.redirect(new URL(accessPendingPath, request.url));
   }
 
+  if (hasActiveAgentAccess && isAgentAllowedRoute(pathname, request.method)) {
+    return NextResponse.next();
+  }
+
   if (!hasActiveUserAccess || !access) {
+    if (hasActiveAgentAccess) {
+      return isApiRoute(pathname)
+        ? apiAccessDenied()
+        : NextResponse.redirect(new URL("/agent", request.url));
+    }
     if (hasActiveCreativeAccess && isCreativeAllowedRoute(pathname, request.method)) {
       return NextResponse.next();
     }
@@ -414,6 +506,10 @@ export default function proxy(
   request: NextRequest,
   event: Parameters<typeof protectedKliqueProxy>[1],
 ) {
+  if (isAgentFeatureRoute(request.nextUrl.pathname) && !isAgentAccessEnabled()) {
+    return agentFeatureDisabledResponse(request);
+  }
+
   if (isUnauthenticatedPublicRequest(request)) {
     return NextResponse.next();
   }

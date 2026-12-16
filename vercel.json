@@ -6,6 +6,18 @@
       "schedule": "0 6 * * *"
     },
     {
+      "path": "/api/internal/agent-external-consent-delivery",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/internal/agent-mandate-expiration",
+      "schedule": "15 0 * * *"
+    },
+    {
+      "path": "/api/internal/agent-external-passport-refresh",
+      "schedule": "30 3 * * *"
+    },
+    {
       "path": "/api/internal/sports-watch-refresh?mode=schedule",
       "schedule": "0 0 * * *"
     },

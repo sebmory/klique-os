@@ -23,6 +23,7 @@ type SidebarProps = {
   userIsMedia?: boolean;
   userIsPartner?: boolean;
   userIsCreative?: boolean;
+  userIsAgent?: boolean;
   userPartnerLabel?: "Expert" | "Partenaire" | "Partenaire / Expert" | null;
   userName?: string | null;
 };
@@ -177,6 +178,7 @@ export function Sidebar({
   userIsMedia,
   userIsPartner,
   userIsCreative,
+  userIsAgent,
   userPartnerLabel,
   userName,
 }: SidebarProps) {
@@ -185,14 +187,21 @@ export function Sidebar({
   const profileTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [profileMenuPosition, setProfileMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const isAthlete = userIsAthlete ?? userRole === "athlete";
+  const isAgentSpace = Boolean(userIsAgent) && (
+    pathname === "/agent"
+    || pathname.startsWith("/agent/")
+    || (!userRole && !userIsCreative)
+  );
+  const isAthlete = !isAgentSpace && (userIsAthlete ?? userRole === "athlete");
   const isMedia = (userIsMedia ?? userRole === "media") && !isAthlete;
   const isPartner = (userIsPartner ?? userRole === "partner_expert") && !isAthlete && !isMedia;
-  const isCreative = (userIsCreative ?? userRole === "creative") && !isAthlete && !isMedia && !isPartner;
+  const isCreative = (userIsCreative ?? userRole === "creative") && !isAgentSpace && !isAthlete && !isMedia && !isPartner;
   const isCreativeOnly = isCreative && userRole !== "admin";
-  const isAdmin = userRole === "admin" || (!userRole && !isAthlete && !isMedia && !isPartner && !isCreativeOnly);
+  const isAdmin = userRole === "admin" || (!userRole && !isAgentSpace && !isAthlete && !isMedia && !isPartner && !isCreativeOnly);
   const profileName = userName?.trim() || "Compte Clerk";
-  const profileLabel = isAthlete
+  const profileLabel = isAgentSpace
+    ? "Agent"
+    : isAthlete
     ? "Athlète"
     : isMedia
       ? "Média"
@@ -204,10 +213,20 @@ export function Sidebar({
   const profileInitials =
     profileName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("")
     || "CK";
-  const visibleMainNavigation = isAthlete
+  const visibleMainNavigation = isAgentSpace
+    ? [
+        { id: "agent-today", label: "Tableau de bord", href: "/agent", icon: "house" as const },
+        { id: "agent-portfolio", label: "Portefeuille", href: "/agent/portfolio", icon: "users" as const },
+        { id: "agent-dossiers", label: "Dossiers", href: "/agent/dossiers", icon: "contents" as const },
+        { id: "agent-mandates", label: "Mandats", href: "/agent/mandates", icon: "folder" as const },
+        { id: "agent-team", label: "Collaborateurs", href: "/agent/team", icon: "network" as const },
+        { id: "agent-profile", label: "Profil agence", href: "/agent/profile", icon: "settings" as const },
+      ]
+    : isAthlete
     ? [
         { id: "today", label: "Aujourd’hui", href: "/athlete", icon: "house" as const },
         { id: "profile", label: "Mon profil", href: "/athlete/profile", icon: "users" as const },
+        { id: "agent", label: "Mon agent", href: "/athlete/agent", icon: "network" as const },
         { id: "pass", label: "Mon Pass KLIQUE", href: "/athlete/pass", icon: "sparkles" as const },
         { id: "services", label: "Services", href: "/athlete/services", icon: "contents" as const },
         { id: "media-requests", label: "Demandes médias", href: "/athlete/media-requests", icon: "newspaper" as const },
@@ -239,7 +258,7 @@ export function Sidebar({
   const visibleAdminGroups = isAdmin && isCreative
     ? [...adminNavigationGroups, adminCreativeNavigationGroup]
     : adminNavigationGroups;
-  const homeHref = isAdmin ? "/today" : isPartner ? "/partner" : isCreativeOnly ? "/creative" : "/";
+  const homeHref = isAgentSpace ? "/agent" : isAdmin ? "/today" : isPartner ? "/partner" : isCreativeOnly ? "/creative" : "/";
 
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
@@ -307,7 +326,7 @@ export function Sidebar({
           </button>
         </div>
 
-        {!isPartner ? <WorkspaceSwitcher collapsed={collapsed} /> : null}
+        {!isPartner && !isAgentSpace ? <WorkspaceSwitcher collapsed={collapsed} /> : null}
 
         <div className="sidebar-scroll">
           <nav aria-label="Navigation principale" className="sidebar-nav-block">
@@ -407,7 +426,7 @@ export function Sidebar({
               </button>
             </header>
 
-            {!isPartner ? <WorkspaceSwitcher /> : null}
+            {!isPartner && !isAgentSpace ? <WorkspaceSwitcher /> : null}
 
             <div className="sidebar-scroll">
               <nav aria-label="Navigation principale" className="sidebar-nav-block">

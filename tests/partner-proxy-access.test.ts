@@ -40,6 +40,7 @@ describe("partner proxy access", () => {
 
   it("allows the personal contact requests page", () => {
     expect(isPartnerAllowedPage("/partner/contact-requests")).toBe(true);
+    expect(isPartnerAllowedPage("/partner/contact-requests/request-1")).toBe(true);
   });
 
   it("allows the benefit reservations page exactly", () => {
@@ -50,6 +51,7 @@ describe("partner proxy access", () => {
 
   it("allows GET on the personal contact requests API", () => {
     expect(isPartnerAllowedApi("/api/partner/contact-requests", "GET")).toBe(true);
+    expect(isPartnerAllowedApi("/api/partner/contact-requests/request-1", "GET")).toBe(true);
   });
 
   it("allows only GET on the partner community API", () => {
@@ -107,7 +109,7 @@ describe("partner proxy access", () => {
     for (const pathname of [
       "/partner/contact-request",
       "/partner/contact-requests/",
-      "/partner/contact-requests/request-1",
+      "/partner/contact-requests/request-1/edit",
       "/partner/contact-requests-admin",
       "/partner/benefit-reservation",
       "/partner/benefit-reservations/history",
@@ -120,7 +122,7 @@ describe("partner proxy access", () => {
     for (const pathname of [
       "/api/partner/contact-request",
       "/api/partner/contact-requests/",
-      "/api/partner/contact-requests/request-1",
+      "/api/partner/contact-requests/request-1/edit",
       "/api/partner/contact-requests-admin",
     ]) {
       expect(isPartnerAllowedApi(pathname, "GET")).toBe(false);

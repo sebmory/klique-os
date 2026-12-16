@@ -108,6 +108,35 @@ describe("Sidebar responsive scrolling", () => {
     expect(drawer.querySelector(":scope > header .klique-logo")).not.toBeNull();
   });
 
+  it("renders the dedicated Agent navigation in the real mobile drawer and closes after navigation", async () => {
+    const onCloseMobile = vi.fn();
+    await mount({
+      pathname: "/agent/portfolio",
+      mobileOpen: true,
+      onCloseMobile,
+      userRole: null,
+      userIsAgent: true,
+    });
+
+    const drawer = container.querySelector("aside.mobile-sidebar-drawer") as HTMLElement;
+    const links = Array.from(drawer.querySelectorAll<HTMLAnchorElement>("a.sidebar-link"));
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Tableau de bord",
+      "Portefeuille",
+      "Dossiers",
+      "Mandats",
+      "Collaborateurs",
+      "Profil agence",
+    ]);
+    expect(drawer.querySelector('a[href="/agent/portfolio"]')?.classList.contains("is-active")).toBe(true);
+
+    await act(async () => {
+      drawer.querySelector<HTMLAnchorElement>('a[href="/agent"]')
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onCloseMobile).toHaveBeenCalledOnce();
+  });
+
   it("opens the active Admin group and selects only the matching CRM route", async () => {
     await mount({ pathname: "/crm/demandes" });
 

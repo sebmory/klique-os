@@ -59,6 +59,7 @@ export const adminNavigationGroups: NavGroup[] = [
       { id: "athletes", label: "Athlètes", href: "/crm/personnes", icon: "users" },
       { id: "creatives", label: "Créatifs", href: "/crm/creatifs", icon: "image" },
       { id: "partners", label: "Partenaires & experts", href: "/ecosysteme", icon: "network" },
+      { id: "agent-agencies", label: "Agences sportives", href: "/settings/agent-agencies", icon: "users" },
       { id: "requests", label: "Demandes", href: "/crm/demandes", icon: "messages" },
     ],
   },

@@ -22,6 +22,7 @@ type ClerkUserAccessState = {
   clerkDisplayName: string | null;
   partnerProfileLabel: "Expert" | "Partenaire" | "Partenaire / Expert" | null;
   isCreative: boolean;
+  isAgent: boolean;
 };
 
 type AccessLoadStatus = "loading" | "authorized" | "denied" | "error";
@@ -34,6 +35,9 @@ export const isPublicAppShellRoute = (pathname: string): boolean =>
   || pathname.startsWith("/athletes/")
   || pathname.startsWith("/sign-in")
   || pathname.startsWith("/sign-up")
+  || pathname === "/agent/activate"
+  || pathname === "/agent/consent"
+  || pathname.startsWith("/dossier/")
   || pathname === "/access-pending"
   || pathname === "/pass"
   || pathname === "/join/pass";
@@ -64,6 +68,7 @@ export function AppShell({ children }: AppShellProps) {
     clerkDisplayName: null,
     partnerProfileLabel: null,
     isCreative: false,
+    isAgent: false,
   });
   const [accessLoadStatus, setAccessLoadStatus] = useState<AccessLoadStatus>("loading");
   const [accessLoadAttempt, setAccessLoadAttempt] = useState(0);
@@ -109,9 +114,15 @@ export function AppShell({ children }: AppShellProps) {
 
         const access = data?.userAccess ?? null;
         const creativeAccess = data?.creativeAccess ?? null;
+        const agentAccess = data?.agentAccess ?? null;
         const isActiveCreative = data?.permissions?.isCreative === true
           && creativeAccess?.status === "active"
           && creativeAccess?.creativeProfileStatus === "active";
+        const isActiveAgent = agentAccess?.status === "active"
+          && typeof agentAccess?.workspaceId === "string"
+          && agentAccess.workspaceId.trim().length > 0
+          && typeof agentAccess?.agencyId === "string"
+          && agentAccess.agencyId.trim().length > 0;
         const hasWorkspace = typeof access?.workspaceId === "string" && access.workspaceId.trim().length > 0;
         const hasActiveAccess =
           access?.status === "active" &&
@@ -121,7 +132,7 @@ export function AppShell({ children }: AppShellProps) {
             (access?.role === "athlete" && typeof access?.athleteId === "string" && access.athleteId.trim().length > 0) ||
             (access?.role === "partner_expert" && typeof access?.partnerId === "string" && access.partnerId.trim().length > 0));
 
-        if (!hasActiveAccess && !isActiveCreative) {
+        if (!hasActiveAccess && !isActiveCreative && !isActiveAgent) {
           denyAccess();
           return;
         }
@@ -158,11 +169,12 @@ export function AppShell({ children }: AppShellProps) {
           isAthlete: Boolean(data?.permissions?.isAthlete && data?.permissions?.isActive),
           athleteId: access?.athleteId ?? null,
           partnerId: access?.partnerId ?? null,
-          workspaceId: access?.workspaceId ?? null,
-          status: access?.status ?? null,
+          workspaceId: access?.workspaceId ?? agentAccess?.workspaceId ?? null,
+          status: access?.status ?? agentAccess?.status ?? null,
           clerkDisplayName: resolvedDisplayName,
           partnerProfileLabel,
           isCreative: isActiveCreative,
+          isAgent: isActiveAgent,
         });
         setAuthorizedClerkUserId(user?.id ?? null);
         setAccessLoadStatus("authorized");
@@ -256,6 +268,7 @@ export function AppShell({ children }: AppShellProps) {
         userIsMedia={userAccess.role === "media" && userAccess.status === "active"}
         userIsPartner={userAccess.role === "partner_expert" && userAccess.status === "active"}
         userIsCreative={userAccess.isCreative}
+        userIsAgent={userAccess.isAgent}
         userPartnerLabel={userAccess.partnerProfileLabel}
         userName={userAccess.clerkDisplayName}
       />

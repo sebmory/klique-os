@@ -1,0 +1,390 @@
+.document {
+  min-height: 100vh;
+  color: #171717;
+  background: #f3efe6;
+  font-family: var(--kl-typography-families-body);
+}
+
+.previewBanner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 9px 18px;
+  color: #171717;
+  background: #ffd500;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+.cover {
+  min-height: min(760px, 86vh);
+  padding: clamp(24px, 6vw, 72px);
+  display: grid;
+  align-content: space-between;
+  color: #fff;
+  background:
+    radial-gradient(circle at 85% 20%, rgb(255 213 0 / 24%), transparent 26%),
+    linear-gradient(120deg, #090909, #1d1b11);
+  background-position: center;
+  background-size: cover;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand strong,
+.brand span {
+  display: block;
+}
+
+.brand span {
+  margin-top: 3px;
+  color: rgb(255 255 255 / 62%);
+  font-size: 0.72rem;
+}
+
+.logo {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #111;
+  background: #ffd500 center / contain no-repeat;
+  font-weight: 900;
+}
+
+.coverCopy p,
+.eyebrow {
+  margin: 0 0 10px;
+  color: #8a7000;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.coverCopy p {
+  color: #ffd500;
+}
+
+.coverCopy h1 {
+  max-width: 930px;
+  margin: 0 0 20px;
+  font-size: clamp(2.6rem, 8vw, 6.8rem);
+  line-height: 0.92;
+  letter-spacing: -0.065em;
+}
+
+.coverCopy > div {
+  font-size: clamp(1.05rem, 2vw, 1.5rem);
+  font-weight: 750;
+}
+
+.coverMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  color: rgb(255 255 255 / 64%);
+  font-size: 0.78rem;
+}
+
+.introduction,
+.agency {
+  padding: clamp(38px, 8vw, 96px);
+  display: grid;
+  grid-template-columns: minmax(240px, 0.7fr) minmax(0, 1.3fr);
+  gap: clamp(28px, 8vw, 110px);
+}
+
+.introduction h2,
+.comparison h2,
+.agency h2 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+}
+
+.introduction > p {
+  margin: 24px 0 0;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.65;
+}
+
+.roster {
+  padding: 0 clamp(20px, 5vw, 72px) 72px;
+  display: grid;
+  gap: 28px;
+}
+
+.athlete {
+  overflow: hidden;
+  border: 1px solid #ded9ce;
+  border-radius: 24px;
+  background: #fffdfa;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 7%);
+}
+
+.athleteHeader {
+  min-height: 290px;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.65fr) minmax(0, 1.35fr);
+  color: #fff;
+  background: #101010;
+}
+
+.portrait {
+  min-height: 290px;
+  display: grid;
+  place-items: center;
+  color: #ffd500;
+  background: #252525 center 18% / cover no-repeat;
+  font-size: 2rem;
+  font-weight: 900;
+}
+
+.athleteIdentity {
+  padding: clamp(28px, 6vw, 70px);
+  align-self: end;
+}
+
+.athleteIdentity > span {
+  color: #ffd500;
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.athleteIdentity h2 {
+  margin: 10px 0;
+  font-size: clamp(2.2rem, 6vw, 5.2rem);
+  line-height: 0.92;
+  letter-spacing: -0.06em;
+}
+
+.athleteIdentity p {
+  margin: 0;
+  color: rgb(255 255 255 / 66%);
+}
+
+.athleteBody {
+  padding: clamp(24px, 5vw, 58px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr);
+  gap: 48px;
+}
+
+.pitch > p:last-of-type {
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.availability {
+  margin-top: 24px;
+  padding: 14px 16px;
+  border-left: 6px solid #ffd500;
+  background: #f3efe6;
+}
+
+.availability span,
+.availability strong {
+  display: block;
+}
+
+.availability span {
+  margin-bottom: 4px;
+  color: #716e67;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.statistics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.statistics > div {
+  min-height: 90px;
+  padding: 16px;
+  display: grid;
+  align-content: center;
+  border-radius: 14px;
+  background: #f3efe6;
+}
+
+.statistics strong,
+.statistics span {
+  display: block;
+}
+
+.statistics strong {
+  font-size: 1.65rem;
+}
+
+.statistics span,
+.statistics p {
+  color: #716e67;
+  font-size: 0.72rem;
+}
+
+.athleteActions,
+.contactActions {
+  padding: 18px clamp(24px, 5vw, 58px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  border-top: 1px solid #e8e2d7;
+}
+
+.athleteActions button,
+.athleteActions a,
+.contactActions a {
+  min-height: 42px;
+  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #171717;
+  border-radius: 10px;
+  color: #fff;
+  background: #171717;
+  text-decoration: none;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.athleteActions svg,
+.contactActions svg {
+  width: 16px;
+  height: 16px;
+}
+
+.comparison {
+  padding: clamp(38px, 8vw, 96px);
+  color: #fff;
+  background: #111;
+}
+
+.comparison .eyebrow {
+  color: #ffd500;
+}
+
+.comparisonTable {
+  margin-top: 38px;
+  overflow-x: auto;
+}
+
+.comparison table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+}
+
+.comparison th,
+.comparison td {
+  padding: 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 14%);
+  text-align: left;
+}
+
+.comparison thead th {
+  color: #ffd500;
+}
+
+.comparison td {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.agency {
+  align-items: end;
+}
+
+.agencyCopy p {
+  max-width: 700px;
+  line-height: 1.6;
+}
+
+.contactActions {
+  padding: 0;
+  border: 0;
+}
+
+.contactActions a:first-child {
+  border-color: #d7b600;
+  color: #111;
+  background: #ffd500;
+}
+
+.footer {
+  padding: 22px clamp(20px, 5vw, 72px);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: #aaa;
+  background: #0c0c0c;
+  font-size: 0.7rem;
+}
+
+.footer a {
+  color: #ffd500;
+  text-decoration: none;
+}
+
+.empty {
+  margin: 0 clamp(20px, 5vw, 72px) 72px;
+  padding: 38px;
+  border-radius: 18px;
+  background: #fffdfa;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .cover {
+    min-height: 680px;
+  }
+
+  .coverMeta,
+  .footer {
+    flex-direction: column;
+  }
+
+  .introduction,
+  .agency,
+  .athleteBody {
+    grid-template-columns: 1fr;
+  }
+
+  .athleteHeader {
+    grid-template-columns: 1fr;
+  }
+
+  .portrait {
+    min-height: 360px;
+  }
+
+  .athleteIdentity {
+    padding: 28px 22px;
+  }
+
+  .statistics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .statistics > div {
+    min-height: 76px;
+    padding: 10px;
+  }
+
+  .statistics strong {
+    font-size: 1.25rem;
+  }
+}

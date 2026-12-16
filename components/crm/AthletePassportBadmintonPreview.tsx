@@ -652,12 +652,14 @@ export function AthletePassportBadmintonPreview({
   badmintonData,
   crmReference,
   onClose = () => undefined,
+  allowExport = true,
 }: {
   data: AthletePassportData;
   tournaments: AthletePassportBadmintonTournament[];
   badmintonData: AthletePassportBadmintonData;
   crmReference: AthletePassportCrmProjectReference;
   onClose?: () => void;
+  allowExport?: boolean;
 }) {
   const input = useMemo<BadmintonPassportExportInput>(
     () => ({ data, tournaments, badmintonData, crmReference }),
@@ -699,12 +701,16 @@ export function AthletePassportBadmintonPreview({
       <div className={styles.toolbar}>
         <div className={styles.toolbarActions}>
           <button type="button" onClick={onClose}>Fermer</button>
-          <button type="button" disabled={exporting !== null} onClick={() => void runExport("pdf")}>
-            {exporting === "pdf" ? "Préparation…" : "PDF"}
-          </button>
-          <button type="button" disabled={exporting !== null} onClick={() => void runExport("png")}>
-            {exporting === "png" ? "Préparation…" : "PNG"}
-          </button>
+          {allowExport ? (
+            <>
+              <button type="button" disabled={exporting !== null} onClick={() => void runExport("pdf")}>
+                {exporting === "pdf" ? "Préparation…" : "PDF"}
+              </button>
+              <button type="button" disabled={exporting !== null} onClick={() => void runExport("png")}>
+                {exporting === "png" ? "Préparation…" : "PNG"}
+              </button>
+            </>
+          ) : null}
         </div>
         <nav className={styles.sectionNav} aria-label="Sections du Passport">
           {sectionEntries.map((entry) => (

@@ -328,6 +328,7 @@ function Explorer({
   data,
   football,
   onExport,
+  allowExport,
 }: {
   data: AthletePassportData;
   football: AthletePassportFootballData;
@@ -335,6 +336,7 @@ function Explorer({
     title: string,
     points: Array<{ label: string; value: number }>,
   ) => Promise<void>;
+  allowExport: boolean;
 }) {
   const metrics = useMemo(() => availableFootballMetrics(football), [football]);
   const [metric, setMetric] = useState<FootballMetric>(metrics[0] ?? "appearances");
@@ -386,9 +388,11 @@ function Explorer({
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => void onExport(metricLabels[selectedMetric], points)}>
-            Exporter ce graphique en PNG
-          </button>
+          {allowExport ? (
+            <button type="button" onClick={() => void onExport(metricLabels[selectedMetric], points)}>
+              Exporter ce graphique en PNG
+            </button>
+          ) : null}
         </>
       ) : <p>Aucune valeur documentée pour cette sélection.</p>}
       {data.athleteName ? <p className={styles.sourceNote}>{data.athleteName} · données {football.source?.evidenceLevel ?? "non qualifiées"} · couverture {football.source?.coverage ?? "inconnue"}</p> : null}
@@ -495,11 +499,13 @@ export function AthletePassportFootballPreview({
   footballData,
   crmReference,
   onClose,
+  allowExport = true,
 }: {
   data: AthletePassportData;
   footballData: AthletePassportFootballData;
   crmReference: AthletePassportCrmProjectReference;
   onClose: () => void;
+  allowExport?: boolean;
 }) {
   const exportPages = useMemo(
     () => buildFootballExportPages(data, footballData),
@@ -561,13 +567,17 @@ export function AthletePassportFootballPreview({
       <div className={base.viewerToolbar}>
         <div className={base.viewerActions}>
           <button type="button" onClick={onClose}>Fermer</button>
-          <button type="button" disabled={busy !== null} onClick={() => void runExport("pdf", () => downloadFootballPassportPdf(exportPages, data.athleteName))}>
-            {busy === "pdf" ? "PDF…" : "PDF complet"}
-          </button>
-          {page ? (
-            <button type="button" disabled={busy !== null} onClick={() => void runExport("png", () => downloadFootballPassportPng(page.exportPage, data.athleteName))}>
-              {busy === "png" ? "PNG…" : "PNG de la fiche"}
-            </button>
+          {allowExport ? (
+            <>
+              <button type="button" disabled={busy !== null} onClick={() => void runExport("pdf", () => downloadFootballPassportPdf(exportPages, data.athleteName))}>
+                {busy === "pdf" ? "PDF…" : "PDF complet"}
+              </button>
+              {page ? (
+                <button type="button" disabled={busy !== null} onClick={() => void runExport("png", () => downloadFootballPassportPng(page.exportPage, data.athleteName))}>
+                  {busy === "png" ? "PNG…" : "PNG de la fiche"}
+                </button>
+              ) : null}
+            </>
           ) : null}
         </div>
         <nav aria-label="Sections du Player Passport">
@@ -588,7 +598,7 @@ export function AthletePassportFootballPreview({
             pageCount={1}
             onPrevious={() => undefined}
             onNext={() => undefined}
-            body={<Explorer data={data} football={footballData} onExport={async (title, points) => {
+            body={<Explorer data={data} football={footballData} allowExport={allowExport} onExport={async (title, points) => {
               setBusy("chart");
               setError("");
               try {

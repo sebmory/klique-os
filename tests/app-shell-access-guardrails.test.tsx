@@ -98,6 +98,7 @@ describe("AppShell access guardrails", () => {
   it("recognizes only the intended public shell routes", () => {
     expect(isPublicAppShellRoute("/athletes")).toBe(true);
     expect(isPublicAppShellRoute("/athletes/mila-martin")).toBe(true);
+    expect(isPublicAppShellRoute("/dossier/louissaint-recruitment-demo")).toBe(true);
     expect(isPublicAppShellRoute("/athlete")).toBe(false);
     expect(isPublicAppShellRoute("/today")).toBe(false);
     expect(isPublicAppShellRoute("/api/athletes")).toBe(false);

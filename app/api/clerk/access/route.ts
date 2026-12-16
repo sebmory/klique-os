@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { bootstrapCurrentUserAsAdmin, buildUserAccessPermissionContext, getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
+import { getAgentAccessContext } from "@/lib/agents/repository";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
     profile?.userAccess ?? null,
     profile?.creativeAccess ?? null,
   );
+  const agentContext = await getAgentAccessContext(profile.clerkUser.id);
   const { creativeProfileId: _creativeProfileId, ...publicPermissions } = permissions;
   void _creativeProfileId;
   return NextResponse.json({
@@ -23,6 +25,14 @@ export async function GET(request: Request) {
     creativeAccess: profile.creativeAccess ? {
       status: profile.creativeAccess.status,
       creativeProfileStatus: profile.creativeAccess.creativeProfileStatus,
+    } : null,
+    agentAccess: agentContext ? {
+      status: agentContext.membership.status,
+      workspaceId: agentContext.membership.workspaceId,
+      agencyId: agentContext.agency.id,
+      agencyName: agentContext.agency.displayName,
+      role: agentContext.membership.role,
+      permissions: agentContext.membership.permissions,
     } : null,
     permissions: publicPermissions,
   });

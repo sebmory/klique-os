@@ -1468,11 +1468,13 @@ function PerformanceExplorer({
   statistics,
   initialSummary,
   onBack,
+  allowExport,
 }: {
   athleteName: string;
   statistics: AthletePassportBasketballStats[];
   initialSummary: AthletePassportBasketballStats;
   onBack: () => void;
+  allowExport: boolean;
 }) {
   const competitionOptions = Array.from(
     statistics.reduce((options, summary) => {
@@ -1612,16 +1614,18 @@ function PerformanceExplorer({
             <span aria-hidden="true">←</span>
             Retour à la fiche Carrière
           </button>
-          <button
-            type="button"
-            data-primary="true"
-            disabled={exportingCharts}
-            onClick={() => void exportCharts()}
-          >
-            {exportingCharts
-              ? "Création des graphiques…"
-              : "Exporter les graphiques en PNG"}
-          </button>
+          {allowExport ? (
+            <button
+              type="button"
+              data-primary="true"
+              disabled={exportingCharts}
+              onClick={() => void exportCharts()}
+            >
+              {exportingCharts
+                ? "Création des graphiques…"
+                : "Exporter les graphiques en PNG"}
+            </button>
+          ) : null}
         </div>
         <div>
           <p>Player Passport · Analyse privée</p>
@@ -1899,6 +1903,7 @@ export function AthletePassportBasketballPreview({
   initialSection = "profile",
   initialPage = 0,
   onClose,
+  allowExport = true,
 }: {
   data: AthletePassportData;
   statistics: AthletePassportBasketballStats[];
@@ -1906,6 +1911,7 @@ export function AthletePassportBasketballPreview({
   initialSection?: BasketballPassportSection;
   initialPage?: number;
   onClose?: () => void;
+  allowExport?: boolean;
 }) {
   const [requestedSection, setRequestedSection] = useState(initialSection);
   const [pageIndex, setPageIndex] = useState(initialPage);
@@ -2079,24 +2085,28 @@ export function AthletePassportBasketballPreview({
       <div className={styles.viewerToolbar}>
         <div className={styles.viewerActions}>
           <button type="button" onClick={onClose} autoFocus>Fermer le Passport</button>
-          <button
-            type="button"
-            onClick={() => void exportPassport("pdf")}
-            disabled={exporting !== null}
-          >
-            {exporting === "pdf" ? "Création du PDF…" : "PDF complet"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void exportPassport("png")}
-            disabled={exporting !== null}
-          >
-            {exporting === "png"
-              ? "Création du PNG…"
-              : performanceExplorer
-                ? "PNG de la fiche Carrière"
-                : "PNG de cette fiche"}
-          </button>
+          {allowExport ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void exportPassport("pdf")}
+                disabled={exporting !== null}
+              >
+                {exporting === "pdf" ? "Création du PDF…" : "PDF complet"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void exportPassport("png")}
+                disabled={exporting !== null}
+              >
+                {exporting === "png"
+                  ? "Création du PNG…"
+                  : performanceExplorer
+                    ? "PNG de la fiche Carrière"
+                    : "PNG de cette fiche"}
+              </button>
+            </>
+          ) : null}
         </div>
         <nav aria-label="Fiches du Player Passport">
           {availableSections.map((section) => (
@@ -2119,6 +2129,7 @@ export function AthletePassportBasketballPreview({
             athleteName={data.athleteName}
             statistics={statistics}
             initialSummary={performanceExplorer.summary}
+            allowExport={allowExport}
             onBack={() => {
               setPageIndex(performanceExplorer.returnPageIndex);
               setPerformanceExplorer(null);
