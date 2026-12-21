@@ -30,6 +30,7 @@ import {
   isAgentFixturesEnabled,
 } from "./fixtures";
 import { loadExternalBasketballStats } from "./external-basketball";
+import { hashAgentInvitationToken } from "./invitation-tokens";
 import { getAgentSql } from "./postgres";
 
 const getSql = getAgentSql;
@@ -60,6 +61,7 @@ const mapAgency = (row: Record<string, unknown>): AgentAgency => ({
   socialLinks: asObjectArray<{ label: string; url: string }>(row.social_links),
   athleteQuota: row.athlete_quota === null ? null : Number(row.athlete_quota),
   externalAthleteQuota: row.external_athlete_quota === null ? null : Number(row.external_athlete_quota),
+  directoryVisibility: row.directory_visibility === "private" ? "private" : "public",
   status: asString(row.status) as AgentAgency["status"],
 });
 
@@ -159,6 +161,26 @@ export const listAgentAgenciesForAdmin = async (workspaceId: string): Promise<Ag
     SELECT *
     FROM agent_agencies
     WHERE workspace_id = ${workspaceId}
+    ORDER BY lower(display_name)
+  `;
+  return rows.map((row) => mapAgency(row as Record<string, unknown>));
+};
+
+export const listDiscoverableAgentAgenciesForAthlete = async (
+  workspaceId: string,
+): Promise<AgentAgency[]> => {
+  if (isAgentFixturesEnabled()) {
+    return fixtureAgencies.filter((agency) =>
+      agency.workspaceId === workspaceId
+      && agency.status === "active"
+      && agency.directoryVisibility === "public");
+  }
+  const rows = await getSql()`
+    SELECT *
+    FROM agent_agencies
+    WHERE workspace_id = ${workspaceId}
+      AND status = 'active'
+      AND directory_visibility = 'public'
     ORDER BY lower(display_name)
   `;
   return rows.map((row) => mapAgency(row as Record<string, unknown>));
@@ -1094,6 +1116,7 @@ export const createAthleteMandateRequest = async (
         AND a.workspace_id = ${workspaceId}
         AND a.id = ${agencyId}::uuid
         AND a.status = 'active'
+        AND a.directory_visibility = 'public'
     ),
     inserted AS (
       INSERT INTO agent_representation_mandates (
@@ -2404,6 +2427,7 @@ export const acceptAgentInvitation = async (
   clerkUserId: string,
   verifiedEmails: string[],
   metadata: Record<string, unknown>,
+  acceptanceToken?: string | null,
 ): Promise<AgentAccessContext | null> => {
   if (!isAgentAccessEnabled() || isAgentFixturesEnabled()) {
     return getAgentAccessContext(clerkUserId);
@@ -2412,7 +2436,14 @@ export const acceptAgentInvitation = async (
   if (existingContext) return existingContext;
   const agencyId = typeof metadata.agentAgencyId === "string" ? metadata.agentAgencyId.trim() : "";
   const workspaceId = typeof metadata.agentWorkspaceId === "string" ? metadata.agentWorkspaceId.trim() : "";
-  if (!agencyId || !workspaceId || verifiedEmails.length === 0) return null;
+  const normalizedToken = acceptanceToken?.trim() ?? "";
+  const acceptanceTokenHash = normalizedToken
+    ? hashAgentInvitationToken(normalizedToken)
+    : "";
+  if (
+    verifiedEmails.length === 0
+    || (!acceptanceTokenHash && (!agencyId || !workspaceId))
+  ) return null;
   const sql = getSql();
   const membershipId = crypto.randomUUID();
   const rows = await sql`
@@ -2427,9 +2458,19 @@ export const acceptAgentInvitation = async (
           OR (a.status = 'draft' AND i.role = 'owner')
         )
       WHERE i.status = 'invited'
-        AND i.workspace_id = ${workspaceId}
-        AND i.agency_id = ${agencyId}::uuid
         AND lower(btrim(i.email)) = ANY(${verifiedEmails})
+        AND (
+          (
+            ${acceptanceTokenHash || null}::text IS NOT NULL
+            AND i.acceptance_token_hash = ${acceptanceTokenHash || null}
+            AND i.expires_at > NOW()
+          )
+          OR (
+            ${acceptanceTokenHash || null}::text IS NULL
+            AND i.workspace_id = ${workspaceId}
+            AND i.agency_id = ${agencyId || null}::uuid
+          )
+        )
       ORDER BY i.created_at ASC
       LIMIT 1
       FOR UPDATE OF i SKIP LOCKED
@@ -2467,13 +2508,16 @@ export const acceptAgentInvitation = async (
       status = 'accepted',
       accepted_clerk_user_id = ${clerkUserId},
       accepted_at = NOW(),
+      acceptance_token_hash = NULL,
       updated_at = NOW()
     FROM claimed, inserted
     WHERE i.id = claimed.id
-    RETURNING i.agency_id
+    RETURNING i.workspace_id, i.agency_id
   `;
   if (!rows[0]) return null;
-  const activeContext = await getAgentAccessContext(clerkUserId, agencyId);
+  const acceptedAgencyId = asString(rows[0].agency_id);
+  const acceptedWorkspaceId = asString(rows[0].workspace_id);
+  const activeContext = await getAgentAccessContext(clerkUserId, acceptedAgencyId);
   if (activeContext) return activeContext;
   const pendingOwnerRows = await sql`
     SELECT m.id AS membership_id, m.workspace_id, m.agency_id, m.clerk_user_id, m.role, a.*
@@ -2482,7 +2526,8 @@ export const acceptAgentInvitation = async (
       ON a.workspace_id = m.workspace_id
       AND a.id = m.agency_id
     WHERE m.clerk_user_id = ${clerkUserId}
-      AND m.agency_id = ${agencyId}::uuid
+      AND m.workspace_id = ${acceptedWorkspaceId}
+      AND m.agency_id = ${acceptedAgencyId}::uuid
       AND m.status = 'active'
       AND m.role = 'owner'
       AND a.status = 'draft'
@@ -2624,7 +2669,7 @@ export const revokeAgentInvitation = async (
 export const createAgentAgencyForAdmin = async (
   workspaceId: string,
   actorClerkUserId: string,
-  input: Pick<AgentAgency, "displayName" | "legalName" | "agencyKind" | "contactEmail" | "sports" | "countries" | "athleteQuota" | "externalAthleteQuota">,
+  input: Pick<AgentAgency, "displayName" | "legalName" | "agencyKind" | "contactEmail" | "sports" | "countries" | "athleteQuota" | "externalAthleteQuota" | "directoryVisibility">,
 ): Promise<AgentAgency> => {
   if (isAgentFixturesEnabled()) throw new Error("Fixtures are read-only");
   if (!input.displayName.trim() || !input.contactEmail.includes("@")) {
@@ -2633,14 +2678,14 @@ export const createAgentAgencyForAdmin = async (
   const rows = await getSql()`
     INSERT INTO agent_agencies (
       id, workspace_id, display_name, legal_name, agency_kind, contact_email,
-      sports, countries, athlete_quota, external_athlete_quota, status,
+      sports, countries, athlete_quota, external_athlete_quota, directory_visibility, status,
       created_by_clerk_user_id
     )
     VALUES (
       ${crypto.randomUUID()}::uuid, ${workspaceId}, ${input.displayName.trim()},
       ${input.legalName.trim()}, ${input.agencyKind}, ${input.contactEmail.trim().toLowerCase()},
       ${input.sports}, ${input.countries}, ${input.athleteQuota},
-      ${input.externalAthleteQuota}, 'draft', ${actorClerkUserId}
+      ${input.externalAthleteQuota}, ${input.directoryVisibility}, 'draft', ${actorClerkUserId}
     )
     RETURNING *
   `;
@@ -2932,27 +2977,48 @@ export const createAdminOwnerInvitationIntent = async (
   agencyId: string,
   actorClerkUserId: string,
   email: string,
-): Promise<string> => {
+  options: {
+    acceptanceTokenHash?: string;
+    expiresAt?: string;
+  } = {},
+): Promise<{ invitationId: string; agencyName: string }> => {
   if (isAgentFixturesEnabled()) throw new Error("Fixtures are read-only");
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail.includes("@")) throw new Error("Invalid invitation");
   const id = crypto.randomUUID();
+  const acceptanceTokenHash = options.acceptanceTokenHash?.trim() || null;
+  const expiresAt = options.expiresAt?.trim() || null;
   const rows = await getSql()`
+    WITH agency AS (
+      SELECT id, display_name
+      FROM agent_agencies
+      WHERE workspace_id = ${workspaceId}
+        AND id = ${agencyId}::uuid
+        AND status <> 'archived'
+    ),
+    inserted AS (
     INSERT INTO agent_agency_invitations (
-      id, workspace_id, agency_id, email, role, status, invited_by_clerk_user_id
+      id, workspace_id, agency_id, email, role, status, invited_by_clerk_user_id,
+      acceptance_token_hash, expires_at
     )
-    SELECT ${id}::uuid, ${workspaceId}, id, ${normalizedEmail}, 'owner', 'invited', ${actorClerkUserId}
-    FROM agent_agencies
-    WHERE workspace_id = ${workspaceId}
-      AND id = ${agencyId}::uuid
-      AND status <> 'archived'
+    SELECT
+      ${id}::uuid, ${workspaceId}, id, ${normalizedEmail}, 'owner', 'invited',
+      ${actorClerkUserId}, ${acceptanceTokenHash}, ${expiresAt}::timestamptz
+    FROM agency
     ON CONFLICT (workspace_id, agency_id, lower(btrim(email)))
       WHERE status = 'invited'
     DO NOTHING
-    RETURNING id
+    RETURNING id, agency_id
+    )
+    SELECT inserted.id, agency.display_name
+    FROM inserted
+    JOIN agency ON agency.id = inserted.agency_id
   `;
   if (!rows[0]) throw new Error("Invitation already exists");
-  return id;
+  return {
+    invitationId: asString(rows[0].id),
+    agencyName: asString(rows[0].display_name),
+  };
 };
 
 export const finalizeAdminOwnerInvitation = async (
@@ -2978,7 +3044,11 @@ export const revokeAdminOwnerInvitation = async (
 ): Promise<void> => {
   await getSql()`
     UPDATE agent_agency_invitations
-    SET status = 'revoked', revoked_at = NOW(), updated_at = NOW()
+    SET
+      status = 'revoked',
+      acceptance_token_hash = NULL,
+      revoked_at = NOW(),
+      updated_at = NOW()
     WHERE workspace_id = ${workspaceId}
       AND agency_id = ${agencyId}::uuid
       AND id = ${invitationId}::uuid

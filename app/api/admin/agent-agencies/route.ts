@@ -50,6 +50,7 @@ export async function POST(request: Request) {
         countries: Array.isArray(body.countries) ? body.countries.map(String) : [],
         athleteQuota: typeof body.athleteQuota === "number" ? body.athleteQuota : null,
         externalAthleteQuota: typeof body.externalAthleteQuota === "number" ? body.externalAthleteQuota : null,
+        directoryVisibility: body.directoryVisibility === "private" ? "private" : "public",
       },
     );
     return NextResponse.json({ ok: true, agency }, { status: 201 });

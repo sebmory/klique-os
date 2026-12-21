@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createBrevoTransactionalEmailAdapter } from "@/lib/transactional-email/brevo";
 import { buildAgentExternalConsentEmail } from "@/lib/transactional-email/templates/agent-external-consent";
+import { buildAgentOwnerInvitationEmail } from "@/lib/transactional-email/templates/agent-owner-invitation";
 
 describe("transactional email", () => {
   it("builds responsive HTML and text consent variants with escaped agency data", () => {
@@ -112,5 +113,21 @@ describe("transactional email", () => {
       provider: "brevo",
       messageId: null,
     });
+  });
+
+  it("builds an explicit Owner acceptance email without exposing unescaped agency data", () => {
+    const message = buildAgentOwnerInvitationEmail({
+      recipientEmail: "owner@example.test",
+      agencyName: "Pilot <Agency>",
+      acceptanceUrl: "https://app.klique.ch/agent/activate?token=private-token",
+      expiresAt: "2026-12-24T12:00:00.000Z",
+      idempotencyKey: "71111111-1111-4111-8111-111111111111",
+    });
+
+    expect(message.subject).toContain("Pilot <Agency>");
+    expect(message.html).toContain("Pilot &lt;Agency&gt;");
+    expect(message.html).not.toContain("Pilot <Agency>");
+    expect(message.text).toContain("sans votre acceptation explicite");
+    expect(message.text).toContain("/agent/activate?token=private-token");
   });
 });

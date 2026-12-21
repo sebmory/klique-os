@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserAccessProfile } from "@/lib/clerk-access/service";
-import { listAgentAgenciesForAdmin } from "@/lib/agents/repository";
+import { listDiscoverableAgentAgenciesForAthlete } from "@/lib/agents/repository";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,8 +11,7 @@ export async function GET(request: Request) {
   if (access?.role !== "athlete" || access.status !== "active") {
     return NextResponse.json({ ok: false, message: "Forbidden" }, { status: 403 });
   }
-  const agencies = (await listAgentAgenciesForAdmin(access.workspaceId))
-    .filter((agency) => agency.status === "active")
+  const agencies = (await listDiscoverableAgentAgenciesForAthlete(access.workspaceId))
     .map((agency) => ({
       id: agency.id,
       displayName: agency.displayName,

@@ -15,6 +15,7 @@ export type AgentPermission = (typeof agentPermissions)[number];
 
 export type AgentMembershipStatus = "active" | "suspended" | "revoked";
 export type AgentAgencyStatus = "draft" | "active" | "suspended" | "archived";
+export type AgentAgencyDirectoryVisibility = "public" | "private";
 export type AgentAthleteIdentityKind = "klique" | "external";
 export type AgentPortfolioStatus = "prospect" | "pending_mandate" | "represented" | "former";
 
@@ -49,6 +50,7 @@ export type AgentAgency = {
   socialLinks: Array<{ label: string; url: string }>;
   athleteQuota: number | null;
   externalAthleteQuota: number | null;
+  directoryVisibility: AgentAgencyDirectoryVisibility;
   status: AgentAgencyStatus;
 };
 

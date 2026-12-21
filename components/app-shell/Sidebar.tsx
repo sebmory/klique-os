@@ -28,6 +28,10 @@ type SidebarProps = {
   userName?: string | null;
 };
 
+export const canSeeAgentAgencyAdminNavigation = (
+  userRole?: string | null,
+): boolean => userRole === "admin";
+
 function NavigationSection({
   items,
   pathname,
@@ -197,7 +201,7 @@ export function Sidebar({
   const isPartner = (userIsPartner ?? userRole === "partner_expert") && !isAthlete && !isMedia;
   const isCreative = (userIsCreative ?? userRole === "creative") && !isAgentSpace && !isAthlete && !isMedia && !isPartner;
   const isCreativeOnly = isCreative && userRole !== "admin";
-  const isAdmin = userRole === "admin" || (!userRole && !isAgentSpace && !isAthlete && !isMedia && !isPartner && !isCreativeOnly);
+  const isAdmin = canSeeAgentAgencyAdminNavigation(userRole);
   const profileName = userName?.trim() || "Compte Clerk";
   const profileLabel = isAgentSpace
     ? "Agent"

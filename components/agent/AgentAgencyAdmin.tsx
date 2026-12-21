@@ -17,7 +17,16 @@ export function AgentAgencyAdmin() {
   const [mandates, setMandates] = useState<AgentMandate[]>([]);
   const [collaborators, setCollaborators] = useState<AdminAgentCollaborator[]>([]);
   const [message, setMessage] = useState("");
-  const [form, setForm] = useState({ displayName: "", legalName: "", contactEmail: "", sports: "Basketball", countries: "Suisse", athleteQuota: 20, externalAthleteQuota: 10 });
+  const [form, setForm] = useState({
+    displayName: "",
+    legalName: "",
+    contactEmail: "",
+    sports: "Basketball",
+    countries: "Suisse",
+    athleteQuota: 20,
+    externalAthleteQuota: 10,
+    directoryVisibility: "private" as AgentAgency["directoryVisibility"],
+  });
   const [ownerEmails, setOwnerEmails] = useState<Record<string, string>>({});
   const [passportCandidates, setPassportCandidates] = useState<ExternalPassportImportCandidate[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState("");
@@ -144,7 +153,7 @@ export function AgentAgencyAdmin() {
         <article className={styles.panel}>
           <h2>Agences</h2>
           <div className={styles.collaboratorList}>{agencies.map((agency) => <div className={styles.collaborator} key={agency.id}>
-            <div><p className={styles.athleteName}>{agency.displayName}</p><p className={styles.muted}>{agency.sports.join(", ")} · {agency.status}</p></div>
+            <div><p className={styles.athleteName}>{agency.displayName}</p><p className={styles.muted}>{agency.sports.join(", ")} · {agency.status} · {agency.directoryVisibility === "private" ? "pilote privée" : "publique"}</p></div>
             <div className={styles.inlineActions}>
               <input className={styles.input} type="number" aria-label={`Quota ${agency.displayName}`} defaultValue={agency.athleteQuota ?? ""} onBlur={(e) => void update(agency, { athleteQuota: e.target.value ? Number(e.target.value) : null })} />
               <input className={styles.input} type="number" aria-label={`Quota externe ${agency.displayName}`} defaultValue={agency.externalAthleteQuota ?? ""} onBlur={(e) => void update(agency, { externalAthleteQuota: e.target.value ? Number(e.target.value) : null })} />
@@ -174,6 +183,10 @@ export function AgentAgencyAdmin() {
             <input className={styles.input} type="email" placeholder="E-mail" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} />
             <input className={styles.input} placeholder="Sports" value={form.sports} onChange={(e) => setForm({ ...form, sports: e.target.value })} />
             <input className={styles.input} placeholder="Pays" value={form.countries} onChange={(e) => setForm({ ...form, countries: e.target.value })} />
+            <select className={styles.select} value={form.directoryVisibility} onChange={(e) => setForm({ ...form, directoryVisibility: e.target.value === "public" ? "public" : "private" })}>
+              <option value="private">Pilote privée · invisible des athlètes</option>
+              <option value="public">Publique · visible des athlètes</option>
+            </select>
             <button type="button" disabled={!form.displayName.trim() || !form.contactEmail.includes("@")} onClick={() => void create()}>Créer en brouillon</button>
           </div>
         </aside>

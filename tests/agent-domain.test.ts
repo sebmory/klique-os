@@ -33,6 +33,7 @@ const buildContext = (
     socialLinks: [],
     athleteQuota: null,
     externalAthleteQuota: null,
+    directoryVisibility: "public",
     status: agencyStatus,
   },
   membership: {

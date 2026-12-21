@@ -735,6 +735,7 @@ const publicContext = async (
     socialLinks: [],
     athleteQuota: row.athlete_quota === null ? null : Number(row.athlete_quota),
     externalAthleteQuota: row.external_athlete_quota === null ? null : Number(row.external_athlete_quota),
+    directoryVisibility: row.directory_visibility === "private" ? "private" : "public",
     status: "active",
   };
   return {

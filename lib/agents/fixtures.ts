@@ -37,6 +37,7 @@ export const fixtureAgencies: AgentAgency[] = [
     socialLinks: [{ label: "Instagram", url: "https://example.test/louissaint-basketball" }],
     athleteQuota: 24,
     externalAthleteQuota: 12,
+    directoryVisibility: "public",
     status: "active",
   },
   {
@@ -56,6 +57,7 @@ export const fixtureAgencies: AgentAgency[] = [
     socialLinks: [],
     athleteQuota: 18,
     externalAthleteQuota: 10,
+    directoryVisibility: "public",
     status: "active",
   },
 ];

@@ -40,6 +40,19 @@ l'outbox est transmis comme clé d'idempotence. Le traitement immédiat via
 constituent le mécanisme durable. Aucun destinataire, lien de consentement,
 contenu, jeton ou secret ne doit être écrit dans les logs.
 
+Les agences Agent peuvent être `public` ou `private`. Une agence privée reste
+accessible à ses memberships actifs, mais elle n'est jamais renvoyée dans
+l'annuaire Athlète et ne peut pas recevoir de demande spontanée initiée par un
+athlète. La valeur par défaut de migration reste `public` pour préserver le
+comportement des agences existantes ; l'interface Admin propose `private` par
+défaut lors de la création d'un pilote.
+
+Pour un Owner disposant déjà d'un compte Clerk, l'invitation utilise un jeton
+aléatoire à durée limitée, stocké uniquement sous forme de hash. L'acceptation
+exige une action POST explicite depuis un compte authentifié possédant l'adresse
+invitée et vérifiée. Elle ajoute uniquement le membership Agent et ne modifie ni
+`user_access`, ni les rôles Clerk existants.
+
 ## Écritures opérateur
 
 `scripts/reconcile-athlete-access.ts` et
