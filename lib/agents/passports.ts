@@ -1,4 +1,3 @@
-import { neon } from "@neondatabase/serverless";
 import {
   AthletePassportRepository,
   toAthletePassportPrivateDto,
@@ -32,12 +31,9 @@ import {
   requireAgentMandatePermission,
 } from "./repository";
 import { loadExternalBasketballStats } from "./external-basketball";
+import { getAgentSql } from "./postgres";
 
-const getSql = () => {
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) throw new Error("DATABASE_URL is not configured.");
-  return neon(databaseUrl);
-};
+const getSql = getAgentSql;
 
 const emptyProjectReference: AthletePassportCrmProjectReference = {
   objective: "",

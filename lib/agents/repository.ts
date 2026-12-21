@@ -1,4 +1,3 @@
-import { neon } from "@neondatabase/serverless";
 import type {
   AgentAccessContext,
   AgentAgency,
@@ -31,12 +30,9 @@ import {
   isAgentFixturesEnabled,
 } from "./fixtures";
 import { loadExternalBasketballStats } from "./external-basketball";
+import { getAgentSql } from "./postgres";
 
-const getSql = () => {
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) throw new Error("DATABASE_URL is not configured.");
-  return neon(databaseUrl);
-};
+const getSql = getAgentSql;
 
 const asString = (value: unknown): string => typeof value === "string" ? value : String(value ?? "");
 const asNullableString = (value: unknown): string | null => {
@@ -1400,7 +1396,7 @@ export const createExternalConsentChallenge = async (
       SET status = 'cancelled'
       FROM revoked
       WHERE outbox.challenge_id = revoked.id
-        AND outbox.status = 'pending'
+        AND outbox.status IN ('pending', 'failed')
     ),
     challenge AS (
       INSERT INTO agent_external_consent_challenges (

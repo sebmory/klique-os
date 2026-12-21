@@ -1,5 +1,4 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { neon } from "@neondatabase/serverless";
 import type { AgentAccessContext, AgentAgency } from "./domain";
 import {
   assertAgentPermission,
@@ -28,6 +27,7 @@ import {
   listAgentPortfolio,
   requireAgentMandatePermission,
 } from "./repository";
+import { getAgentSql } from "./postgres";
 
 type RecruitmentDossierSnapshot = {
   title: string;
@@ -46,11 +46,7 @@ type RecruitmentDossierSnapshot = {
 const fixtureDossierId = "71111111-1111-4111-8111-111111111111";
 export const fixtureRecruitmentDossierToken = "louissaint-recruitment-demo";
 
-const getSql = () => {
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) throw new Error("DATABASE_URL is not configured.");
-  return neon(databaseUrl);
-};
+const getSql = getAgentSql;
 
 const stringValue = (value: unknown): string => typeof value === "string" ? value : String(value ?? "");
 const nullableString = (value: unknown): string | null => {

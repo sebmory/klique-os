@@ -1,16 +1,12 @@
-import { neon } from "@neondatabase/serverless";
 import { mapOfficialBasketballStats } from "@/lib/athlete-passports/basketball-stats";
 import { collectSwissBasketballHistoricalPreview } from "@/lib/athlete-passports/swiss-basketball-history";
 import type {
   AthletePassportBasketballHistoricalPreview,
   AthletePassportBasketballStats,
 } from "@/types/athlete-passport";
+import { getAgentSql } from "./postgres";
 
-const sql = () => {
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) throw new Error("DATABASE_URL is not configured.");
-  return neon(databaseUrl);
-};
+const sql = getAgentSql;
 
 export type ExternalPassportImportCandidate = {
   athleteIdentityId: string;

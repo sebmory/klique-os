@@ -17,6 +17,29 @@ inattendue. Les attentes peuvent être explicitées avec
 `KLIQUE_POSTGRES_EXPECTED_ENVIRONMENT` peut aussi verrouiller `VERCEL_ENV`.
 Les résumés n'affichent ni URL, ni identifiant, ni secret.
 
+Les modules Agent utilisent le même résolveur et acceptent donc `DATABASE_URL`,
+`POSTGRES_DATABASE_URL` ou `POSTGRES_URL`, dans cet ordre. Les contrôles de
+cible Production restent identiques pour tous les aliases configurés.
+
+## E-mails transactionnels Agent
+
+L'envoi des consentements externes exige les variables serveur suivantes :
+
+- `KLIQUE_TRANSACTIONAL_EMAIL_PROVIDER=brevo` ;
+- `BREVO_API_KEY` ;
+- `KLIQUE_TRANSACTIONAL_EMAIL_FROM_EMAIL` ;
+- `KLIQUE_TRANSACTIONAL_EMAIL_FROM_NAME` (facultative) ;
+- `KLIQUE_TRANSACTIONAL_EMAIL_REPLY_TO_EMAIL` et
+  `KLIQUE_TRANSACTIONAL_EMAIL_REPLY_TO_NAME` (facultatives).
+- `KLIQUE_TRANSACTIONAL_EMAIL_LOGO_URL` (facultative, URL HTTPS publique du
+  logo officiel ; le wordmark texte KLIQUE est utilisé sinon).
+
+Le domaine expéditeur doit être validé chez Brevo avant activation. L'UUID de
+l'outbox est transmis comme clé d'idempotence. Le traitement immédiat via
+`after()` reste best-effort ; l'outbox, le Cron quotidien et les retries
+constituent le mécanisme durable. Aucun destinataire, lien de consentement,
+contenu, jeton ou secret ne doit être écrit dans les logs.
+
 ## Écritures opérateur
 
 `scripts/reconcile-athlete-access.ts` et

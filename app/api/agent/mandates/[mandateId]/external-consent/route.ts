@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { agentErrorStatus, requireAgentRequest } from "@/lib/agents/access";
 import { createExternalConsentChallenge } from "@/lib/agents/repository";
 import { getExternalConsentDeliveryStatus } from "@/lib/agents/external-consent-delivery";
+import { scheduleExternalConsentDeliveryAfterResponse } from "@/lib/agents/external-consent-after-response";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -57,6 +58,7 @@ export async function POST(
       consentUrl,
       expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     });
+    scheduleExternalConsentDeliveryAfterResponse();
     return NextResponse.json({
       ok: true,
       challengeId,
