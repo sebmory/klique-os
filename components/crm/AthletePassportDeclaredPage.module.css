@@ -1,0 +1,189 @@
+.page {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-height: 100%;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  color: #f7f0db;
+  background:
+    radial-gradient(circle at 90% 0%, rgb(255 212 0 / 16%), transparent 34%),
+    #11110f;
+}
+
+.page header {
+  display: grid;
+  gap: 0.35rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid rgb(247 240 219 / 16%);
+}
+
+.page header span,
+.page header p {
+  color: #c7c0ae;
+  font-size: 0.75rem;
+}
+
+.page header span {
+  color: #ffd400;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.page h3,
+.page p {
+  margin: 0;
+}
+
+.page h3 {
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+}
+
+.copy {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: rgb(247 240 219 / 7%);
+}
+
+.copy p,
+.copy ul {
+  margin: 0;
+  color: #ddd5c1;
+  line-height: 1.55;
+}
+
+.copy ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0;
+  list-style: none;
+}
+
+.copy li {
+  padding: 0.4rem 0.65rem;
+  border-radius: 999px;
+  background: #ffd400;
+  color: #11110f;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+.timeline {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid #ffd400;
+  background: rgb(247 240 219 / 6%);
+}
+
+.timeline span,
+.timeline small,
+.seasons small,
+.seasons p {
+  color: #c7c0ae;
+  font-size: 0.7rem;
+}
+
+.timeline p {
+  color: #ddd5c1;
+}
+
+.seasons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.seasons article {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border: 1px solid rgb(255 212 0 / 25%);
+  border-radius: 14px;
+}
+
+.seasons article > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.seasons article > div > span {
+  color: #ffd400;
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
+.seasons dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.seasons dl div {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem;
+  border-radius: 8px;
+  background: rgb(247 240 219 / 7%);
+}
+
+.seasons dt {
+  color: #c7c0ae;
+  font-size: 0.6rem;
+}
+
+.seasons dd {
+  margin: 0;
+  font-weight: 850;
+}
+
+.media {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.media a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.9rem;
+  border: 1px solid rgb(247 240 219 / 14%);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.media a > svg {
+  width: 1.1rem;
+}
+
+.media a > span {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.media small {
+  color: #ffd400;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+@media (max-width: 700px) {
+  .seasons,
+  .seasons dl {
+    grid-template-columns: 1fr;
+  }
+}

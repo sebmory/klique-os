@@ -8,6 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import base from "@/components/crm/AthletePassportBasketballPreview.module.css";
+import {
+  AthletePassportDeclaredPage,
+  buildDeclaredPassportPages,
+} from "@/components/crm/AthletePassportDeclaredPage";
 import styles from "@/components/crm/AthletePassportFootballPreview.module.css";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 import {
@@ -164,10 +168,12 @@ function ProfilePage({
   crmReference: AthletePassportCrmProjectReference;
 }) {
   const profile = football.profile;
-  const age = ageFrom(profile?.birthDate ?? (crmReference.birthDate || null));
+  const age = ageFrom(profile?.birthDate ?? data.birthDate ?? (crmReference.birthDate || null));
   const nationalities = profile?.nationalities.length
     ? profile.nationalities
-    : crmReference.nationalities ?? [];
+    : (data.nationalities ?? []).length
+      ? data.nationalities ?? []
+      : crmReference.nationalities ?? [];
   return (
     <div className={styles.profileBody}>
       <div className={styles.hero}>
@@ -199,8 +205,8 @@ function ProfilePage({
           ) : null}
           <div className={styles.factGrid}>
             <div className={styles.fact}><strong>Âge</strong><span>{age ?? "—"}</span></div>
-            <div className={styles.fact}><strong>Taille</strong><span>{profile?.heightCm ? `${profile.heightCm} cm` : "—"}</span></div>
-            <div className={styles.fact}><strong>Poids</strong><span>{profile?.weightKg ? `${profile.weightKg} kg` : "—"}</span></div>
+            <div className={styles.fact}><strong>Taille</strong><span>{profile?.heightCm || data.heightCm ? `${profile?.heightCm ?? data.heightCm} cm` : "—"}</span></div>
+            <div className={styles.fact}><strong>Poids</strong><span>{profile?.weightKg || data.weightKg ? `${profile?.weightKg ?? data.weightKg} kg` : "—"}</span></div>
             <div className={styles.fact}><strong>Numéro</strong><span>{profile?.shirtNumber ?? "—"}</span></div>
             <div className={styles.fact}><strong>Pied</strong><span>{profile?.strongFoot ?? "—"}</span></div>
             <div className={styles.fact}><strong>Poste</strong><span>{profile?.primaryPosition ? positionLabels[profile.primaryPosition] : data.positionDiscipline || "—"}</span></div>
@@ -220,8 +226,11 @@ function ProfilePage({
           <span>{profile?.sportingPresentation || data.shortPresentation}</span>
         </div>
       ) : null}
-      {profile?.qualities.length ? (
-        <div className={styles.panel}><strong>Qualités</strong><span>{profile.qualities.join(" · ")}</span></div>
+      {(profile?.qualities.length || (data.strengths ?? []).length) ? (
+        <div className={styles.panel}><strong>Qualités</strong><span>{(profile?.qualities.length ? profile.qualities : data.strengths ?? []).join(" · ")}</span></div>
+      ) : null}
+      {(data.biography ?? "").trim() ? (
+        <div className={styles.panel}><strong>Biographie déclarée</strong><span>{data.biography}</span></div>
       ) : null}
       {profile?.project ? <div className={styles.panel}><strong>Projet</strong><span>{profile.project}</span></div> : null}
       {(profile?.languages.length || profile?.education) ? (
@@ -455,6 +464,12 @@ function MediaPage({
           <strong>Highlight</strong><span>{highlight.label}</span>
         </a>
       ))}
+      {(data.mediaLinks ?? []).map((media) => (
+        <a key={media.id} href={media.url} target="_blank" rel="noreferrer" className={styles.panel}>
+          <strong>{media.kind === "highlight" ? "Highlight déclaré" : "Vidéo déclarée"}</strong>
+          <span>{media.label}</span>
+        </a>
+      ))}
     </div>
   );
 }
@@ -511,7 +526,17 @@ export function AthletePassportFootballPreview({
     () => buildFootballExportPages(data, footballData),
     [data, footballData],
   );
+  const declaredPages = useMemo(() => buildDeclaredPassportPages(data), [data]);
   const pages = useMemo((): PassportPage[] => exportPages.map((exportPage) => {
+    const declaredPage = declaredPages.find((item) => item.id === exportPage.id);
+    if (declaredPage) {
+      return {
+        id: exportPage.id,
+        section: "career",
+        exportPage,
+        body: <AthletePassportDeclaredPage data={data} page={declaredPage} />,
+      };
+    }
     if (exportPage.id === "profile") {
       return { id: exportPage.id, section: "profile", exportPage, body: <ProfilePage data={data} football={footballData} crmReference={crmReference} /> };
     }
@@ -529,7 +554,7 @@ export function AthletePassportFootballPreview({
       return { id: exportPage.id, section: "honours", exportPage, body: <HonoursPage data={data} football={footballData} /> };
     }
     return { id: exportPage.id, section: "media", exportPage, body: <MediaPage data={data} football={footballData} /> };
-  }), [crmReference, data, exportPages, footballData]);
+  }), [crmReference, data, declaredPages, exportPages, footballData]);
   const sections = useMemo(() => {
     const available = new Set<Section>(pages.map((page) => page.section));
     if (footballData.seasons.length > 0) available.add("explorer");

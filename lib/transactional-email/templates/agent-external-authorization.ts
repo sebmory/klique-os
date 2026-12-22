@@ -45,12 +45,25 @@ const formatDate = (value: string | null): string =>
 const labels = (permissions: AgentMandatePermission[]): string[] =>
   permissions.map((permission) => agentPermissionDetails[permission].label);
 
+const consequenceLabels: Partial<Record<AgentMandatePermission, string>> = {
+  profile: "le profil et le Player Passport ne sont plus accessibles à l’agence",
+  statistics: "les statistiques ne sont plus visibles par l’agence",
+  media: "les photos, vidéos et highlights privés ne sont plus accessibles",
+  documents: "les documents privés ne sont plus accessibles",
+  exports: "les exports et téléchargements sont bloqués côté serveur",
+  third_party_presentation:
+    "les liens de dossiers de recrutement concernés sont immédiatement interrompus",
+};
+
 export const buildAgentExternalAuthorizationEmail = (
   input: AgentExternalAuthorizationEmailInput,
 ): TransactionalEmailMessage => {
   const remaining = labels(input.permissions);
   const removed = labels(input.removedPermissions);
   const isAgency = input.recipientKind === "agency";
+  const consequences = input.removedPermissions
+    .map((permission) => consequenceLabels[permission])
+    .filter((value): value is string => Boolean(value));
   const content = (() => {
     switch (input.messageKind) {
       case "accepted_confirmation":
@@ -100,6 +113,9 @@ export const buildAgentExternalAuthorizationEmail = (
   const expiry = input.validUntil
     ? `Ce lien personnel expire le ${formatDate(input.validUntil)} et ne peut être utilisé qu’une fois.`
     : "";
+  const consequenceBlock = consequences.length
+    ? `<div style="margin:22px 0;padding:18px;background:#111;color:#FFF;"><strong style="color:#F5D90A;">Conséquences immédiates</strong><ul style="margin:12px 0 0;padding-left:20px;line-height:1.55;">${consequences.map((consequence) => `<li>${escapeHtml(consequence)}</li>`).join("")}</ul></div>`
+    : "";
   const button = input.managementUrl
     ? `<a href="${escapeHtml(input.managementUrl)}" style="display:inline-block;padding:15px 22px;background:#F5D90A;color:#0A0A0A;font-weight:800;text-decoration:none;">Gérer mes autorisations</a>`
     : "";
@@ -116,6 +132,7 @@ export const buildAgentExternalAuthorizationEmail = (
       <tr><td style="padding:36px 40px;">
         <p style="font-size:17px;line-height:1.55;">${escapeHtml(content.intro)}</p>
         <p style="padding:18px;background:#F6F2E8;border-left:4px solid #F5D90A;line-height:1.55;">${escapeHtml(content.detail)}</p>
+        ${consequenceBlock}
         ${button ? `<p style="margin:28px 0;">${button}</p>` : ""}
         ${expiry ? `<p style="font-size:13px;color:#666;line-height:1.5;">${escapeHtml(expiry)}</p>` : ""}
         <p style="font-size:13px;color:#666;line-height:1.5;">KLIQUE fournit l’outil numérique à l’agence. Cette action ne crée pas d’abonnement et ne modifie pas à elle seule un éventuel contrat professionnel.</p>
@@ -131,6 +148,7 @@ export const buildAgentExternalAuthorizationEmail = (
     "",
     content.intro,
     content.detail,
+    ...(consequences.length ? ["", "Conséquences immédiates :", ...consequences.map((consequence) => `- ${consequence}`)] : []),
     ...(input.managementUrl ? ["", `Gérer mes autorisations : ${input.managementUrl}`] : []),
     ...(expiry ? ["", expiry] : []),
     "",

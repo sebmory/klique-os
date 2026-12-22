@@ -30,6 +30,24 @@
   background-size: cover;
 }
 
+.document[data-layout="single"] .cover {
+  min-height: min(520px, 68vh);
+}
+
+.document[data-layout="single"] .coverCopy h1 {
+  font-size: clamp(2.5rem, 7vw, 5.4rem);
+}
+
+.document[data-layout="single"] .roster {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.document[data-layout="single"] .athleteHeader {
+  min-height: 340px;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr);
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -364,6 +382,10 @@
   }
 
   .athleteHeader {
+    grid-template-columns: 1fr;
+  }
+
+  .document[data-layout="single"] .athleteHeader {
     grid-template-columns: 1fr;
   }
 

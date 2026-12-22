@@ -48,13 +48,24 @@ const fixturePassportData = (athlete: AgentPortfolioAthlete): AthletePassportDat
   athleteName: athlete.displayName,
   sport: athlete.sport,
   clubTeam: athlete.clubTeam,
+  team: "",
+  competition: "",
   positionDiscipline: athlete.positionDiscipline,
   shortPresentation: athlete.identityKind === "external"
     ? "Profil déclaratif fictif financé par l’agence."
     : "Passport membre fictif partagé avec l’agence selon mandat.",
+  biography: "",
+  strengths: [],
+  birthDate: null,
+  nationalities: [],
+  heightCm: null,
+  weightKg: null,
   portraitUrl: athlete.portraitUrl,
   honours: [],
   gallery: [],
+  mediaLinks: [],
+  declaredCareer: [],
+  declaredSeasons: [],
   sportingProject: {
     availability: athlete.availability,
     soughtProjects: "",
@@ -174,6 +185,18 @@ const toPrivateDto = (
   updatedAt,
 });
 
+export const hasAgentPassportMediaChanges = (
+  current: AthletePassportData | null,
+  next: AthletePassportData,
+): boolean => {
+  const mediaState = (value: AthletePassportData | null) => JSON.stringify({
+    portraitUrl: value?.portraitUrl ?? null,
+    gallery: value?.gallery ?? [],
+    mediaLinks: value?.mediaLinks ?? [],
+  });
+  return mediaState(current) !== mediaState(next);
+};
+
 export const getAgentPassportProjection = async (
   context: AgentAccessContext,
   athleteIdentityId: string,
@@ -226,7 +249,12 @@ export const getAgentPassportProjection = async (
     }
     const passport = toAthletePassportPrivateDto({
       ...record,
-      data: canReadMedia ? record.data : { ...record.data, gallery: [] },
+      data: canReadMedia ? record.data : {
+        ...record.data,
+        portraitUrl: null,
+        gallery: [],
+        mediaLinks: [],
+      },
     });
     const basketball = /\bbasket(?:ball)?\b/i.test(record.data.sport);
     const badminton = /\bbadminton\b/i.test(record.data.sport);
@@ -283,7 +311,12 @@ export const getAgentPassportProjection = async (
   return {
     passport: data ? toPrivateDto(
       String(row?.id),
-      canReadMedia ? data : { ...data, gallery: [] },
+      canReadMedia ? data : {
+        ...data,
+        portraitUrl: null,
+        gallery: [],
+        mediaLinks: [],
+      },
       Number(row?.version),
       new Date(String(row?.created_at)).toISOString(),
       new Date(String(row?.updated_at)).toISOString(),
@@ -308,7 +341,7 @@ export const saveAgentFundedPassport = async (
   rawData: unknown,
   expectedVersion: number | null,
 ): Promise<AthletePassportPrivateDto> => {
-  await requireAgentMandatePermission(context, athleteIdentityId, "profile");
+  const mandate = await requireAgentMandatePermission(context, athleteIdentityId, "profile");
   const athlete = await findPortfolioAthlete(context, athleteIdentityId);
   if (athlete.identityKind !== "external") throw new Error("External athlete required");
   if (isAgentFixturesEnabled()) throw new Error("Fixtures are read-only");
@@ -317,6 +350,26 @@ export const saveAgentFundedPassport = async (
   const passportId = crypto.randomUUID();
   const versionId = crypto.randomUUID();
   const sql = getSql();
+  const currentRows = await sql`
+    SELECT data
+    FROM agent_funded_passports
+    WHERE workspace_id = ${context.agency.workspaceId}
+      AND athlete_identity_id = ${athleteIdentityId}::uuid
+    LIMIT 1
+  `;
+  const currentData = currentRows[0]
+    ? validateAthletePassportData(
+        typeof currentRows[0].data === "string"
+          ? JSON.parse(currentRows[0].data)
+          : currentRows[0].data,
+      )
+    : null;
+  if (
+    hasAgentPassportMediaChanges(currentData, data)
+    && !mandate.permissions.includes("media")
+  ) {
+    throw new Error("Mandate access denied: media");
+  }
   const rows = await sql`
     WITH current AS (
       SELECT id, version

@@ -17,6 +17,7 @@ import type {
 } from "@/types/athlete-passport";
 import styles from "./AgentWorkspace.module.css";
 import { AgentStatusMessage } from "./AgentStatusMessage";
+import { AgentExternalPassportEditor } from "./AgentExternalPassportEditor";
 
 type Props = {
   athleteIdentityId: string;
@@ -43,11 +44,22 @@ const emptyData = (props: Props): AthletePassportData => ({
   athleteName: props.athleteName,
   sport: props.sport,
   clubTeam: props.clubTeam,
+  team: "",
+  competition: "",
   positionDiscipline: props.positionDiscipline,
   shortPresentation: "",
+  biography: "",
+  strengths: [],
+  birthDate: null,
+  nationalities: [],
+  heightCm: null,
+  weightKg: null,
   portraitUrl: null,
   honours: [],
   gallery: [],
+  mediaLinks: [],
+  declaredCareer: [],
+  declaredSeasons: [],
   sportingProject: {
     availability: props.availability,
     soughtProjects: "",
@@ -184,6 +196,7 @@ export function AgentPassportCard(props: Props) {
   const [projection, setProjection] = useState<AgentPassportProjection | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<AthletePassportData>(() => emptyData(props));
   const [message, setMessage] = useState<AgentFeedback | null>(null);
 
@@ -224,6 +237,7 @@ export function AgentPassportCard(props: Props) {
 
   const save = async () => {
     setMessage(null);
+    setSaving(true);
     try {
       const response = await fetch(
         `/api/agent/portfolio/${encodeURIComponent(props.athleteIdentityId)}/passport`,
@@ -244,6 +258,8 @@ export function AgentPassportCard(props: Props) {
       await load();
     } catch (error) {
       setMessage(agentErrorFeedback(error, "Le Player Passport n’a pas pu être enregistré."));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -312,22 +328,14 @@ export function AgentPassportCard(props: Props) {
         </button>
       ) : null}
       {editing ? (
-        <div className={styles.athleteList}>
-          <input className={styles.input} value={draft.clubTeam} onChange={(event) => setDraft((current) => ({ ...current, clubTeam: event.target.value }))} placeholder="Club / équipe" />
-          <input className={styles.input} value={draft.positionDiscipline} onChange={(event) => setDraft((current) => ({ ...current, positionDiscipline: event.target.value }))} placeholder="Poste / discipline" />
-          <textarea className={styles.input} value={draft.shortPresentation} onChange={(event) => setDraft((current) => ({ ...current, shortPresentation: event.target.value }))} placeholder="Présentation déclarative" />
-          <input
-            className={styles.input}
-            value={draft.sportingProject.availability}
-            onChange={(event) => setDraft((current) => ({
-              ...current,
-              sportingProject: { ...current.sportingProject, availability: event.target.value },
-            }))}
-            placeholder="Disponibilité"
-          />
-          <button type="button" onClick={() => void save()}>Enregistrer une nouvelle version</button>
-          <p className={styles.muted}>Les statistiques officielles ne sont pas modifiables depuis ce formulaire.</p>
-        </div>
+        <AgentExternalPassportEditor
+          athleteIdentityId={props.athleteIdentityId}
+          data={draft}
+          canManageMedia={projection.allowedPermissions.includes("media")}
+          saving={saving}
+          onChange={setDraft}
+          onSave={() => void save()}
+        />
       ) : null}
       {passport && viewerOpen && /\bbasket(?:ball)?\b/i.test(passport.data.sport) ? (
         <AthletePassportBasketballPreview

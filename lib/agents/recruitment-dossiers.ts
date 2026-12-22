@@ -86,7 +86,7 @@ const fixtureDossier = (): RecruitmentDossier => {
     targetSeason: "2027–2028",
     introduction: "Trois profils complémentaires pour renforcer la création, le scoring extérieur et l’intensité défensive du backcourt.",
     coverImageUrl: "/agent-demo/louissaint-dossier-cover.svg",
-    status: "shared",
+    status: "active",
     items: [athletes[0], athletes[3], athletes[5]].map((athlete, position) => ({
       id: `72111111-1111-4111-8111-${String(position + 1).padStart(12, "0")}`,
       athleteIdentityId: athlete.athleteIdentityId,
@@ -110,12 +110,14 @@ const fixtureDossier = (): RecruitmentDossier => {
         id: "73111111-1111-4111-8111-111111111111",
         eventType: "shared",
         actorType: "agent",
+        reason: null,
         createdAt: "2026-12-16T10:00:00.000Z",
       },
       {
         id: "73111111-1111-4111-8111-111111111112",
         eventType: "created",
         actorType: "agent",
+        reason: null,
         createdAt: "2026-12-15T16:00:00.000Z",
       },
     ],
@@ -128,6 +130,7 @@ const mapEvent = (row: Record<string, unknown>): RecruitmentDossierEvent => ({
   id: stringValue(row.id),
   eventType: stringValue(row.event_type) as RecruitmentDossierEvent["eventType"],
   actorType: stringValue(row.actor_type) as RecruitmentDossierEvent["actorType"],
+  reason: nullableString(jsonValue<Record<string, unknown>>(row.metadata, {}).reason),
   createdAt: new Date(stringValue(row.created_at)).toISOString(),
 });
 
@@ -166,7 +169,7 @@ const loadDossier = async (
       LIMIT 1
     `,
     sql`
-      SELECT id, event_type, actor_type, created_at
+      SELECT id, event_type, actor_type, metadata, created_at
       FROM agent_recruitment_dossier_events
       WHERE workspace_id = ${context.agency.workspaceId}
         AND agency_id = ${context.agency.id}::uuid
@@ -193,9 +196,20 @@ const loadDossier = async (
         ? "expired"
         : stringValue(share.status) as "active" | "expired" | "revoked"
     : null;
-  const dossierStatus = stringValue(row.status) === "shared" && shareStatus === "expired"
-    ? "expired"
-    : stringValue(row.status) as RecruitmentDossierStatus;
+  const interruptionEvent = eventRows.some((event) => {
+    const row = event as Record<string, unknown>;
+    return stringValue(row.event_type) === "revoked"
+      && stringValue(row.actor_type) === "system"
+      && jsonValue<Record<string, unknown>>(row.metadata, {}).reason
+        === "external_authorization_withdrawn";
+  });
+  const dossierStatus: RecruitmentDossierStatus =
+    stringValue(row.status) === "archived" ? "archived"
+      : shareStatus === "active" ? "active"
+        : shareStatus === "expired" ? "expired"
+          : shareStatus === "revoked" && interruptionEvent ? "interrupted"
+            : shareStatus === "revoked" ? "revoked"
+              : "draft";
   return {
     id: stringValue(row.id),
     title: stringValue(row.title),

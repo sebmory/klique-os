@@ -3,7 +3,8 @@ import type { AgentPassportProjection } from "./passports";
 
 export const recruitmentDossierStatuses = [
   "draft",
-  "shared",
+  "active",
+  "interrupted",
   "expired",
   "revoked",
   "archived",
@@ -31,6 +32,7 @@ export type RecruitmentDossierEvent = {
     | "revoked"
     | "archived";
   actorType: "agent" | "recipient" | "system";
+  reason: string | null;
   createdAt: string;
 };
 

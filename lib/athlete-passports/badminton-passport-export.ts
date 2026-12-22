@@ -43,6 +43,13 @@ export type BadmintonPassportPage =
   | { id: string; kind: "explorer"; title: string }
   | {
     id: string;
+    kind: "declared";
+    title: string;
+    declaredKind: "profile" | "career" | "media";
+    rows: Array<{ label: string; value: string }>;
+  }
+  | {
+    id: string;
     kind: "honours";
     title: string;
     honours: AthletePassportData["honours"];
@@ -125,6 +132,57 @@ export const buildBadmintonPassportPages = (
   const pages: BadmintonPassportPage[] = [{ id: "profile", kind: "profile", title: "Profil" }];
   if (badmintonPassportProjectItems(input).length > 0) {
     pages.push({ id: "project", kind: "project", title: "Projet" });
+  }
+  if ((input.data.biography ?? "").trim() || (input.data.strengths ?? []).length > 0) {
+    pages.push({
+      id: "declared-profile",
+      kind: "declared",
+      title: "Déclaratif",
+      declaredKind: "profile",
+      rows: [
+        { label: "Biographie", value: input.data.biography ?? "" },
+        { label: "Points forts", value: (input.data.strengths ?? []).join(" · ") },
+      ].filter((item) => item.value.trim()),
+    });
+  }
+  const declaredCareer = input.data.declaredCareer ?? [];
+  const declaredSeasons = input.data.declaredSeasons ?? [];
+  const declaredPageCount = Math.max(
+    Math.ceil(declaredCareer.length / 4),
+    Math.ceil(declaredSeasons.length / 2),
+  );
+  for (let index = 0; index < declaredPageCount; index += 1) {
+    const career = declaredCareer.slice(index * 4, index * 4 + 4);
+    const seasons = declaredSeasons.slice(index * 2, index * 2 + 2);
+    pages.push({
+      id: `declared-career-${index}`,
+      kind: "declared",
+      title: "Déclaratif",
+      declaredKind: "career",
+      rows: [
+        ...career.map((entry) => ({
+          label: entry.season || "Parcours",
+          value: [entry.club, entry.team, entry.competition, entry.role, entry.summary]
+            .filter(Boolean).join(" · "),
+        })),
+        ...seasons.flatMap((season) => season.metrics.map((metric) => ({
+          label: `${season.season} · ${metric.label}`,
+          value: metric.value,
+        }))),
+      ],
+    });
+  }
+  for (let index = 0; index < (input.data.mediaLinks ?? []).length; index += 6) {
+    pages.push({
+      id: `declared-media-${index / 6}`,
+      kind: "declared",
+      title: "Médias",
+      declaredKind: "media",
+      rows: (input.data.mediaLinks ?? []).slice(index, index + 6).map((media) => ({
+        label: media.kind === "highlight" ? "Highlight déclaré" : "Vidéo déclarée",
+        value: `${media.label} · ${media.url}`,
+      })),
+    });
   }
   const pathTournaments = input.tournaments;
   if (input.data.clubTeam.trim() || pathTournaments.length > 0) {
@@ -607,6 +665,44 @@ const drawProject = (
   }
 };
 
+const drawDeclared = (
+  context: CanvasRenderingContext2D,
+  page: Extract<BadmintonPassportPage, { kind: "declared" }>,
+) => {
+  drawPageHeading(
+    context,
+    "Données déclarées",
+    page.declaredKind === "profile"
+      ? "Profil & identité sportive"
+      : page.declaredKind === "career"
+        ? "Parcours & statistiques"
+        : "Vidéos & highlights",
+  );
+  page.rows.forEach((row, index) => {
+    const y = 300 + index * 155;
+    context.fillStyle = "rgba(255, 255, 255, 0.62)";
+    context.fillRect(60, y, 1080, 130);
+    context.fillStyle = "#f2d13d";
+    context.fillRect(60, y, 8, 130);
+    drawText(context, row.label.toUpperCase(), 92, y + 38, 16, {
+      color: "#68645b",
+      weight: 900,
+      maxWidth: 1000,
+    });
+    context.font = "750 21px Arial, sans-serif";
+    context.fillStyle = "#11100d";
+    wrapText(context, row.value, 92, y + 76, 980, 27, 2);
+  });
+  drawText(
+    context,
+    "Déclaration de l’agence · distincte des données officielles",
+    60,
+    1260,
+    17,
+    { color: "#68645b", weight: 800, maxWidth: 1080 },
+  );
+};
+
 const drawPath = (
   context: CanvasRenderingContext2D,
   input: BadmintonPassportExportInput,
@@ -789,6 +885,7 @@ const renderPage = async (
   if (page.kind === "explorer") drawExplorer(context, input);
   if (page.kind === "gallery") await drawGallery(context, page);
   if (page.kind === "career") drawCareer(context, page);
+  if (page.kind === "declared") drawDeclared(context, page);
   drawFooter(context, pageNumber, total);
   return canvas;
 };

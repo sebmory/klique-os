@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { RecruitmentDossierView } from "@/components/agent/RecruitmentDossierView";
+import { RecruitmentDossierUnavailable } from "@/components/agent/RecruitmentDossierUnavailable";
 import { loadPublicRecruitmentDossier } from "@/lib/agents/recruitment-dossiers";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function RecruitmentDossierPage({
     projection = await loadPublicRecruitmentDossier(token, "view");
   } catch (error) {
     if (error instanceof Error && error.message === "Recruitment share unavailable") {
-      notFound();
+      return <RecruitmentDossierUnavailable />;
     }
     throw error;
   }

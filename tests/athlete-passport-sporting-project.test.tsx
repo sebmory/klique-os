@@ -200,7 +200,9 @@ describe("Athlete Passport sporting project", () => {
       />,
     );
     expect(profileMarkup).toContain("Profil · 1/2");
-    expect(profileMarkup).toContain("18 ans · 178 cm · Postes 3 · 4 · 5");
+    expect(profileMarkup).toContain("18 ans");
+    expect(profileMarkup).toContain("178 cm");
+    expect(profileMarkup).toContain("Postes 3 · 4 · 5");
     expect(profileMarkup).toContain("Équipe · KLIQUE BC Génération");
     expect(profileMarkup).toContain("Compétition · NLB Women");
     expect(profileMarkup).toContain("Envergure");

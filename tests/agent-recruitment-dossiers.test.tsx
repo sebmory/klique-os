@@ -190,7 +190,7 @@ describe("Agent recruitment dossiers", () => {
     );
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getTitle()).toBe("Dossier de recrutement · Sélection d’élite — été 2027");
-    expect(pdf.getPageCount()).toBe(6);
+    expect(pdf.getPageCount()).toBe(8);
   }, 20_000);
 
   it("paginates editorial selections and comparison matrices beyond three athletes", async () => {

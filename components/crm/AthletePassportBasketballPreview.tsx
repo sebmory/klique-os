@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import {
+  AthletePassportDeclaredPage,
+  buildDeclaredPassportPages,
+} from "@/components/crm/AthletePassportDeclaredPage";
 import styles from "@/components/crm/AthletePassportBasketballPreview.module.css";
 import {
   buildBasketballCareerPath,
@@ -885,8 +889,10 @@ function ProfileMainPage({
   const hasMeasurements = data.wingspanCm !== null || data.standingReachCm !== null;
   const availability = data.sportingProject.availability.trim();
   const identityFacts = [
-    basketballPassportAgeLabel(crmReference.birthDate),
-    basketballPassportHeightLabel(crmReference.heightWeight),
+    basketballPassportAgeLabel(data.birthDate || crmReference.birthDate),
+    data.heightCm
+      ? `${data.heightCm} cm`
+      : basketballPassportHeightLabel(crmReference.heightWeight),
     basketballPositionLabel(data.positionDiscipline),
   ].filter((value): value is string => Boolean(value));
   const team = confirmedTeam && confirmedTeam !== data.clubTeam ? confirmedTeam : "";
@@ -902,7 +908,11 @@ function ProfileMainPage({
         <div className={styles.profileIdentity}>
           <p className={styles.profileBadge}>Profil basket</p>
           <h3>{data.athleteName}</h3>
-          <PassportNationalities nationalities={crmReference.nationalities ?? []} />
+          <PassportNationalities
+            nationalities={(data.nationalities ?? []).length
+              ? data.nationalities ?? []
+              : crmReference.nationalities ?? []}
+          />
           {identityFacts.length > 0 ? (
             <ul className={styles.profileFacts}>
               {identityFacts.map((fact) => <li key={fact}>{fact}</li>)}
@@ -1930,6 +1940,7 @@ export function AthletePassportBasketballPreview({
   const careerSeasonPages = paginateCareer(statistics);
   const careerPathPages = paginateBasketballCareerPath(buildBasketballCareerPath(statistics));
   const careerPathPageCount = careerPathPages.length;
+  const declaredPages = buildDeclaredPassportPages(data);
   const hasPartialCareerCoverage = statistics.some((summary) => (
     summary.sourceCoverage === "partial" || summary.sourceCoverage === "unverified"
   ));
@@ -1964,6 +1975,9 @@ export function AthletePassportBasketballPreview({
     ...(hasVisibleProject(data)
       ? [<ProjectPage key="profile-project" data={data} />]
       : []),
+    ...declaredPages.filter((page) => page.kind === "profile").map((page) => (
+      <AthletePassportDeclaredPage key={page.id} data={data} page={page} />
+    )),
   ];
   const careerPages: ReactNode[] = [
     ...careerPathPages.map((page, index) => (
@@ -1990,6 +2004,9 @@ export function AthletePassportBasketballPreview({
         })}
       />
     )),
+    ...declaredPages.filter((page) => page.kind === "career").map((page) => (
+      <AthletePassportDeclaredPage key={page.id} data={data} page={page} />
+    )),
   ];
   const pagesBySection: Record<BasketballPassportSection, ReactNode[]> = {
     profile: profilePages,
@@ -1999,7 +2016,11 @@ export function AthletePassportBasketballPreview({
     )),
     gallery: chunk(data.gallery, 3).map((images, index) => (
       <GalleryPage key={`gallery-${index}`} data={data} images={images} />
-    )),
+    )).concat(
+      declaredPages.filter((page) => page.kind === "media").map((page) => (
+        <AthletePassportDeclaredPage key={page.id} data={data} page={page} />
+      )),
+    ),
   };
   const availableSections = (Object.keys(pagesBySection) as BasketballPassportSection[])
     .filter((section) => pagesBySection[section].length > 0);

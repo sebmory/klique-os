@@ -61,6 +61,43 @@ export type AthletePassportNationality = {
   countryName: string;
 };
 
+export type AthletePassportDeclaredCareerEntry = {
+  id: string;
+  season: string;
+  club: string;
+  team: string;
+  competition: string;
+  role: string;
+  summary: string;
+  provenance: "agency_declared";
+};
+
+export type AthletePassportDeclaredMetric = {
+  id: string;
+  label: string;
+  value: string;
+};
+
+export type AthletePassportDeclaredSeason = {
+  id: string;
+  season: string;
+  club: string;
+  team: string;
+  competition: string;
+  metrics: AthletePassportDeclaredMetric[];
+  source: string;
+  confirmedAt: string | null;
+  provenance: "agency_declared";
+};
+
+export type AthletePassportMediaLink = {
+  id: string;
+  kind: "video" | "highlight";
+  label: string;
+  url: string;
+  provenance: "agency_declared";
+};
+
 export type AthletePassportCrmProjectReference = {
   objective: string;
   longTerm: string;
@@ -74,11 +111,22 @@ export type AthletePassportData = {
   athleteName: string;
   sport: string;
   clubTeam: string;
+  team?: string;
+  competition?: string;
   positionDiscipline: string;
   shortPresentation: string;
+  biography?: string;
+  strengths?: string[];
+  birthDate?: string | null;
+  nationalities?: AthletePassportNationality[];
+  heightCm?: number | null;
+  weightKg?: number | null;
   portraitUrl: string | null;
   honours: AthletePassportHonour[];
   gallery: AthletePassportGalleryItem[];
+  mediaLinks?: AthletePassportMediaLink[];
+  declaredCareer?: AthletePassportDeclaredCareerEntry[];
+  declaredSeasons?: AthletePassportDeclaredSeason[];
   sportingProject: AthletePassportSportingProject;
   wingspanCm: number | null;
   standingReachCm: number | null;

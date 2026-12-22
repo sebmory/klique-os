@@ -45,12 +45,13 @@ export const buildFootballExportPages = (
       .filter(Boolean).join(" · "),
     rows: [
       { label: "Poste", value: value(profile?.primaryPosition ?? data.positionDiscipline) },
-      { label: "Taille", value: profile?.heightCm ? `${profile.heightCm} cm` : "—" },
-      { label: "Poids", value: profile?.weightKg ? `${profile.weightKg} kg` : "—" },
+      { label: "Taille", value: profile?.heightCm || data.heightCm ? `${profile?.heightCm ?? data.heightCm} cm` : "—" },
+      { label: "Poids", value: profile?.weightKg || data.weightKg ? `${profile?.weightKg ?? data.weightKg} kg` : "—" },
       { label: "Pied fort", value: value(profile?.strongFoot) },
       { label: "Présentation", value: value(profile?.sportingPresentation || data.shortPresentation) },
-      { label: "Qualités", value: value(profile?.qualities.join(" · ")) },
+      { label: "Qualités", value: value(profile?.qualities.join(" · ") || data.strengths?.join(" · ")) },
       { label: "Projet", value: value(profile?.project) },
+      { label: "Biographie", value: value(data.biography) },
     ],
   }];
   const availability = football.availability;
@@ -87,6 +88,39 @@ export const buildFootballExportPages = (
         label: [period.from, period.to].filter(Boolean).join(" → ") || "Période non précisée",
         value: [period.club, period.team, period.division].filter(Boolean).join(" · "),
       })),
+    });
+  }
+  const declaredCareer = data.declaredCareer ?? [];
+  const declaredSeasons = data.declaredSeasons ?? [];
+  const declaredPageCount = Math.max(
+    Math.ceil(declaredCareer.length / 4),
+    Math.ceil(declaredSeasons.length / 2),
+  );
+  for (let index = 0; index < declaredPageCount; index += 1) {
+    const career = declaredCareer.slice(index * 4, index * 4 + 4);
+    const seasons = declaredSeasons.slice(index * 2, index * 2 + 2);
+    pages.push({
+      id: `declared-career-${index}`,
+      section: "career",
+      eyebrow: "Données déclarées",
+      title: "Parcours & statistiques",
+      subtitle: "Déclaration de l’agence · distincte des données officielles",
+      rows: [
+        ...career.map((period) => ({
+          label: period.season || "Parcours déclaré",
+          value: [
+            period.club,
+            period.team,
+            period.competition,
+            period.role,
+            period.summary,
+          ].filter(Boolean).join(" · "),
+        })),
+        ...seasons.flatMap((season) => season.metrics.map((metric) => ({
+          label: `${season.season} · ${metric.label}`,
+          value: metric.value,
+        }))),
+      ],
     });
   }
   for (const season of football.seasons) {
@@ -129,17 +163,23 @@ export const buildFootballExportPages = (
       ],
     });
   }
-  if (football.highlights.length > 0 || data.gallery.length > 0) {
+  if (football.highlights.length > 0 || data.gallery.length > 0 || (data.mediaLinks ?? []).length > 0) {
     pages.push({
       id: "media",
       section: "media",
       eyebrow: "Médias",
       title: "Highlights & galerie",
-      subtitle: `${data.gallery.length} photo(s) · ${football.highlights.length} lien(s)`,
-      rows: football.highlights.map((highlight) => ({
-        label: "Vidéo",
-        value: highlight.label,
-      })),
+      subtitle: `${data.gallery.length} photo(s) · ${football.highlights.length + (data.mediaLinks ?? []).length} lien(s)`,
+      rows: [
+        ...football.highlights.map((highlight) => ({
+          label: "Vidéo documentée",
+          value: highlight.label,
+        })),
+        ...(data.mediaLinks ?? []).map((media) => ({
+          label: media.kind === "highlight" ? "Highlight déclaré" : "Vidéo déclarée",
+          value: media.label,
+        })),
+      ],
     });
   }
   return pages;

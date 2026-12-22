@@ -82,6 +82,28 @@ describe("transactional email", () => {
     expect(message.text).toContain("ne crée pas d’abonnement");
   });
 
+  it("explains removed, retained and interrupted rights after a withdrawal", () => {
+    const message = buildAgentExternalAuthorizationEmail({
+      recipientEmail: "athlete@example.test",
+      recipientKind: "athlete",
+      messageKind: "permissions_withdrawn",
+      athleteName: "Camille Exemple",
+      agencyName: "Horizon Agency",
+      agencyContactEmail: "contact@example.test",
+      permissions: ["profile"],
+      removedPermissions: ["exports", "third_party_presentation"],
+      managementUrl: null,
+      validUntil: null,
+      mandateEndsOn: "2027-06-30",
+      idempotencyKey: "71111111-1111-4111-8111-111111111112",
+    });
+
+    expect(message.text).toContain("Autorisations retirées");
+    expect(message.text).toContain("Restent actives");
+    expect(message.text).toContain("exports et téléchargements sont bloqués");
+    expect(message.text).toContain("dossiers de recrutement concernés");
+  });
+
   it("sends through Brevo without putting the API key in the payload", async () => {
     const requests: Array<[RequestInfo | URL, RequestInit | undefined]> = [];
     const request: typeof fetch = async (input, init) => {

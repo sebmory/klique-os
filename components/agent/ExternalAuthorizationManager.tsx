@@ -24,6 +24,7 @@ export function ExternalAuthorizationManager({ token }: { token: string }) {
     agentFeedback("Vérification du lien sécurisé…", "info"),
   );
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [totalWithdrawalConfirmed, setTotalWithdrawalConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [renewalSent, setRenewalSent] = useState(false);
@@ -172,7 +173,10 @@ export function ExternalAuthorizationManager({ token }: { token: string }) {
                 type="button"
                 className={remaining.length ? styles.primaryButton : styles.dangerButton}
                 disabled={!changed || busy}
-                onClick={() => setConfirmOpen(true)}
+                onClick={() => {
+                  setTotalWithdrawalConfirmed(false);
+                  setConfirmOpen(true);
+                }}
               >
                 {remaining.length ? "Confirmer les retraits" : "Retirer toutes les autorisations"}
               </button>
@@ -233,9 +237,27 @@ export function ExternalAuthorizationManager({ token }: { token: string }) {
                 ? `Retrait immédiat : ${removed.map((permission) => agentPermissionDetails[permission].label).join(", ")}.`
                 : `Tous les accès de ${summary.agencyName}, y compris les partages existants contenant l’athlète, seront révoqués lorsque possible.`}
             </p>
+            {remaining.length === 0 ? (
+              <label className={styles.checkline}>
+                <input
+                  type="checkbox"
+                  checked={totalWithdrawalConfirmed}
+                  onChange={(event) => setTotalWithdrawalConfirmed(event.target.checked)}
+                />
+                <span>
+                  Je confirme retirer tous les accès numériques et interrompre les partages
+                  de recrutement concernés.
+                </span>
+              </label>
+            ) : null}
             <div className={styles.actions}>
-              <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void withdraw()}>
-                Confirmer le retrait
+              <button
+                type="button"
+                className={styles.dangerButton}
+                disabled={busy || (remaining.length === 0 && !totalWithdrawalConfirmed)}
+                onClick={() => void withdraw()}
+              >
+                {remaining.length ? "Confirmer les retraits" : "Confirmer le retrait total"}
               </button>
               <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => setConfirmOpen(false)}>
                 Annuler

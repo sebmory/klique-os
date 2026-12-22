@@ -3,6 +3,10 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useMemo, useState } from "react";
+import {
+  AthletePassportDeclaredPage,
+  buildDeclaredPassportPages,
+} from "@/components/crm/AthletePassportDeclaredPage";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 import {
   badmintonPassportProjectItems,
@@ -75,7 +79,9 @@ function PageHeading({
 
 function ProfilePage({ input }: { input: BadmintonPassportExportInput }) {
   const { data, crmReference } = input;
-  const nationalities = crmReference.nationalities ?? [];
+  const nationalities = (data.nationalities ?? []).length
+    ? data.nationalities ?? []
+    : crmReference.nationalities ?? [];
   const hasSummary = Boolean(data.shortPresentation.trim());
   const rankingFamilies = [
     {
@@ -643,6 +649,13 @@ function SheetContent({
   if (page.kind === "documented-honours") return <DocumentedHonoursPage page={page} />;
   if (page.kind === "explorer") return <ExplorerPage input={input} />;
   if (page.kind === "gallery") return <GalleryPage page={page} />;
+  if (page.kind === "declared") {
+    const declaredPage = buildDeclaredPassportPages(input.data)
+      .find((candidate) => candidate.id === page.id);
+    return declaredPage
+      ? <AthletePassportDeclaredPage data={input.data} page={declaredPage} />
+      : null;
+  }
   return <CareerPage page={page} />;
 }
 

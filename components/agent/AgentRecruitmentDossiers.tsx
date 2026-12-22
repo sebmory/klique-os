@@ -61,7 +61,8 @@ const draftFromDossier = (dossier: RecruitmentDossier): DraftState => ({
 
 const statusLabel: Record<RecruitmentDossier["status"], string> = {
   draft: "Brouillon",
-  shared: "Partagé",
+  active: "Actif",
+  interrupted: "Interrompu",
   expired: "Expiré",
   revoked: "Révoqué",
   archived: "Archivé",
@@ -371,6 +372,12 @@ export function AgentRecruitmentDossiers() {
                     <button type="button" onClick={() => void copyShareUrl()}><Copy aria-hidden />Copier le lien</button>
                     {accompaniment ? <textarea className={styles.textarea} readOnly value={accompaniment} aria-label="Texte d’accompagnement" /> : null}
                   </div>
+                ) : null}
+                {selectedDossier?.status === "interrupted" ? (
+                  <AgentStatusMessage feedback={agentFeedback(
+                    "Lien interrompu après un changement d’autorisation. Le dossier et ses argumentaires sont conservés ; vérifiez les droits avant de créer un nouveau lien.",
+                    "warning",
+                  )} />
                 ) : null}
               </div>
               {selectedDossier?.share ? (

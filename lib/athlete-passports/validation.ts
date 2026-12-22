@@ -1,8 +1,13 @@
 import type {
+  AthletePassportDeclaredCareerEntry,
+  AthletePassportDeclaredMetric,
+  AthletePassportDeclaredSeason,
   AthletePassportData,
   AthletePassportGalleryItem,
   AthletePassportHonour,
   AthletePassportHonourKind,
+  AthletePassportMediaLink,
+  AthletePassportNationality,
   AthletePassportSelectionParticipation,
   AthletePassportSportingProject,
 } from "@/types/athlete-passport";
@@ -35,6 +40,176 @@ const readNullableText = (
 ): string | null => {
   if (value === null || value === undefined || value === "") return null;
   return readText(value, label, maxLength);
+};
+
+const readDate = (value: unknown, label: string): string | null => {
+  const date = readNullableText(value, label, 10);
+  if (date === null) return null;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10) !== date
+  ) {
+    throw new AthletePassportValidationError(`${label} est invalide.`);
+  }
+  return date;
+};
+
+const readUrl = (value: unknown, label: string): string => {
+  const url = readText(value, label, 2048, true);
+  try {
+    if (new URL(url).protocol !== "https:") throw new Error("invalid protocol");
+  } catch {
+    throw new AthletePassportValidationError(`${label} doit être une URL HTTPS valide.`);
+  }
+  return url;
+};
+
+const readStringList = (
+  value: unknown,
+  label: string,
+  maximumItems: number,
+  maximumLength: number,
+): string[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > maximumItems) {
+    throw new AthletePassportValidationError(`${label} est invalide.`);
+  }
+  return value.map((item, index) =>
+    readText(item, `${label} ${index + 1}`, maximumLength, true));
+};
+
+const validateNationalities = (value: unknown): AthletePassportNationality[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 5) {
+    throw new AthletePassportValidationError("Les nationalités sont invalides.");
+  }
+  return value.map((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new AthletePassportValidationError(`La nationalité ${index + 1} est invalide.`);
+    }
+    const input = item as Record<string, unknown>;
+    const countryCode = readNullableText(
+      input.countryCode,
+      `Le code de la nationalité ${index + 1}`,
+      2,
+    );
+    return {
+      countryCode: countryCode?.toUpperCase() ?? null,
+      countryName: readText(
+        input.countryName,
+        `La nationalité ${index + 1}`,
+        100,
+        true,
+      ),
+    };
+  });
+};
+
+const validateDeclaredCareer = (value: unknown): AthletePassportDeclaredCareerEntry[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 50) {
+    throw new AthletePassportValidationError("Le parcours déclaré est invalide.");
+  }
+  return value.map((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new AthletePassportValidationError(`L’étape de carrière ${index + 1} est invalide.`);
+    }
+    const input = item as Record<string, unknown>;
+    return {
+      id: readText(input.id, `L’identifiant de l’étape ${index + 1}`, 100, true),
+      season: readText(input.season ?? "", `La saison de l’étape ${index + 1}`, 40),
+      club: readText(input.club ?? "", `Le club de l’étape ${index + 1}`, 200),
+      team: readText(input.team ?? "", `L’équipe de l’étape ${index + 1}`, 200),
+      competition: readText(
+        input.competition ?? "",
+        `La compétition de l’étape ${index + 1}`,
+        200,
+      ),
+      role: readText(input.role ?? "", `Le rôle de l’étape ${index + 1}`, 160),
+      summary: readText(input.summary ?? "", `Le résumé de l’étape ${index + 1}`, 800),
+      provenance: "agency_declared" as const,
+    };
+  });
+};
+
+const validateDeclaredMetric = (
+  value: unknown,
+  seasonIndex: number,
+  metricIndex: number,
+): AthletePassportDeclaredMetric => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new AthletePassportValidationError(
+      `La statistique ${metricIndex + 1} de la saison ${seasonIndex + 1} est invalide.`,
+    );
+  }
+  const input = value as Record<string, unknown>;
+  return {
+    id: readText(input.id, "L’identifiant de la statistique", 100, true),
+    label: readText(input.label, "Le libellé de la statistique", 100, true),
+    value: readText(input.value, "La valeur de la statistique", 100, true),
+  };
+};
+
+const validateDeclaredSeasons = (value: unknown): AthletePassportDeclaredSeason[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 30) {
+    throw new AthletePassportValidationError("Les statistiques déclaratives sont invalides.");
+  }
+  return value.map((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new AthletePassportValidationError(`La saison déclarée ${index + 1} est invalide.`);
+    }
+    const input = item as Record<string, unknown>;
+    const metrics = Array.isArray(input.metrics)
+      ? input.metrics.map((metric, metricIndex) => validateDeclaredMetric(metric, index, metricIndex))
+      : [];
+    if (metrics.length > 30) {
+      throw new AthletePassportValidationError(
+        `La saison déclarée ${index + 1} contient trop de statistiques.`,
+      );
+    }
+    return {
+      id: readText(input.id, `L’identifiant de la saison ${index + 1}`, 100, true),
+      season: readText(input.season, `La saison déclarée ${index + 1}`, 40, true),
+      club: readText(input.club ?? "", `Le club de la saison ${index + 1}`, 200),
+      team: readText(input.team ?? "", `L’équipe de la saison ${index + 1}`, 200),
+      competition: readText(
+        input.competition ?? "",
+        `La compétition de la saison ${index + 1}`,
+        200,
+      ),
+      metrics,
+      source: readText(input.source ?? "", `La source de la saison ${index + 1}`, 500),
+      confirmedAt: readDate(
+        input.confirmedAt,
+        `La date de confirmation de la saison ${index + 1}`,
+      ),
+      provenance: "agency_declared" as const,
+    };
+  });
+};
+
+const validateMediaLinks = (value: unknown): AthletePassportMediaLink[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 20) {
+    throw new AthletePassportValidationError("Les vidéos et highlights sont invalides.");
+  }
+  return value.map((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new AthletePassportValidationError(`Le média ${index + 1} est invalide.`);
+    }
+    const input = item as Record<string, unknown>;
+    if (input.kind !== "video" && input.kind !== "highlight") {
+      throw new AthletePassportValidationError(`Le type du média ${index + 1} est invalide.`);
+    }
+    return {
+      id: readText(input.id, `L’identifiant du média ${index + 1}`, 100, true),
+      kind: input.kind,
+      label: readText(input.label, `Le libellé du média ${index + 1}`, 160, true),
+      url: readUrl(input.url, `L’URL du média ${index + 1}`),
+      provenance: "agency_declared" as const,
+    };
+  });
 };
 
 const honourKinds = new Set<AthletePassportHonourKind>([
@@ -208,14 +383,7 @@ export const validateAthletePassportGallery = (
       throw new AthletePassportValidationError(`La photo ${index + 1} est invalide.`);
     }
     const input = item as Record<string, unknown>;
-    const url = readText(input.url, `L’URL de la photo ${index + 1}`, 2048, true);
-    try {
-      if (new URL(url).protocol !== "https:") throw new Error("invalid protocol");
-    } catch {
-      throw new AthletePassportValidationError(
-        `L’URL de la photo ${index + 1} doit être une URL HTTPS valide.`,
-      );
-    }
+    const url = readUrl(input.url, `L’URL de la photo ${index + 1}`);
     return {
       visualId: readText(
         input.visualId,
@@ -296,24 +464,48 @@ const readMeasurementCm = (value: unknown, label: string): number | null => {
   return measurement;
 };
 
+const readWeightKg = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const weight = Number(value);
+  if (!Number.isFinite(weight) || weight < 20 || weight > 300) {
+    throw new AthletePassportValidationError(
+      "Le poids doit être compris entre 20 et 300 kg.",
+    );
+  }
+  return Math.round(weight * 10) / 10;
+};
+
 export const validateAthletePassportData = (value: unknown): AthletePassportData => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new AthletePassportValidationError("Les données du Player Passport sont invalides.");
   }
   const input = value as Record<string, unknown>;
-  const portraitUrl = input.portraitUrl === null || input.portraitUrl === ""
+  const portraitUrl = input.portraitUrl === null
+    || input.portraitUrl === undefined
+    || input.portraitUrl === ""
     ? null
-    : readText(input.portraitUrl, "La référence du portrait", 2048);
+    : readUrl(input.portraitUrl, "La référence du portrait");
 
   return {
     athleteName: readText(input.athleteName, "L’identité sportive", 160, true),
     sport: readText(input.sport, "Le sport", 160),
     clubTeam: readText(input.clubTeam, "Le club ou l’équipe", 200),
+    team: readText(input.team ?? "", "L’équipe", 200),
+    competition: readText(input.competition ?? "", "La compétition", 200),
     positionDiscipline: readText(input.positionDiscipline, "Le poste ou la discipline", 200),
     shortPresentation: readText(input.shortPresentation, "La présentation courte", 1200),
+    biography: readText(input.biography ?? "", "La biographie", 4000),
+    strengths: readStringList(input.strengths, "Le point fort", 20, 160),
+    birthDate: readDate(input.birthDate, "La date de naissance"),
+    nationalities: validateNationalities(input.nationalities),
+    heightCm: readMeasurementCm(input.heightCm, "La taille"),
+    weightKg: readWeightKg(input.weightKg),
     portraitUrl,
     honours: validateAthletePassportHonours(input.honours),
     gallery: validateAthletePassportGallery(input.gallery),
+    mediaLinks: validateMediaLinks(input.mediaLinks),
+    declaredCareer: validateDeclaredCareer(input.declaredCareer),
+    declaredSeasons: validateDeclaredSeasons(input.declaredSeasons),
     sportingProject: validateAthletePassportSportingProject(input.sportingProject),
     wingspanCm: readMeasurementCm(input.wingspanCm, "L’envergure"),
     standingReachCm: readMeasurementCm(input.standingReachCm, "La portée debout"),

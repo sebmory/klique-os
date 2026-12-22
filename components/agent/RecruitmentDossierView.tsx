@@ -46,7 +46,10 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
   const contactHref = `mailto:${encodeURIComponent(projection.agency.contactEmail)}?subject=${encodeURIComponent(`Dossier ${projection.title}`)}`;
 
   return (
-    <main className={styles.document}>
+    <main
+      className={styles.document}
+      data-layout={projection.athletes.length === 1 ? "single" : "selection"}
+    >
       {preview ? <div className={styles.previewBanner}>Prévisualisation exacte · droits recalculés maintenant</div> : null}
       <header
         className={styles.cover}
@@ -72,28 +75,37 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
         </div>
       </header>
 
-      <section className={styles.introduction}>
-        <div>
-          <p className={styles.eyebrow}>Introduction</p>
-          <h2>Une sélection construite pour votre projet</h2>
-        </div>
-        <p>{projection.introduction}</p>
-      </section>
+      {projection.introduction ? (
+        <section className={styles.introduction}>
+          <div>
+            <p className={styles.eyebrow}>Introduction</p>
+            <h2>{projection.athletes.length === 1 ? "Un profil ciblé pour votre projet" : "Une sélection construite pour votre projet"}</h2>
+          </div>
+          <p>{projection.introduction}</p>
+        </section>
+      ) : null}
 
       {projection.athletes.length ? (
         <section className={styles.roster}>
           {projection.athletes.map((athlete, index) => {
             const passport = athlete.passport.passport;
-            const media = (athlete.passport.footballData?.highlights ?? []).map((highlight) => ({
+            const media = [
+              ...(athlete.passport.footballData?.highlights ?? []).map((highlight) => ({
                 label: highlight.label,
                 url: highlight.url,
-              })).filter((item) => /^https?:\/\/\S+$/i.test(item.url));
+              })),
+              ...(passport?.data.mediaLinks ?? []).map((item) => ({
+                label: item.label,
+                url: item.url,
+              })),
+            ].filter((item) => /^https?:\/\/\S+$/i.test(item.url));
+            const portraitUrl = passport?.data.portraitUrl || athlete.portfolio.portraitUrl;
             return (
               <article className={styles.athlete} key={athlete.portfolio.athleteIdentityId}>
                 <div className={styles.athleteHeader}>
                   <div
                     className={styles.portrait}
-                    style={athlete.portfolio.portraitUrl ? { backgroundImage: `url("${athlete.portfolio.portraitUrl}")` } : undefined}
+                    style={portraitUrl ? { backgroundImage: `url("${portraitUrl}")` } : undefined}
                   >
                     {!athlete.portfolio.portraitUrl ? initials(athlete.portfolio.displayName) : null}
                   </div>
@@ -101,8 +113,12 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
                     <span>{String(index + 1).padStart(2, "0")} · {athlete.portfolio.sport}</span>
                     <h2>{athlete.portfolio.displayName}</h2>
                     <p>{[
-                      athlete.portfolio.positionDiscipline,
-                      athlete.portfolio.clubTeam,
+                      passport?.data.positionDiscipline || athlete.portfolio.positionDiscipline,
+                      [
+                        passport?.data.clubTeam || athlete.portfolio.clubTeam,
+                        passport?.data.team,
+                      ].filter(Boolean).join(" · "),
+                      passport?.data.competition,
                       athlete.portfolio.country,
                     ].filter(Boolean).join(" · ")}</p>
                   </div>
@@ -122,9 +138,6 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
                     {(athlete.portfolio.keyStatistics ?? []).map((statistic) => (
                       <div key={statistic.label}><strong>{statistic.value}</strong><span>{statistic.label}</span></div>
                     ))}
-                    {(athlete.portfolio.keyStatistics ?? []).length === 0 ? (
-                      <p>Aucune statistique compatible autorisée.</p>
-                    ) : null}
                   </div>
                 </div>
                 <div className={styles.athleteActions}>
