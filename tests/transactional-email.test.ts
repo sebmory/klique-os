@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createBrevoTransactionalEmailAdapter } from "@/lib/transactional-email/brevo";
 import { buildAgentExternalConsentEmail } from "@/lib/transactional-email/templates/agent-external-consent";
 import { buildAgentOwnerInvitationEmail } from "@/lib/transactional-email/templates/agent-owner-invitation";
+import { buildAgentExternalAuthorizationEmail } from "@/lib/transactional-email/templates/agent-external-authorization";
 
 describe("transactional email", () => {
   it("builds responsive HTML and text consent variants with escaped agency data", () => {
@@ -57,6 +58,28 @@ describe("transactional email", () => {
     expect(message.html).toContain('src="https://app.klique.ch/klique-email-logo.png"');
     expect(message.html).toContain('alt="KLIQUE"');
     expect(message.html).not.toContain("●</span>&nbsp; KLIQUE");
+  });
+
+  it("builds an explicit authorization confirmation with management and duration", () => {
+    const message = buildAgentExternalAuthorizationEmail({
+      recipientEmail: "athlete@example.test",
+      recipientKind: "athlete",
+      messageKind: "accepted_confirmation",
+      athleteName: "Camille Exemple",
+      agencyName: "Horizon Agency",
+      agencyContactEmail: "contact@example.test",
+      permissions: ["profile", "statistics"],
+      removedPermissions: [],
+      managementUrl: "https://app.klique.ch/agent/authorizations?token=private-token",
+      validUntil: "2027-01-21T12:00:00.000Z",
+      mandateEndsOn: "2027-06-30",
+      idempotencyKey: "71111111-1111-4111-8111-111111111111",
+    });
+
+    expect(message.subject).toContain("confirmées");
+    expect(message.text).toContain("Gérer mes autorisations");
+    expect(message.text).toContain("30 juin 2027");
+    expect(message.text).toContain("ne crée pas d’abonnement");
   });
 
   it("sends through Brevo without putting the API key in the payload", async () => {

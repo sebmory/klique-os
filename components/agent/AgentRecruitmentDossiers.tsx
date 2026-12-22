@@ -20,7 +20,13 @@ import type {
   RecruitmentDossierDraftInput,
   RecruitmentDossierPublicProjection,
 } from "@/lib/agents/recruitment-domain";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
 import { RecruitmentDossierView } from "./RecruitmentDossierView";
+import { AgentStatusMessage } from "./AgentStatusMessage";
 import styles from "./AgentWorkspace.module.css";
 import dossierStyles from "./RecruitmentDossier.module.css";
 
@@ -76,7 +82,7 @@ export function AgentRecruitmentDossiers() {
   const [expiresOn, setExpiresOn] = useState(defaultExpiration);
   const [shareUrl, setShareUrl] = useState("");
   const [accompaniment, setAccompaniment] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [fixturesReadOnly, setFixturesReadOnly] = useState(false);
 
@@ -100,7 +106,7 @@ export function AgentRecruitmentDossiers() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load().catch((error) =>
-        setMessage(error instanceof Error ? error.message : "Dossiers indisponibles."));
+        setMessage(agentErrorFeedback(error, "Les dossiers sont momentanément indisponibles.")));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
@@ -113,7 +119,7 @@ export function AgentRecruitmentDossiers() {
 
   const request = async (url: string, init: RequestInit) => {
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       const response = await fetch(url, {
         credentials: "include",
@@ -135,10 +141,10 @@ export function AgentRecruitmentDossiers() {
         { method: draft.id ? "PATCH" : "POST", body: JSON.stringify(draft) },
       );
       setDraft(draftFromDossier(payload.dossier));
-      setMessage("Dossier enregistré.");
+      setMessage(agentFeedback("Dossier enregistré.", "success"));
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Enregistrement impossible.");
+      setMessage(agentErrorFeedback(error, "Le dossier n’a pas pu être enregistré."));
     }
   };
 
@@ -165,10 +171,13 @@ export function AgentRecruitmentDossiers() {
         setAccompaniment(payload.accompaniment ?? "");
       }
       if (payload.dossier) setDraft(draftFromDossier(payload.dossier));
-      setMessage(name === "share" ? "Lien privé généré." : "Dossier mis à jour.");
+      setMessage(agentFeedback(
+        name === "share" ? "Lien privé généré." : "Dossier mis à jour.",
+        "success",
+      ));
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Action impossible.");
+      setMessage(agentErrorFeedback(error, "L’action n’a pas pu être effectuée."));
     }
   };
 
@@ -181,7 +190,7 @@ export function AgentRecruitmentDossiers() {
       );
       setPreview(payload.projection);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Prévisualisation impossible.");
+      setMessage(agentErrorFeedback(error, "La prévisualisation est indisponible."));
     }
   };
 
@@ -208,16 +217,19 @@ export function AgentRecruitmentDossiers() {
     if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setMessage("Lien copié.");
+      setMessage(agentFeedback("Lien copié.", "success"));
     } catch {
-      setMessage("Copie automatique indisponible. Sélectionnez le lien manuellement.");
+      setMessage(agentFeedback(
+        "Copie automatique indisponible. Sélectionnez le lien manuellement.",
+        "warning",
+      ));
     }
   };
 
   const uploadCover = async (file: File | null) => {
     if (!file) return;
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       const body = new FormData();
       body.set("file", file);
@@ -229,9 +241,12 @@ export function AgentRecruitmentDossiers() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Import impossible.");
       setDraft((current) => ({ ...current, coverImageUrl: payload.visual.url }));
-      setMessage("Image de couverture importée. Enregistrez le dossier pour la conserver.");
+      setMessage(agentFeedback(
+        "Image de couverture importée. Enregistrez le dossier pour la conserver.",
+        "info",
+      ));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Import impossible.");
+      setMessage(agentErrorFeedback(error, "L’image n’a pas pu être importée."));
     } finally {
       setBusy(false);
     }
@@ -248,7 +263,7 @@ export function AgentRecruitmentDossiers() {
         <button type="button" onClick={() => setDraft(emptyDraft())}><Plus aria-hidden />Nouveau dossier</button>
       </div>
 
-      {message ? <div className={styles.error} role="status">{message}</div> : null}
+      <AgentStatusMessage feedback={message} />
 
       <div className={styles.dossierLayout}>
         <aside className={styles.panel}>

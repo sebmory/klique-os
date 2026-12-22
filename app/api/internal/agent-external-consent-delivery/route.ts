@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { processExternalConsentDeliveries } from "@/lib/agents/external-consent-delivery";
+import { processExternalAuthorizationDeliveries } from "@/lib/agents/external-authorization-delivery";
 import { isAgentAccessEnabled } from "@/lib/agents/fixtures";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,11 @@ export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
   if (!isAgentAccessEnabled()) return NextResponse.json({ ok: true, disabled: true });
   try {
-    return NextResponse.json({ ok: true, ...(await processExternalConsentDeliveries()) });
+    const [consent, authorization] = await Promise.all([
+      processExternalConsentDeliveries(),
+      processExternalAuthorizationDeliveries(),
+    ]);
+    return NextResponse.json({ ok: true, consent, authorization });
   } catch (error) {
     console.error("[agent_external_consent_delivery] failed", error instanceof Error ? error.name : "unknown");
     return NextResponse.json({ ok: false, message: "External consent delivery failed" }, { status: 500 });

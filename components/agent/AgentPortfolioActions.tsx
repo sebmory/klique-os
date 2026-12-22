@@ -1,14 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { AgentStatusMessage } from "./AgentStatusMessage";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
 import styles from "./AgentWorkspace.module.css";
 
 export function AgentPortfolioActions() {
   const [kind, setKind] = useState<"external" | "klique">("external");
   const [form, setForm] = useState({ displayName: "", sport: "", clubTeam: "", positionDiscipline: "", availability: "", shortPresentation: "", permanentAthleteId: "" });
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
   const submit = async () => {
-    setMessage("");
+    setMessage(null);
     const response = await fetch("/api/agent/portfolio", {
       method: "POST",
       credentials: "include",
@@ -16,8 +22,13 @@ export function AgentPortfolioActions() {
       body: JSON.stringify({ kind, ...form, sourceLabel: "Création depuis l’espace Agent" }),
     });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Ajout impossible.");
-    setMessage(kind === "external" ? "Profil externe créé." : "Connexion ajoutée au portefeuille ; le mandat reste requis.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "L’athlète n’a pas pu être ajouté."));
+    setMessage(agentFeedback(
+      kind === "external"
+        ? "Profil externe créé."
+        : "Connexion ajoutée au portefeuille. Un mandat reste nécessaire.",
+      "success",
+    ));
     window.location.reload();
   };
   return (
@@ -28,7 +39,7 @@ export function AgentPortfolioActions() {
           <span className={styles.summaryAction}>Ouvrir</span>
         </summary>
         <div className={styles.disclosureBody}>
-          {message ? <div className={styles.error} role="status">{message}</div> : null}
+          <AgentStatusMessage feedback={message} />
           <p className={styles.muted}>Aucun annuaire privé n’est exposé.</p>
           <div className={styles.viewToggle}>
             <button type="button" aria-pressed={kind === "external"} onClick={() => setKind("external")}>Créer un profil externe</button>
@@ -46,7 +57,7 @@ export function AgentPortfolioActions() {
               <label>Club / équipe<input className={styles.input} value={form.clubTeam} onChange={(e) => setForm({ ...form, clubTeam: e.target.value })} /></label>
               <label>Poste / discipline<input className={styles.input} value={form.positionDiscipline} onChange={(e) => setForm({ ...form, positionDiscipline: e.target.value })} /></label>
               <label>Disponibilité<input className={styles.input} value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} /></label>
-              <label>Présentation<input className={styles.input} value={form.shortPresentation} onChange={(e) => setForm({ ...form, shortPresentation: e.target.value })} /></label>
+              <label className={styles.fullWidth}>Présentation<textarea className={styles.textarea} value={form.shortPresentation} onChange={(e) => setForm({ ...form, shortPresentation: e.target.value })} /></label>
             </div>
           )}
           <button type="button" disabled={kind === "external" ? !form.displayName.trim() || !form.sport.trim() : !form.permanentAthleteId.trim()} onClick={() => void submit()}>Ajouter au portefeuille</button>

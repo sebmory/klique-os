@@ -6,6 +6,13 @@ import type {
   AgentMandatePermission,
   AgentPortfolioAthlete,
 } from "@/lib/agents/domain";
+import { formatAgentSwissDate } from "@/lib/agents/dates";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
+import { AgentStatusMessage } from "./AgentStatusMessage";
 import styles from "./AgentWorkspace.module.css";
 
 const permissionLabels: Record<AgentMandatePermission, string> = {
@@ -28,6 +35,13 @@ const statusLabel = (status: AgentMandate["status"]) => ({
   revoked: "Révoqué",
 }[status]);
 
+const deliveryLabel = (status: string) => ({
+  pending: "En attente d’envoi",
+  sent: "Envoyé",
+  failed: "Échec de livraison, nouvel essai prévu",
+  cancelled: "Annulé",
+}[status] ?? status);
+
 export function AgentMandatesPanel() {
   const [mandates, setMandates] = useState<AgentMandate[]>([]);
   const [athletes, setAthletes] = useState<AgentPortfolioAthlete[]>([]);
@@ -40,7 +54,7 @@ export function AgentMandatesPanel() {
     "profile",
     "availability",
   ]);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [canManage, setCanManage] = useState(false);
   const [externalEmails, setExternalEmails] = useState<Record<string, string>>({});
@@ -80,7 +94,7 @@ export function AgentMandatesPanel() {
         setAthletes(portfolioPayload.athletes ?? []);
       })
       .catch((error) => {
-        if (active) setMessage(error instanceof Error ? error.message : "Chargement impossible.");
+        if (active) setMessage(agentErrorFeedback(error, "Les mandats n’ont pas pu être chargés."));
       });
     return () => {
       active = false;
@@ -101,7 +115,7 @@ export function AgentMandatesPanel() {
     const athlete = athletes.find((item) => item.athleteIdentityId === selectedAthleteId);
     if (!athlete) return;
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       const response = await fetch("/api/agent/mandates", {
         method: "POST",
@@ -119,10 +133,13 @@ export function AgentMandatesPanel() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Demande impossible.");
-      setMessage("Demande de représentation enregistrée.");
+      setMessage(agentFeedback(
+        "Demande créée. Pour un athlète externe, préparez ensuite l’envoi sécurisé du consentement.",
+        "success",
+      ));
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Demande impossible.");
+      setMessage(agentErrorFeedback(error, "La demande n’a pas pu être créée."));
     } finally {
       setBusy(false);
     }
@@ -130,7 +147,7 @@ export function AgentMandatesPanel() {
 
   const transition = async (mandateId: string, status: "active" | "suspended" | "revoked") => {
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       const response = await fetch(`/api/agent/mandates/${encodeURIComponent(mandateId)}`, {
         method: "PATCH",
@@ -140,9 +157,10 @@ export function AgentMandatesPanel() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Transition impossible.");
+      setMessage(agentFeedback("Relation mise à jour.", "success"));
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Transition impossible.");
+      setMessage(agentErrorFeedback(error, "La relation n’a pas pu être mise à jour."));
     } finally {
       setBusy(false);
     }
@@ -150,7 +168,7 @@ export function AgentMandatesPanel() {
 
   const prepareExternalConsent = async (mandateId: string) => {
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       const response = await fetch(
         `/api/agent/mandates/${encodeURIComponent(mandateId)}/external-consent`,
@@ -163,11 +181,35 @@ export function AgentMandatesPanel() {
       );
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Préparation du consentement impossible.");
-      setMessage(payload.consentUrl
-        ? `Lien local préparé : ${payload.consentUrl}`
-        : "Consentement placé dans la file de livraison sécurisée.");
+      setMessage(agentFeedback(
+        payload.consentUrl
+          ? "Consentement de test préparé localement."
+          : "Consentement préparé et placé dans la file de livraison sécurisée.",
+        "success",
+      ));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Préparation du consentement impossible.");
+      setMessage(agentErrorFeedback(error, "Le consentement externe n’a pas pu être préparé."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendManagementLink = async (mandateId: string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(
+        `/api/agent/mandates/${encodeURIComponent(mandateId)}/authorization-link`,
+        { method: "POST", credentials: "include" },
+      );
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.message || "Envoi du lien impossible.");
+      setMessage(agentFeedback(
+        "Le lien de gestion a été placé dans la file de livraison sécurisée.",
+        "success",
+      ));
+    } catch (error) {
+      setMessage(agentErrorFeedback(error, "Le lien de gestion n’a pas pu être envoyé."));
     } finally {
       setBusy(false);
     }
@@ -187,18 +229,24 @@ export function AgentMandatesPanel() {
         <div className={styles.quota}><strong>{mandates.filter((item) => item.status === "active").length}</strong><span>Relations actives</span></div>
       </div>
 
-      {message ? <div className={styles.error} role="status">{message}</div> : null}
+      <AgentStatusMessage feedback={message} />
 
       <div className={styles.grid}>
         <article className={styles.panel}>
-          <div className={styles.panelHeader}><h2>Relations</h2><span className={styles.muted}>{mandates.length} dossier(s)</span></div>
+          <div className={styles.panelHeader}><h2>Relations</h2><span className={styles.muted}>{mandates.length} {mandates.length === 1 ? "mandat" : "mandats"}</span></div>
           <div className={styles.collaboratorList}>
             {mandates.map((mandate) => (
-              <div className={styles.collaborator} key={mandate.id}>
+              <div className={`${styles.collaborator} ${mandate.status === "active" ? styles.activeMandate : ""}`} key={mandate.id}>
                 <div>
-                  <p className={styles.athleteName}>{mandate.athleteName}</p>
+                  <div className={styles.mandateTitle}>
+                    <p className={styles.athleteName}>{mandate.athleteName}</p>
+                    <span className={mandate.status === "active" ? styles.badge : styles.badgeDark}>{statusLabel(mandate.status)}</span>
+                  </div>
                   <p className={styles.muted}>
-                    {statusLabel(mandate.status)} · {mandate.sportScope.join(", ")} · {mandate.territoryScope.join(", ")}
+                    {[mandate.sportScope.join(", "), mandate.territoryScope.join(", ")].filter(Boolean).join(" · ")}
+                  </p>
+                  <p className={styles.mandateValidity}>
+                    Validité : {mandate.startsOn ? formatAgentSwissDate(mandate.startsOn) : "dès acceptation"} – {mandate.endsOn ? formatAgentSwissDate(mandate.endsOn) : "sans date de fin"}
                   </p>
                   <p className={styles.muted}>{mandate.permissions.map((item) => permissionLabels[item]).join(" · ")}</p>
                   {mandate.minorStatus === "minor" && !mandate.guardianVerified
@@ -215,24 +263,34 @@ export function AgentMandatesPanel() {
                   {["requested", "active", "suspended"].includes(mandate.status) ? (
                     <button disabled={busy} type="button" onClick={() => void transition(mandate.id, "revoked")}>Révoquer</button>
                   ) : null}
+                  {mandate.athleteIdentityKind === "external"
+                    && mandate.consentVerified
+                    && ["requested", "active", "suspended"].includes(mandate.status) ? (
+                      <button disabled={busy} type="button" onClick={() => void sendManagementLink(mandate.id)}>
+                        Envoyer le lien de gestion des autorisations
+                      </button>
+                    ) : null}
                   {mandate.status === "requested" && mandate.athleteIdentityKind === "external" ? (
-                    <>
-                      <span className={styles.muted}>Livraison : {deliveryStatuses[mandate.id] ?? "chargement…"}</span>
-                      <input
-                        className={styles.input}
-                        type="email"
-                        value={externalEmails[mandate.id] ?? ""}
-                        onChange={(event) => setExternalEmails((current) => ({ ...current, [mandate.id]: event.target.value }))}
-                        placeholder="E-mail vérifié de l’athlète"
-                      />
+                    <div className={styles.consentFlow}>
+                      <p><strong>Consentement externe</strong><span>1. Vérifiez l’adresse · 2. Préparez l’envoi · 3. L’athlète décide depuis le lien sécurisé.</span></p>
+                      <span className={styles.muted}>Livraison : {deliveryLabel(deliveryStatuses[mandate.id] ?? "Chargement…")}</span>
+                      <label>
+                        E-mail vérifié de l’athlète
+                        <input
+                          className={styles.input}
+                          type="email"
+                          value={externalEmails[mandate.id] ?? ""}
+                          onChange={(event) => setExternalEmails((current) => ({ ...current, [mandate.id]: event.target.value }))}
+                        />
+                      </label>
                       <button
                         disabled={busy || !(externalEmails[mandate.id] ?? "").includes("@")}
                         type="button"
                         onClick={() => void prepareExternalConsent(mandate.id)}
                       >
-                        Préparer le consentement externe
+                        Préparer et envoyer le consentement
                       </button>
-                    </>
+                    </div>
                   ) : null}
                 </div> : null}
               </div>
@@ -243,19 +301,20 @@ export function AgentMandatesPanel() {
         {canManage ? <aside className={styles.panel}>
           <h2>Nouvelle demande</h2>
           <div className={styles.athleteList}>
-            <select className={styles.select} value={selectedAthleteId} onChange={(event) => setSelectedAthleteId(event.target.value)}>
-              <option value="">Choisir un athlète</option>
-              {athletes.map((athlete) => <option value={athlete.athleteIdentityId} key={athlete.athleteIdentityId}>{athlete.displayName}</option>)}
-            </select>
-            <input className={styles.input} value={territory} onChange={(event) => setTerritory(event.target.value)} placeholder="Territoire" />
-            <label>Début<input className={styles.input} type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} /></label>
-            <label>Fin<input className={styles.input} type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} /></label>
-            <select className={styles.select} value={minorStatus} onChange={(event) => setMinorStatus(event.target.value as AgentMandate["minorStatus"])}>
-              <option value="unknown">Âge à vérifier</option>
-              <option value="adult">Majeur</option>
-              <option value="minor">Mineur</option>
-            </select>
-            <div className={styles.athleteList}>
+            <label>Athlète<select className={styles.select} value={selectedAthleteId} onChange={(event) => setSelectedAthleteId(event.target.value)}>
+                <option value="">Choisir un athlète</option>
+                {athletes.map((athlete) => <option value={athlete.athleteIdentityId} key={athlete.athleteIdentityId}>{athlete.displayName}</option>)}
+              </select></label>
+            <label>Territoire couvert<input className={styles.input} value={territory} onChange={(event) => setTerritory(event.target.value)} /></label>
+            <label>Date de début<input className={styles.input} type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} /></label>
+            <label>Date de fin<input className={styles.input} type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} /></label>
+            <label>Statut de majorité<select className={styles.select} value={minorStatus} onChange={(event) => setMinorStatus(event.target.value as AgentMandate["minorStatus"])}>
+                <option value="unknown">Âge à vérifier</option>
+                <option value="adult">Majeur</option>
+                <option value="minor">Mineur</option>
+              </select></label>
+            <fieldset className={styles.permissionGrid}>
+              <legend>Accès demandés</legend>
               {(Object.entries(permissionLabels) as Array<[AgentMandatePermission, string]>).map(([permission, label]) => (
                 <label key={permission}>
                   <input
@@ -265,12 +324,13 @@ export function AgentMandatesPanel() {
                       event.target.checked
                         ? [...current, permission]
                         : current.filter((item) => item !== permission))}
-                  /> {label}
+                  />
+                  <span>{label}</span>
                 </label>
               ))}
-            </div>
+            </fieldset>
             <button type="button" disabled={busy || !selectedAthleteId || !territory.trim() || permissions.length === 0} onClick={() => void requestMandate()}>
-              Envoyer la demande
+              Créer la demande
             </button>
           </div>
         </aside> : null}

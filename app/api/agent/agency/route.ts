@@ -34,7 +34,7 @@ export async function PATCH(request: Request) {
     const message = error instanceof Error ? error.message : "Agent profile update failed.";
     return NextResponse.json(
       { ok: false, message },
-      { status: message === "Invalid agency profile" ? 400 : message === "Fixtures are read-only" ? 409 : agentErrorStatus(error) },
+      { status: ["Invalid agency profile", "Invalid agency URL"].includes(message) ? 400 : message === "Fixtures are read-only" ? 409 : agentErrorStatus(error) },
     );
   }
 }

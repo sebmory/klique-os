@@ -30,8 +30,17 @@ import {
   isAgentFixturesEnabled,
 } from "./fixtures";
 import { loadExternalBasketballStats } from "./external-basketball";
+import {
+  agentDateTimestamp,
+  compareAgentDates,
+  compareAgentDatesDescending,
+  isValidAgentDate,
+  normalizeAgentDate,
+} from "./dates";
 import { hashAgentInvitationToken } from "./invitation-tokens";
 import { getAgentSql } from "./postgres";
+import { normalizeAgentUrl } from "./urls";
+import { hasValidAgentPermissionDependencies } from "./permission-descriptions";
 
 const getSql = getAgentSql;
 
@@ -39,6 +48,16 @@ const asString = (value: unknown): string => typeof value === "string" ? value :
 const asNullableString = (value: unknown): string | null => {
   const result = asString(value).trim();
   return result ? result : null;
+};
+const asNullableDateString = (value: unknown, field: string): string | null => {
+  const result = normalizeAgentDate(value);
+  if (result !== null && !isValidAgentDate(result)) {
+    console.error("[agent_date_projection] invalid", {
+      field,
+      inputType: value instanceof Date ? "Date" : typeof value,
+    });
+  }
+  return result;
 };
 const asStringArray = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(asString).filter(Boolean) : [];
@@ -74,8 +93,8 @@ const mapMandate = (row: Record<string, unknown>): AgentMandate => ({
   athleteIdentityKind: asString(row.identity_kind) as AgentMandate["athleteIdentityKind"],
   initiatedByType: asString(row.initiated_by_type) as AgentMandate["initiatedByType"],
   status: asString(row.status) as AgentMandate["status"],
-  startsOn: asNullableString(row.starts_on),
-  endsOn: asNullableString(row.ends_on),
+  startsOn: asNullableDateString(row.starts_on, "mandate.startsOn"),
+  endsOn: asNullableDateString(row.ends_on, "mandate.endsOn"),
   sportScope: asStringArray(row.sport_scope),
   territoryScope: asStringArray(row.territory_scope),
   permissions: asStringArray(row.permissions) as AgentMandatePermission[],
@@ -321,10 +340,15 @@ export const listAgentPortfolio = async (
       i.sport,
       CASE WHEN mandate.has_availability_access THEN p.availability ELSE '' END AS availability,
       p.next_deadline,
-      p.status,
+      CASE
+        WHEN mandate.status = 'active' THEN 'represented'
+        WHEN mandate.status = 'requested' THEN 'pending_mandate'
+        ELSE p.status
+      END AS status,
       v.version AS profile_version,
       CASE WHEN ${canReadPassportData} AND mandate.has_access THEN v.club_team ELSE '' END AS club_team,
       CASE WHEN ${canReadPassportData} AND mandate.has_access THEN v.position_discipline ELSE '' END AS position_discipline,
+      CASE WHEN ${canReadPassportData} AND mandate.has_access THEN v.short_presentation ELSE '' END AS short_presentation,
       CASE WHEN ${canReadPassportData} AND mandate.has_access AND 'media' = ANY(mandate.permissions) THEN v.portrait_url ELSE NULL END AS portrait_url,
       CASE WHEN ${canReadPassportData} AND mandate.has_access THEN COALESCE(v.nationalities[1], '') ELSE '' END AS country,
       CASE WHEN ${canReadPassportData} AND mandate.has_access THEN v.birth_date ELSE NULL END AS birth_date,
@@ -542,7 +566,13 @@ export const listAgentPortfolio = async (
       AND (${search.trim()} = '' OR i.display_name ILIKE ${`%${search.trim()}%`})
       AND (${sport.trim()} = '' OR lower(i.sport) = lower(${sport.trim()}))
     ORDER BY
-      CASE p.status WHEN 'represented' THEN 0 WHEN 'pending_mandate' THEN 1 ELSE 2 END,
+      CASE
+        WHEN mandate.status = 'active' THEN 0
+        WHEN mandate.status = 'requested' THEN 1
+        WHEN p.status = 'represented' THEN 0
+        WHEN p.status = 'pending_mandate' THEN 1
+        ELSE 2
+      END,
       lower(i.display_name)
   `;
   return rows.map((row) => {
@@ -558,19 +588,20 @@ export const listAgentPortfolio = async (
       positionDiscipline: asString(value.position_discipline),
       portraitUrl: asNullableString(value.portrait_url),
       availability: asString(value.availability),
-      nextDeadline: asNullableString(value.next_deadline),
+      shortPresentation: asString(value.short_presentation),
+      nextDeadline: asNullableDateString(value.next_deadline, "portfolio.nextDeadline"),
       status: asString(value.status) as AgentPortfolioAthlete["status"],
       evidenceLevel: asString(value.evidence_level) as AgentPortfolioAthlete["evidenceLevel"],
       passportAccess: asString(value.passport_access) as AgentPortfolioAthlete["passportAccess"],
       profileVersion: value.profile_version === null ? null : Number(value.profile_version),
       country: asString(value.country),
-      birthDate: asNullableString(value.birth_date),
+      birthDate: asNullableDateString(value.birth_date, "portfolio.birthDate"),
       heightCm: value.height_cm === null ? null : Number(value.height_cm),
       keyStatistics: asObjectArray<{ label: string; value: string }>(value.key_statistics)
         .filter((statistic) => statistic?.label && statistic?.value)
         .slice(0, 3),
       mandateStatus: asNullableString(value.mandate_status) as AgentPortfolioAthlete["mandateStatus"],
-      mandateEndsOn: asNullableString(value.mandate_ends_on),
+      mandateEndsOn: asNullableDateString(value.mandate_ends_on, "portfolio.mandateEndsOn"),
       passportComplete: Boolean(value.passport_complete),
       updatedAt: asNullableString(value.updated_at),
     };
@@ -620,7 +651,10 @@ export const getAgentDashboard = async (
   const now = new Date();
   const daysUntil = (date: string | null): number | null => {
     if (!date) return null;
-    return Math.ceil((new Date(`${date}T23:59:59.999Z`).getTime() - now.getTime()) / 86_400_000);
+    const timestamp = agentDateTimestamp(date, true);
+    return timestamp === null
+      ? null
+      : Math.ceil((timestamp - now.getTime()) / 86_400_000);
   };
   const activeMandateDays = mandates
     .filter((mandate) => mandate.status === "active")
@@ -662,7 +696,7 @@ export const getAgentDashboard = async (
         summary: value.points === null
           ? `Match documenté face à ${asString(value.opponent_name)}`
           : `${Number(value.points)} points face à ${asString(value.opponent_name)}`,
-        occurredOn: asString(value.event_date),
+        occurredOn: asNullableDateString(value.event_date, "dashboard.performanceDate") ?? "",
         source: asString(value.source_url),
       };
     });
@@ -697,7 +731,7 @@ export const getAgentDashboard = async (
       athleteIdentityId: asString(row.athlete_identity_id),
       athleteName: asString(row.athlete_name),
       summary: asString(row.summary),
-      occurredOn: asString(row.event_date),
+      occurredOn: asNullableDateString(row.event_date, "dashboard.performanceDate") ?? "",
       source: asString(row.source_url),
     })));
     const externalBasketballMandates = mandates.filter((mandate) =>
@@ -726,7 +760,7 @@ export const getAgentDashboard = async (
       }
     }
     recentPerformances = recentPerformances
-      .sort((left, right) => right.occurredOn.localeCompare(left.occurredOn))
+      .sort((left, right) => compareAgentDatesDescending(left.occurredOn, right.occurredOn))
       .slice(0, 6);
   }
   return {
@@ -761,7 +795,7 @@ export const getAgentDashboard = async (
           nature: "mandate_end" as const,
         }] : [];
       }),
-    ].sort((left, right) => left.date.localeCompare(right.date)).slice(0, 6),
+    ].sort((left, right) => compareAgentDates(left.date, right.date)).slice(0, 6),
     recentPerformances,
   };
 };
@@ -1517,10 +1551,18 @@ export type ExternalConsentSummary = {
   mandateId: string;
   athleteName: string;
   agencyName: string;
+  agencyLegalName: string;
+  agencyPresentation: string;
+  agencyContactEmail: string;
+  agencyPhone: string;
+  agencyWebsite: string;
+  agencyLogoUrl: string | null;
   sportScope: string[];
   territoryScope: string[];
   permissions: AgentMandatePermission[];
   minorStatus: AgentMandate["minorStatus"];
+  startsOn: string | null;
+  endsOn: string | null;
   expiresAt: string;
 };
 
@@ -1533,10 +1575,18 @@ export const getExternalConsentSummary = async (
       m.id AS mandate_id,
       i.display_name AS athlete_name,
       a.display_name AS agency_name,
+      a.legal_name AS agency_legal_name,
+      a.presentation AS agency_presentation,
+      a.contact_email AS agency_contact_email,
+      a.phone AS agency_phone,
+      a.website AS agency_website,
+      a.logo_url AS agency_logo_url,
       m.sport_scope,
       m.territory_scope,
       m.permissions,
       m.minor_status,
+      m.starts_on,
+      m.ends_on,
       c.expires_at
     FROM agent_external_consent_challenges c
     JOIN agent_representation_mandates m
@@ -1561,10 +1611,18 @@ export const getExternalConsentSummary = async (
     mandateId: asString(row.mandate_id),
     athleteName: asString(row.athlete_name),
     agencyName: asString(row.agency_name),
+    agencyLegalName: asString(row.agency_legal_name),
+    agencyPresentation: asString(row.agency_presentation),
+    agencyContactEmail: asString(row.agency_contact_email),
+    agencyPhone: asString(row.agency_phone),
+    agencyWebsite: asString(row.agency_website),
+    agencyLogoUrl: asNullableString(row.agency_logo_url),
     sportScope: asStringArray(row.sport_scope),
     territoryScope: asStringArray(row.territory_scope),
     permissions: asStringArray(row.permissions) as AgentMandatePermission[],
     minorStatus: asString(row.minor_status) as AgentMandate["minorStatus"],
+    startsOn: asNullableDateString(row.starts_on, "externalConsent.startsOn"),
+    endsOn: asNullableDateString(row.ends_on, "externalConsent.endsOn"),
     expiresAt: asString(row.expires_at),
   };
 };
@@ -1574,6 +1632,10 @@ export const acceptExternalConsent = async (
   input: {
     signerName: string;
     permissions: AgentMandatePermission[];
+    parentalAuthorityDeclared: boolean;
+    managementTokenHash: string;
+    managementUrl: string;
+    managementExpiresAt: string;
   },
 ): Promise<{ activated: boolean }> => {
   const signerName = input.signerName.trim();
@@ -1582,13 +1644,24 @@ export const acceptExternalConsent = async (
     !signerName
     || permissions.length === 0
     || permissions.some((permission) => !agentMandatePermissions.includes(permission))
+    || !hasValidAgentPermissionDependencies(permissions)
+    || !input.managementTokenHash
+    || !input.managementUrl.startsWith("http")
   ) {
     throw new Error("Invalid external consent");
   }
+  const summary = await getExternalConsentSummary(tokenHash);
+  if (!summary) throw new Error("External consent conflict");
+  if (summary.minorStatus === "minor" && !input.parentalAuthorityDeclared) {
+    throw new Error("Parental authority declaration required");
+  }
   const consentId = crypto.randomUUID();
+  const declarationId = crypto.randomUUID();
   const verificationId = crypto.randomUUID();
   const consentEventId = crypto.randomUUID();
   const identityEventId = crypto.randomUUID();
+  const managementTokenId = crypto.randomUUID();
+  const confirmationOutboxId = crypto.randomUUID();
   const sql = getSql();
   const rows = await sql`
     WITH challenge AS (
@@ -1631,7 +1704,7 @@ export const acceptExternalConsent = async (
         agency_id,
         mandate_id,
         1,
-        'athlete',
+        CASE WHEN minor_status = 'adult' THEN 'athlete' ELSE 'legal_representative' END,
         recipient_email,
         ${signerName},
         ${permissions},
@@ -1645,6 +1718,38 @@ export const acceptExternalConsent = async (
         NOW()
       FROM challenge
       RETURNING *
+    ),
+    parental_declaration AS (
+      INSERT INTO agent_parental_authority_declarations (
+        id,
+        workspace_id,
+        agency_id,
+        mandate_id,
+        consent_id,
+        declaration_version,
+        declaration_snapshot,
+        declared_by_name,
+        declared_by_email,
+        declared_at,
+        authority_verification_status
+      )
+      SELECT
+        ${declarationId}::uuid,
+        consent.workspace_id,
+        consent.agency_id,
+        consent.mandate_id,
+        consent.id,
+        'agent-parental-authority-declaration-v1',
+        'Je déclare être le représentant légal habilité à décider pour cette personne mineure.',
+        consent.signer_name,
+        consent.signer_email,
+        NOW(),
+        'pending'
+      FROM consent
+      JOIN challenge ON challenge.mandate_id = consent.mandate_id
+      WHERE challenge.minor_status = 'minor'
+        AND ${input.parentalAuthorityDeclared}
+      RETURNING consent_id
     ),
     verification AS (
       INSERT INTO agent_external_identity_verifications (
@@ -1687,6 +1792,46 @@ export const acceptExternalConsent = async (
       SET status = 'used', used_at = NOW()
       FROM challenge
       WHERE c.id = challenge.id
+      RETURNING c.id
+    ),
+    management_token AS (
+      INSERT INTO agent_external_authorization_tokens (
+        id, workspace_id, agency_id, mandate_id, athlete_identity_id,
+        recipient_email, token_hash, expires_at
+      )
+      SELECT
+        ${managementTokenId}::uuid,
+        challenge.workspace_id,
+        challenge.agency_id,
+        challenge.mandate_id,
+        challenge.athlete_identity_id,
+        challenge.recipient_email,
+        ${input.managementTokenHash},
+        ${input.managementExpiresAt}::timestamptz
+      FROM challenge, used
+      RETURNING *
+    ),
+    confirmation_email AS (
+      INSERT INTO agent_external_authorization_outbox (
+        id, workspace_id, agency_id, mandate_id, authorization_token_id,
+        recipient_email, recipient_kind, message_kind, management_url,
+        permissions, valid_until, idempotency_key
+      )
+      SELECT
+        ${confirmationOutboxId}::uuid,
+        management_token.workspace_id,
+        management_token.agency_id,
+        management_token.mandate_id,
+        management_token.id,
+        management_token.recipient_email,
+        'athlete',
+        'accepted_confirmation',
+        ${input.managementUrl},
+        ${permissions},
+        management_token.expires_at,
+        ${`external-acceptance:${confirmationOutboxId}`}
+      FROM management_token
+      RETURNING id
     ),
     identity_event AS (
       INSERT INTO agent_mandate_events (
@@ -1707,6 +1852,31 @@ export const acceptExternalConsent = async (
         'athlete',
         jsonb_build_object('method', 'verified_email_link')
       FROM updated_mandate
+    ),
+    agency_notification AS (
+      INSERT INTO agent_mandate_notifications (
+        id, workspace_id, agency_id, mandate_id, recipient_clerk_user_id,
+        type, title, body, action_href
+      )
+      SELECT
+        gen_random_uuid(),
+        updated_mandate.workspace_id,
+        updated_mandate.agency_id,
+        updated_mandate.id,
+        membership.clerk_user_id,
+        ${`external_consent_recorded_${consentEventId}`},
+        'Consentement externe enregistré',
+        CASE
+          WHEN updated_mandate.status = 'active'
+            THEN 'L’athlète externe a accepté les autorisations numériques.'
+          ELSE 'Le consentement a été enregistré et requiert la validation du représentant légal.'
+        END,
+        '/agent/mandates'
+      FROM updated_mandate
+      JOIN agent_agency_memberships membership
+        ON membership.workspace_id = updated_mandate.workspace_id
+        AND membership.agency_id = updated_mandate.agency_id
+        AND membership.status = 'active'
     )
     INSERT INTO agent_mandate_events (
       id,
@@ -1719,17 +1889,27 @@ export const acceptExternalConsent = async (
     )
     SELECT
       ${consentEventId}::uuid,
-      workspace_id,
-      agency_id,
-      id,
+      updated_mandate.workspace_id,
+      updated_mandate.agency_id,
+      updated_mandate.id,
       'consent_recorded',
       'athlete',
       jsonb_build_object(
         'consentVersion', current_consent_version,
         'activated', status = 'active',
-        'guardianRequired', minor_status <> 'adult'
+        'guardianRequired', minor_status <> 'adult',
+        'parentalAuthorityDeclaration',
+          CASE
+            WHEN minor_status = 'minor' THEN jsonb_build_object(
+              'version', 'agent-parental-authority-declaration-v1',
+              'declaredAt', NOW(),
+              'authorityVerificationStatus', 'pending'
+            )
+            ELSE NULL
+          END
       )
     FROM updated_mandate
+    CROSS JOIN confirmation_email
     RETURNING (payload ->> 'activated')::boolean AS activated
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
@@ -1763,6 +1943,7 @@ export const verifyAgentMandateGuardian = async (
     WITH target AS (
       SELECT
         m.*,
+        c.id AS athlete_consent_id,
         c.version AS athlete_consent_version,
         i.identity_kind,
         CASE
@@ -1865,6 +2046,18 @@ export const verifyAgentMandateGuardian = async (
       FROM guardian_consent
       RETURNING *
     ),
+    verified_declaration AS (
+      UPDATE agent_parental_authority_declarations declaration
+      SET
+        authority_verification_status = 'verified',
+        guardian_verification_id = guardian.id,
+        verified_at = guardian.verified_at
+      FROM guardian, target
+      WHERE declaration.consent_id = target.athlete_consent_id
+        AND declaration.mandate_id = guardian.mandate_id
+        AND declaration.authority_verification_status = 'pending'
+      RETURNING declaration.id
+    ),
     activated AS (
       UPDATE agent_representation_mandates m
       SET
@@ -1872,7 +2065,7 @@ export const verifyAgentMandateGuardian = async (
         current_consent_version = guardian_consent.version,
         activated_at = NOW(),
         updated_at = NOW()
-      FROM guardian, target, guardian_consent
+      FROM guardian, target, guardian_consent, verified_declaration
       WHERE m.id = guardian.mandate_id
         AND target.identity_verified
       RETURNING m.*
@@ -2188,6 +2381,17 @@ export const updateAgentAgency = async (
   ) {
     throw new Error("Invalid agency profile");
   }
+  let website: string;
+  let socialLinks: AgentAgency["socialLinks"];
+  try {
+    website = normalizeAgentUrl(agency.website);
+    socialLinks = agency.socialLinks.map((item) => ({
+      ...item,
+      url: normalizeAgentUrl(item.url),
+    }));
+  } catch {
+    throw new Error("Invalid agency URL");
+  }
   const sql = getSql();
   const rows = await sql`
     UPDATE agent_agencies
@@ -2198,12 +2402,12 @@ export const updateAgentAgency = async (
       logo_url = ${agency.logoUrl},
       contact_email = ${agency.contactEmail.trim().toLowerCase()},
       phone = ${agency.phone.trim()},
-      website = ${agency.website.trim()},
+      website = ${website},
       presentation = ${agency.presentation.trim()},
       sports = ${agency.sports},
       countries = ${agency.countries},
       licences = ${JSON.stringify(agency.licences)}::jsonb,
-      social_links = ${JSON.stringify(agency.socialLinks)}::jsonb,
+      social_links = ${JSON.stringify(socialLinks)}::jsonb,
       athlete_quota = ${agency.athleteQuota},
       external_athlete_quota = ${agency.externalAthleteQuota},
       updated_at = NOW()

@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AgentCollaborator, AgentRole } from "@/lib/agents/domain";
 import type { AgentInvitationSummary } from "@/lib/agents/repository";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
+import { AgentStatusMessage } from "./AgentStatusMessage";
 import styles from "./AgentWorkspace.module.css";
 
 export function AgentTeamManager() {
@@ -10,7 +16,7 @@ export function AgentTeamManager() {
   const [invitations, setInvitations] = useState<AgentInvitationSummary[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AgentRole>("agent");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
   const load = useCallback(async () => {
     const [membersResponse, invitationsResponse] = await Promise.all([
       fetch("/api/agent/collaborators", { cache: "no-store" }),
@@ -24,7 +30,8 @@ export function AgentTeamManager() {
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load().catch((error) => setMessage(error.message));
+      void load().catch((error) =>
+        setMessage(agentErrorFeedback(error, "L’équipe est momentanément indisponible.")));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
@@ -32,28 +39,30 @@ export function AgentTeamManager() {
   const invite = async () => {
     const response = await fetch("/api/agent/invitations", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, role }) });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Invitation impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "L’invitation n’a pas pu être envoyée."));
     setEmail("");
-    setMessage("Invitation envoyée.");
+    setMessage(agentFeedback("Invitation envoyée.", "success"));
     await load();
   };
   const update = async (item: AgentCollaborator, next: Partial<Pick<AgentCollaborator, "role" | "status">>) => {
     const response = await fetch(`/api/agent/collaborators/${item.membershipId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ role: next.role ?? item.role, status: next.status ?? item.status }) });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Mise à jour impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "La mise à jour a échoué."));
+    setMessage(agentFeedback("Collaborateur mis à jour.", "success"));
     await load();
   };
   const revokeInvitation = async (invitationId: string) => {
     const response = await fetch("/api/agent/invitations", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ invitationId }) });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Révocation impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "La révocation a échoué."));
+    setMessage(agentFeedback("Invitation révoquée.", "success"));
     await load();
   };
 
   return (
     <section className={styles.shell}>
       <div className={styles.hero}><div><p className={styles.eyebrow}>Collaborateurs</p><h1 className={styles.title}>Équipe agence</h1><p className={styles.subtitle}>Invitations, rôles et révocations sont appliqués par agence.</p></div></div>
-      {message ? <div className={styles.error} role="status">{message}</div> : null}
+      <AgentStatusMessage feedback={message} />
       <div className={styles.grid}>
         <article className={styles.panel}>
           <h2>Collaborateurs</h2>

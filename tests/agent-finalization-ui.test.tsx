@@ -35,10 +35,11 @@ describe("Agent V1 finalization UI", () => {
         clubTeam=""
         positionDiscipline=""
         availability=""
+        shortPresentation=""
       />,
     );
-    expect(markup).toContain("Profil externe versionné");
-    expect(markup).toContain("Créer une nouvelle version");
+    expect(markup).toContain("Modifier la fiche");
+    expect(markup).toContain("Enregistrer les modifications");
     expect(markup).toContain("Notes privées");
   });
 });

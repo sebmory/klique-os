@@ -2,13 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AgentAgency } from "@/lib/agents/domain";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
+import { normalizeAgentUrl } from "@/lib/agents/urls";
+import { AgentStatusMessage } from "./AgentStatusMessage";
 import styles from "./AgentWorkspace.module.css";
 
 const split = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
 
 export function AgentAgencyProfileEditor() {
   const [agency, setAgency] = useState<AgentAgency | null>(null);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const logoPreviewUrl = useMemo(
@@ -23,7 +30,8 @@ export function AgentAgencyProfileEditor() {
         if (!response.ok) throw new Error(payload?.message || "Profil indisponible.");
         setAgency(payload.agency);
       })
-      .catch((error) => setMessage(error instanceof Error ? error.message : "Profil indisponible."));
+      .catch((error) =>
+        setMessage(agentErrorFeedback(error, "Le profil de l’agence est indisponible.")));
   }, []);
 
   useEffect(() => {
@@ -34,23 +42,40 @@ export function AgentAgencyProfileEditor() {
 
   const save = async () => {
     if (!agency) return;
-    setMessage("");
+    setMessage(null);
+    let normalizedAgency: AgentAgency;
+    try {
+      normalizedAgency = {
+        ...agency,
+        website: normalizeAgentUrl(agency.website),
+        socialLinks: agency.socialLinks.map((item) => ({
+          ...item,
+          url: normalizeAgentUrl(item.url),
+        })),
+      };
+    } catch {
+      setMessage(agentFeedback(
+        "Vérifiez le site web et les liens sociaux avant l’enregistrement.",
+        "error",
+      ));
+      return;
+    }
     const response = await fetch("/api/agent/agency", {
       method: "PATCH",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(agency),
+      body: JSON.stringify(normalizedAgency),
     });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Enregistrement impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "Le profil n’a pas pu être enregistré."));
     setAgency(payload.agency);
-    setMessage("Profil agence enregistré.");
+    setMessage(agentFeedback("Profil de l’agence enregistré.", "success"));
   };
 
   const uploadLogo = async () => {
     if (!logoFile) return;
     setLogoUploading(true);
-    setMessage("");
+    setMessage(null);
     try {
       const body = new FormData();
       body.set("file", logoFile);
@@ -63,28 +88,35 @@ export function AgentAgencyProfileEditor() {
       if (!response.ok) throw new Error(payload?.message || "Import du logo impossible.");
       setAgency(payload.agency);
       setLogoFile(null);
-      setMessage("Logo de l’agence enregistré.");
+      setMessage(agentFeedback("Logo de l’agence enregistré.", "success"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Import du logo impossible.");
+      setMessage(agentErrorFeedback(error, "Le logo n’a pas pu être importé."));
     } finally {
       setLogoUploading(false);
     }
   };
 
-  if (!agency) return <div className={styles.loading}>{message || "Chargement…"}</div>;
+  if (!agency) return <div className={styles.loading}>{message?.text || "Chargement…"}</div>;
   return (
     <section className={styles.shell}>
       <div className={`${styles.hero} ${styles.agencyHero}`}>
         <div
-          className={styles.agencyHeroMark}
+          className={`${styles.agencyHeroMark} ${logoPreviewUrl || agency.logoUrl ? styles.agencyHeroMarkImage : ""}`}
           style={logoPreviewUrl || agency.logoUrl ? { backgroundImage: `url("${logoPreviewUrl ?? agency.logoUrl}")` } : undefined}
+          role="img"
+          aria-label={`Logo de ${agency.displayName}`}
         >
           {!logoPreviewUrl && !agency.logoUrl ? agency.displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("") : null}
         </div>
-        <div className={styles.heroCopy}><p className={styles.eyebrow}>Profil de l’agence</p><h1 className={styles.title}>{agency.displayName}</h1><p className={styles.subtitle}>{agency.sports.join(" · ")} · {agency.countries.join(" · ")}</p></div>
+        <div className={styles.heroCopy}>
+          <p className={styles.eyebrow}>Profil de l’agence</p>
+          <h1 className={styles.title}>{agency.displayName}</h1>
+          <p className={styles.heroMeta}>{[...agency.sports, ...agency.countries].filter(Boolean).join(" · ")}</p>
+          <p className={styles.agencyHeroPresentation}>{agency.presentation || "Présentez ici l’expertise et le positionnement de votre agence."}</p>
+        </div>
         <div className={styles.heroStatus}><span className={styles.badge}>Profil actif</span><strong>{agency.contactEmail}</strong></div>
       </div>
-      {message ? <div className={styles.error} role="status">{message}</div> : null}
+      <AgentStatusMessage feedback={message} />
       <article className={styles.panel}>
         <div className={styles.panelHeader}><div><p className={styles.sectionEyebrow}>Identité</p><h2>Informations de l’agence</h2></div><p className={styles.muted}>Ces informations accompagnent vos présentations.</p></div>
         <div className={styles.formGrid}>
@@ -107,7 +139,7 @@ export function AgentAgencyProfileEditor() {
           </label>
           <label>E-mail<input className={styles.input} type="email" value={agency.contactEmail} onChange={(e) => setAgency({ ...agency, contactEmail: e.target.value })} /></label>
           <label>Téléphone<input className={styles.input} value={agency.phone} onChange={(e) => setAgency({ ...agency, phone: e.target.value })} /></label>
-          <label>Site web<input className={styles.input} value={agency.website} onChange={(e) => setAgency({ ...agency, website: e.target.value })} /></label>
+          <label>Site web<input className={styles.input} inputMode="url" placeholder="agence.ch" value={agency.website} onChange={(e) => setAgency({ ...agency, website: e.target.value })} /></label>
           <label>Sports<input className={styles.input} value={agency.sports.join(", ")} onChange={(e) => setAgency({ ...agency, sports: split(e.target.value) })} /></label>
           <label>Pays<input className={styles.input} value={agency.countries.join(", ")} onChange={(e) => setAgency({ ...agency, countries: split(e.target.value) })} /></label>
           <label className={styles.fullWidth}>Présentation<textarea className={styles.textarea} value={agency.presentation} onChange={(e) => setAgency({ ...agency, presentation: e.target.value })} /></label>

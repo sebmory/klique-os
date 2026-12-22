@@ -52,6 +52,7 @@ describe("Agent proxy allowlist", () => {
       "/api/admin/agent-agencies",
       "/api/athlete/agent",
       "/api/public/agent-consent",
+      "/api/public/agent-authorizations",
       "/api/recruitment-dossiers/public/private-token/pdf",
       "/api/internal/agent-mandate-expiration",
     ]) {

@@ -4453,26 +4453,48 @@ button {
   font-size: 0.82rem;
 }
 
-.creation-generation-state {
+.creation-preparation-indicator {
   border: 1px solid #efe3b6;
   border-radius: 12px;
   background: #fffdf2;
-  padding: 12px;
-  display: grid;
-  gap: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: min(100%, 320px);
 }
 
-.creation-generation-state h3 {
-  margin: 0;
-  font-size: 0.95rem;
+.creation-preparation-ring {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border: 2px solid #e5d8a6;
+  border-top-color: #8c6d16;
+  border-radius: 50%;
+  animation: icon-spin 900ms linear infinite;
 }
 
-.creation-generation-state ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.creation-preparation-copy {
+  min-width: 0;
+  flex: 1;
   display: grid;
-  gap: 6px;
+  gap: 2px;
+  color: #5d512c;
+  font-size: 0.84rem;
+}
+
+.creation-preparation-copy strong {
+  color: #3f371f;
+  font-size: 0.88rem;
+}
+
+.creation-preparation-copy small {
+  color: #765f1d;
+  line-height: 1.35;
+}
+
+.creation-preparation-indicator .contents-ghost-button {
+  flex: 0 0 auto;
 }
 
 .creation-context-list {
@@ -9083,6 +9105,16 @@ button {
     align-items: stretch;
   }
 
+  .creation-preparation-indicator {
+    width: 100%;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .creation-preparation-indicator .contents-ghost-button {
+    width: 100%;
+  }
+
   .creation-context-category-head {
     align-items: flex-start;
     flex-direction: column;
@@ -12370,6 +12402,10 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .creation-preparation-ring {
+    animation: none !important;
+  }
+
   * {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;

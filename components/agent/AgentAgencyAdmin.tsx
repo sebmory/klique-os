@@ -8,7 +8,16 @@ import type {
 } from "@/lib/agents/repository";
 import type { ExternalPassportImportCandidate } from "@/lib/agents/external-basketball";
 import type { AthletePassportBasketballHistoricalPreview } from "@/types/athlete-passport";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
+import { AgentStatusMessage } from "./AgentStatusMessage";
 import styles from "./AgentWorkspace.module.css";
+
+const pluralize = (count: number, singular: string, plural: string) =>
+  count === 1 ? singular : plural;
 
 export function AgentAgencyAdmin() {
   const [agencies, setAgencies] = useState<AgentAgency[]>([]);
@@ -16,7 +25,7 @@ export function AgentAgencyAdmin() {
   const [incidents, setIncidents] = useState<AgentIdentityIncident[]>([]);
   const [mandates, setMandates] = useState<AgentMandate[]>([]);
   const [collaborators, setCollaborators] = useState<AdminAgentCollaborator[]>([]);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
   const [form, setForm] = useState({
     displayName: "",
     legalName: "",
@@ -48,7 +57,8 @@ export function AgentAgencyAdmin() {
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load().catch((error) => setMessage(error.message));
+      void load().catch((error) =>
+        setMessage(agentErrorFeedback(error, "Impossible de charger les agences.")));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
@@ -60,8 +70,11 @@ export function AgentAgencyAdmin() {
       body: JSON.stringify({ ...form, agencyKind: "structured", sports: form.sports.split(",").map((item) => item.trim()).filter(Boolean), countries: form.countries.split(",").map((item) => item.trim()).filter(Boolean) }),
     });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Création impossible.");
-    setMessage("Agence créée en brouillon. Désignez son propriétaire puis activez-la.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "La création de l’agence a échoué."));
+    setMessage(agentFeedback(
+      "Agence créée en brouillon. Désignez son propriétaire avant de l’activer.",
+      "success",
+    ));
     await load();
   };
   const update = async (agency: AgentAgency, values: { status?: AgentAgency["status"]; athleteQuota?: number | null; externalAthleteQuota?: number | null }) => {
@@ -75,18 +88,22 @@ export function AgentAgencyAdmin() {
       }),
     });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Mise à jour impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "La mise à jour a échoué."));
+    setMessage(agentFeedback("Agence mise à jour.", "success"));
     await load();
   };
   const inviteOwner = async (agencyId: string) => {
     const response = await fetch(`/api/admin/agent-agencies/${agencyId}/owner-invitation`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: ownerEmails[agencyId] ?? "" }) });
     const payload = await response.json();
-    setMessage(response.ok ? "Invitation propriétaire envoyée." : payload?.message || "Invitation impossible.");
+    setMessage(response.ok
+      ? agentFeedback("Invitation du propriétaire envoyée.", "success")
+      : agentErrorFeedback(payload?.message, "L’invitation n’a pas pu être envoyée."));
   };
   const reconcile = async (incident: AgentIdentityIncident) => {
     const response = await fetch("/api/admin/agent-athlete-identities/reconcile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceIdentityId: incident.externalIdentityId, targetIdentityId: incident.candidateKliqueIdentityId, reason: "Rapprochement confirmé depuis l’administration Agent" }) });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Rapprochement impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "Le rapprochement a échoué."));
+    setMessage(agentFeedback("Rapprochement confirmé.", "success"));
     await load();
   };
   const updateCollaborator = async (
@@ -99,7 +116,8 @@ export function AgentAgencyAdmin() {
       body: JSON.stringify({ role: collaborator.role, status }),
     });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Collaborateur impossible à modifier.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "Le collaborateur n’a pas pu être modifié."));
+    setMessage(agentFeedback("Collaborateur mis à jour.", "success"));
     await load();
   };
   const verifyAge = async (mandateId: string, minorStatus: "adult" | "minor") => {
@@ -107,7 +125,8 @@ export function AgentAgencyAdmin() {
     if (!evidenceReferenceHash) return;
     const response = await fetch(`/api/admin/agent-mandates/${mandateId}/age`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ minorStatus, evidenceReferenceHash }) });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Vérification impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "La vérification de l’âge a échoué."));
+    setMessage(agentFeedback("Âge vérifié.", "success"));
     await load();
   };
   const verifyGuardian = async (mandateId: string) => {
@@ -118,7 +137,8 @@ export function AgentAgencyAdmin() {
     if (!representativeName || !relationshipToAthlete || !representativeEmail || !evidenceReferenceHash) return;
     const response = await fetch(`/api/admin/agent-mandates/${mandateId}/guardian`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ representativeName, representativeEmail, relationshipToAthlete, evidenceReferenceHash }) });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Validation impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "La validation du représentant a échoué."));
+    setMessage(agentFeedback("Représentant légal validé.", "success"));
     await load();
   };
   const importBasketball = async (action: "preview" | "save") => {
@@ -133,19 +153,24 @@ export function AgentAgencyAdmin() {
       }),
     });
     const payload = await response.json();
-    if (!response.ok) return setMessage(payload?.message || "Import impossible.");
+    if (!response.ok) return setMessage(agentErrorFeedback(payload?.message, "L’import a échoué."));
     setImportPreview(payload.preview);
-    setMessage(action === "save" ? "Rattachement et statistiques externes confirmés." : "Prévisualisation collectée ; vérifiez l’identité avant confirmation.");
+    setMessage(agentFeedback(
+      action === "save"
+        ? "Rattachement et statistiques externes confirmés."
+        : "Prévisualisation collectée. Vérifiez l’identité avant de confirmer.",
+      action === "save" ? "success" : "info",
+    ));
     if (action === "save") await load();
   };
 
   return (
     <section className={styles.shell}>
-      <div className={styles.hero}><div><p className={styles.eyebrow}>Administration KLIQUE</p><h1 className={styles.title}>Agences sportives</h1><p className={styles.subtitle}>Création, activation, quotas, identités et consentements sensibles.</p></div><div className={styles.quota}><strong>{agencies.length}</strong><span>Agences enregistrées</span></div></div>
-      {message ? <div className={styles.error} role="status">{message}</div> : null}
+      <div className={styles.hero}><div><p className={styles.eyebrow}>Administration KLIQUE</p><h1 className={styles.title}>Agences sportives</h1><p className={styles.subtitle}>Création, activation, capacités, identités et consentements sensibles.</p></div><div className={styles.quota}><strong>{agencies.length}</strong><span>{pluralize(agencies.length, "Agence enregistrée", "Agences enregistrées")}</span></div></div>
+      <AgentStatusMessage feedback={message} />
       {overview ? <div className={styles.metrics}>
         <div className={styles.metric}><strong>{overview.activeCollaboratorCount}</strong><span>Collaborateurs actifs</span></div>
-        <div className={styles.metric}><strong>{overview.portfolioCount}/{overview.configuredAthleteQuota || "∞"}</strong><span>Portefeuille / quotas</span></div>
+        <div className={styles.metric}><strong>{overview.portfolioCount}/{overview.configuredAthleteQuota || "∞"}</strong><span>Athlètes en portefeuille / capacité</span></div>
         <div className={styles.metric}><strong>{overview.activeMandateCount}</strong><span>Mandats actifs</span></div>
         <div className={`${styles.metric} ${styles.metricAccent}`}><strong>{overview.reconciliationIncidentCount}</strong><span>Incidents</span></div>
       </div> : null}
@@ -153,10 +178,10 @@ export function AgentAgencyAdmin() {
         <article className={styles.panel}>
           <h2>Agences</h2>
           <div className={styles.collaboratorList}>{agencies.map((agency) => <div className={styles.collaborator} key={agency.id}>
-            <div><p className={styles.athleteName}>{agency.displayName}</p><p className={styles.muted}>{agency.sports.join(", ")} · {agency.status} · {agency.directoryVisibility === "private" ? "pilote privée" : "publique"}</p></div>
+            <div><p className={styles.athleteName}>{agency.displayName}</p><p className={styles.muted}>{agency.sports.join(", ")} · {agency.status === "active" ? "Active" : agency.status === "suspended" ? "Suspendue" : "Brouillon"} · {agency.directoryVisibility === "private" ? "Agence pilote privée" : "Agence publique"}</p></div>
             <div className={styles.inlineActions}>
-              <input className={styles.input} type="number" aria-label={`Quota ${agency.displayName}`} defaultValue={agency.athleteQuota ?? ""} onBlur={(e) => void update(agency, { athleteQuota: e.target.value ? Number(e.target.value) : null })} />
-              <input className={styles.input} type="number" aria-label={`Quota externe ${agency.displayName}`} defaultValue={agency.externalAthleteQuota ?? ""} onBlur={(e) => void update(agency, { externalAthleteQuota: e.target.value ? Number(e.target.value) : null })} />
+              <label className={styles.compactField}>Capacité totale du portefeuille<input className={styles.input} type="number" min="0" defaultValue={agency.athleteQuota ?? ""} onBlur={(e) => void update(agency, { athleteQuota: e.target.value ? Number(e.target.value) : null })} /></label>
+              <label className={styles.compactField}>Athlètes externes autorisés<input className={styles.input} type="number" min="0" defaultValue={agency.externalAthleteQuota ?? ""} onBlur={(e) => void update(agency, { externalAthleteQuota: e.target.value ? Number(e.target.value) : null })} /></label>
               {agency.status !== "active" ? <button type="button" onClick={() => void update(agency, { status: "active" })}>Activer</button> : <button type="button" onClick={() => void update(agency, { status: "suspended" })}>Suspendre</button>}
               <input className={styles.input} type="email" placeholder="E-mail propriétaire" value={ownerEmails[agency.id] ?? ""} onChange={(e) => setOwnerEmails((current) => ({ ...current, [agency.id]: e.target.value }))} />
               <button type="button" disabled={!(ownerEmails[agency.id] ?? "").includes("@")} onClick={() => void inviteOwner(agency.id)}>Inviter le propriétaire</button>
@@ -183,6 +208,8 @@ export function AgentAgencyAdmin() {
             <input className={styles.input} type="email" placeholder="E-mail" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} />
             <input className={styles.input} placeholder="Sports" value={form.sports} onChange={(e) => setForm({ ...form, sports: e.target.value })} />
             <input className={styles.input} placeholder="Pays" value={form.countries} onChange={(e) => setForm({ ...form, countries: e.target.value })} />
+            <label>Capacité totale du portefeuille<input className={styles.input} type="number" min="0" value={form.athleteQuota} onChange={(e) => setForm({ ...form, athleteQuota: Number(e.target.value) })} /></label>
+            <label>Nombre maximal d’athlètes externes<input className={styles.input} type="number" min="0" value={form.externalAthleteQuota} onChange={(e) => setForm({ ...form, externalAthleteQuota: Number(e.target.value) })} /></label>
             <select className={styles.select} value={form.directoryVisibility} onChange={(e) => setForm({ ...form, directoryVisibility: e.target.value === "public" ? "public" : "private" })}>
               <option value="private">Pilote privée · invisible des athlètes</option>
               <option value="public">Publique · visible des athlètes</option>
@@ -206,7 +233,7 @@ export function AgentAgencyAdmin() {
           <button type="button" disabled={!selectedCandidate || !/^\d+$/.test(officialPersonId)} onClick={() => void importBasketball("preview")}>Prévisualiser</button>
           <button type="button" disabled={!importPreview} onClick={() => void importBasketball("save")}>Confirmer l’identité et importer</button>
         </div>
-        {importPreview ? <div className={styles.profileItem}><strong>{importPreview.officialName}</strong><p>{importPreview.summaries.length} saison(s) · {importPreview.summaries.reduce((total, item) => total + item.establishedParticipationCount, 0)} participation(s) établies</p></div> : null}
+        {importPreview ? <div className={styles.profileItem}><strong>{importPreview.officialName}</strong><p>{importPreview.summaries.length} {pluralize(importPreview.summaries.length, "saison", "saisons")} · {importPreview.summaries.reduce((total, item) => total + item.establishedParticipationCount, 0)} {pluralize(importPreview.summaries.reduce((total, item) => total + item.establishedParticipationCount, 0), "participation établie", "participations établies")}</p></div> : null}
       </article>
     </section>
   );

@@ -13,7 +13,9 @@ const isPublicRoute = createRouteMatcher([
   "/api/internal/partner-application-sync",
   "/api/internal/partner-introduction-outbox",
   "/api/public/agent-consent",
+  "/api/public/agent-authorizations",
   "/agent/consent",
+  "/agent/authorizations",
   "/__clerk/(.*)",
 ]);
 
@@ -35,6 +37,7 @@ export const isAgentFeatureRoute = (pathname: string): boolean =>
   || pathname === "/api/athlete/agent"
   || pathname.startsWith("/api/athlete/agent/")
   || pathname === "/api/public/agent-consent"
+  || pathname === "/api/public/agent-authorizations"
   || pathname.startsWith("/api/recruitment-dossiers/")
   || pathname.startsWith("/api/internal/agent-");
 

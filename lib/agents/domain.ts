@@ -80,6 +80,7 @@ export type AgentPortfolioAthlete = {
   positionDiscipline: string;
   portraitUrl: string | null;
   availability: string;
+  shortPresentation?: string;
   nextDeadline: string | null;
   status: AgentPortfolioStatus;
   evidenceLevel: "declared" | "verified" | "official";

@@ -19,11 +19,14 @@ import type {
   AgentDashboard,
   AgentPortfolioAthlete,
 } from "@/lib/agents/domain";
+import { formatAgentSwissDate } from "@/lib/agents/dates";
 import styles from "./AgentWorkspace.module.css";
 import { AgentPassportCard } from "./AgentPassportCard";
 import { AgentAthleteOperations } from "./AgentAthleteOperations";
 import { AgentNotificationCenter } from "./AgentNotificationCenter";
 import { AgentPortfolioActions } from "./AgentPortfolioActions";
+import { AgentStatusMessage } from "./AgentStatusMessage";
+import { agentFeedback, agentPublicMessage } from "@/lib/agents/feedback";
 
 type AgentWorkspaceMode = "dashboard" | "portfolio" | "team" | "profile" | "athlete";
 
@@ -48,12 +51,6 @@ const initialPortfolioFilters = () => {
 
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-
-const formatSwissDate = (value: string | null): string =>
-  value
-    ? new Intl.DateTimeFormat("fr-CH", { day: "2-digit", month: "2-digit", year: "numeric" })
-      .format(new Date(`${value.slice(0, 10)}T12:00:00`))
-    : "À définir";
 
 const pluralize = (count: number, singular: string, pluralForm = `${singular}s`) =>
   count === 1 ? singular : pluralForm;
@@ -125,7 +122,7 @@ function AthleteRow({ athlete, compact = false }: { athlete: AgentPortfolioAthle
           ) : null}
           <div className={styles.cardFooter}>
             <span>{athlete.passportComplete ? "Passport complet" : "Passport à compléter"}</span>
-            <span>{athlete.nextDeadline ? `Suivi sportif ${formatSwissDate(athlete.nextDeadline)}` : "Aucun suivi daté"}</span>
+            <span>{athlete.nextDeadline ? `Suivi sportif ${formatAgentSwissDate(athlete.nextDeadline)}` : "Aucun suivi daté"}</span>
             <ArrowUpRight aria-hidden />
           </div>
         </>
@@ -217,13 +214,13 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
   const selectedAthlete = athletes.find((athlete) => athlete.athleteIdentityId === athleteIdentityId);
 
   if (loading) return <div className={styles.loading}>Chargement de l’espace Agent…</div>;
-  if (error) return <div className={styles.error}>{error}</div>;
-  if (!agency) return <div className={styles.error}>Agence indisponible.</div>;
+  if (error) return <AgentStatusMessage feedback={agentFeedback(agentPublicMessage(error, "Impossible de charger l’espace Agent."), "error")} />;
+  if (!agency) return <AgentStatusMessage feedback={agentFeedback("Agence indisponible.", "error")} />;
   const sportLabel = agency.sports.length === 1 ? agency.sports[0] : "Multisport";
   const agencyInitials = initials(agency.displayName);
 
   if (mode === "athlete") {
-    if (!selectedAthlete) return <div className={styles.error}>Athlète introuvable dans ce portefeuille.</div>;
+    if (!selectedAthlete) return <AgentStatusMessage feedback={agentFeedback("Athlète introuvable dans ce portefeuille.", "warning")} />;
     return (
       <section className={styles.shell}>
         <div className={`${styles.hero} ${styles.athleteHero}`}>
@@ -238,7 +235,7 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>{selectedAthlete.identityKind === "klique" ? "Athlète KLIQUE" : "Athlète externe"}</p>
             <h1 className={styles.title}>{selectedAthlete.displayName}</h1>
-            <p className={styles.heroMeta}>{selectedAthlete.positionDiscipline} · {selectedAthlete.clubTeam} · {selectedAthlete.country}</p>
+            <p className={styles.heroMeta}>{[selectedAthlete.positionDiscipline, selectedAthlete.clubTeam, selectedAthlete.country].filter(Boolean).join(" · ")}</p>
             <p className={styles.subtitle}>{selectedAthlete.availability || "Disponibilité à préciser"}</p>
           </div>
           <div className={styles.heroStatus}>
@@ -253,8 +250,8 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
               <div className={styles.profileItem}><span>Sport</span><strong>{selectedAthlete.sport}</strong></div>
               <div className={styles.profileItem}><span>Club / équipe</span><strong>{selectedAthlete.clubTeam || "À compléter"}</strong></div>
               <div className={styles.profileItem}><span>Poste / discipline</span><strong>{selectedAthlete.positionDiscipline || "À compléter"}</strong></div>
-              <div className={styles.profileItem}><span>Échéance sportive / suivi</span><strong>{formatSwissDate(selectedAthlete.nextDeadline)}</strong></div>
-              <div className={styles.profileItem}><span>Fin du mandat</span><strong>{formatSwissDate(selectedAthlete.mandateEndsOn ?? null)}</strong></div>
+              <div className={styles.profileItem}><span>Échéance sportive / suivi</span><strong>{formatAgentSwissDate(selectedAthlete.nextDeadline)}</strong></div>
+              <div className={styles.profileItem}><span>Fin du mandat</span><strong>{formatAgentSwissDate(selectedAthlete.mandateEndsOn ?? null)}</strong></div>
             </div>
           </article>
           <AgentPassportCard
@@ -272,6 +269,7 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
           clubTeam={selectedAthlete.clubTeam}
           positionDiscipline={selectedAthlete.positionDiscipline}
           availability={selectedAthlete.availability}
+          shortPresentation={selectedAthlete.shortPresentation ?? ""}
         />
       </section>
     );
@@ -281,7 +279,7 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
     <section className={styles.shell}>
       <div className={styles.hero}>
         <div
-          className={styles.agencyHeroMark}
+          className={`${styles.agencyHeroMark} ${agency.logoUrl ? styles.agencyHeroMarkImage : ""}`}
           style={agency.logoUrl ? { backgroundImage: `url("${agency.logoUrl}")` } : undefined}
           aria-label={`Logo de ${agency.displayName}`}
           role="img"
@@ -330,7 +328,7 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
                   <div className={styles.deadlineRow} key={`${deadline.athlete.athleteIdentityId}-${deadline.nature}-${deadline.date}`}>
                     <CalendarClock aria-hidden />
                     <div className={styles.deadlineMeta}>
-                      <time>{formatSwissDate(deadline.date)}</time>
+                      <time>{formatAgentSwissDate(deadline.date)}</time>
                       <span>{deadline.nature === "mandate_end" ? "Fin du mandat" : "Suivi sportif"}</span>
                     </div>
                     <AthleteRow athlete={deadline.athlete} compact />
@@ -342,7 +340,7 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
               <div className={styles.panelHeader}><div><p className={styles.sectionEyebrow}>Terrain</p><h2>Performances récentes</h2></div></div>
               {dashboard.recentPerformances.map((performance) => (
                 <div className={styles.performanceItem} key={`${performance.athleteIdentityId}-${performance.occurredOn}`}>
-                  <time>{formatSwissDate(performance.occurredOn)}</time>
+                  <time>{formatAgentSwissDate(performance.occurredOn)}</time>
                   <div><strong>{performance.athleteName}</strong><span>{performance.source}</span></div>
                   <p className={styles.muted}>{performance.summary}</p>
                 </div>
@@ -365,8 +363,13 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
               <button type="button" aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}>Tableau</button>
             </div>
           </div>
-          <details className={styles.filterDisclosure} open>
-            <summary>Filtres avancés</summary>
+          <details className={styles.filterDisclosure}>
+            <summary>
+              <span>Filtres avancés</span>
+              <span className={styles.filterCount}>
+                {[sport, position, club, country, availability, mandateStatus, passportCompleteness].filter(Boolean).length || "Aucun"}
+              </span>
+            </summary>
             <div className={styles.filterGrid}>
               <select className={styles.select} value={sport} onChange={(event) => setSport(event.target.value)} aria-label="Filtrer par sport">
                 <option value="">Tous les sports</option>
@@ -392,6 +395,21 @@ export function AgentWorkspace({ mode, athleteIdentityId }: AgentWorkspaceProps)
                 <option value="complete">Complets</option>
                 <option value="incomplete">Incomplets</option>
               </select>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => {
+                  setSport("");
+                  setPosition("");
+                  setClub("");
+                  setCountry("");
+                  setAvailability("");
+                  setMandateStatus("");
+                  setPassportCompleteness("");
+                }}
+              >
+                Effacer les filtres
+              </button>
             </div>
           </details>
           {viewMode === "grid" ? (

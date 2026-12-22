@@ -5,11 +5,18 @@ import { AthletePassportBasketballPreview } from "@/components/crm/AthletePasspo
 import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
 import { AthletePassportFootballPreview } from "@/components/crm/AthletePassportFootballPreview";
 import type { AgentPassportProjection } from "@/lib/agents/passports";
+import { formatAgentSwissDate } from "@/lib/agents/dates";
+import {
+  agentErrorFeedback,
+  agentFeedback,
+  type AgentFeedback,
+} from "@/lib/agents/feedback";
 import type {
   AthletePassportData,
   AthletePassportFootballData,
 } from "@/types/athlete-passport";
 import styles from "./AgentWorkspace.module.css";
+import { AgentStatusMessage } from "./AgentStatusMessage";
 
 type Props = {
   athleteIdentityId: string;
@@ -178,7 +185,7 @@ export function AgentPassportCard(props: Props) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<AthletePassportData>(() => emptyData(props));
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<AgentFeedback | null>(null);
 
   const load = async () => {
     const response = await fetch(
@@ -208,7 +215,7 @@ export function AgentPassportCard(props: Props) {
         if (payload.passport?.data) setDraft(payload.passport.data);
       })
       .catch((error) => {
-        if (active) setMessage(error instanceof Error ? error.message : "Passport indisponible.");
+        if (active) setMessage(agentErrorFeedback(error, "Le Player Passport est indisponible."));
       });
     return () => {
       active = false;
@@ -216,7 +223,7 @@ export function AgentPassportCard(props: Props) {
   }, [props.athleteIdentityId]);
 
   const save = async () => {
-    setMessage("");
+    setMessage(null);
     try {
       const response = await fetch(
         `/api/agent/portfolio/${encodeURIComponent(props.athleteIdentityId)}/passport`,
@@ -233,14 +240,15 @@ export function AgentPassportCard(props: Props) {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Enregistrement impossible.");
       setEditing(false);
+      setMessage(agentFeedback("Player Passport enregistré.", "success"));
       await load();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Enregistrement impossible.");
+      setMessage(agentErrorFeedback(error, "Le Player Passport n’a pas pu être enregistré."));
     }
   };
 
   if (!projection) {
-    return <aside className={styles.panel}><h3>Player Passport</h3><p className={styles.muted}>{message || "Chargement…"}</p></aside>;
+    return <aside className={styles.panel}><h3>Player Passport</h3><p className={styles.muted}>{message?.text || "Chargement…"}</p></aside>;
   }
   const passport = projection.passport;
   const football = projection.footballData ?? emptyFootball;
@@ -252,7 +260,7 @@ export function AgentPassportCard(props: Props) {
         <h3>Player Passport</h3>
         <span className={styles.badge}>{projection.source === "agency_funded" ? "Financé par l’agence" : "Passport KLIQUE"}</span>
       </div>
-      {message ? <p className={styles.statusSuspended}>{message}</p> : null}
+      <AgentStatusMessage feedback={message} />
       {!passport ? <p className={styles.muted}>Le Passport autorisé n’est pas encore créé.</p> : null}
       {passport ? (
         <>
@@ -289,7 +297,7 @@ export function AgentPassportCard(props: Props) {
               <p className={styles.sectionEyebrow}>Trois dernières performances</p>
               {insight.performances.map((performance, index) => (
                 <div key={`${performance.date}-${performance.title}-${index}`}>
-                  <time>{performance.date ? new Intl.DateTimeFormat("fr-CH").format(new Date(`${performance.date}T12:00:00`)) : "Date inconnue"}</time>
+                  <time>{performance.date ? formatAgentSwissDate(performance.date) : "Date inconnue"}</time>
                   <strong>{performance.title}</strong>
                   <span>{performance.detail}</span>
                 </div>
