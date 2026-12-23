@@ -8,6 +8,14 @@ import {
   AthletePassportValidationError,
   validateAthletePassportData,
 } from "@/lib/athlete-passports/validation";
+import {
+  buildDeclaredSeasonFromCareer,
+  declaredSeasonKey,
+  duplicateDeclaredSeason,
+  findMatchingDeclaredSeason,
+  parseLocalPassportDraft,
+  serializeLocalPassportDraft,
+} from "@/lib/athlete-passports/declared-seasons";
 import { hasAgentPassportMediaChanges } from "@/lib/agents/passports";
 
 const legacyPassport = {
@@ -185,5 +193,91 @@ describe("Agent V2 external Passport", () => {
         isPrimary: true,
       })),
     })).toThrowError("Une seule vidéo peut être définie comme principale.");
+  });
+
+  it("derives season statistics only after an explicit action", () => {
+    const career = {
+      id: "career-1",
+      season: "2026–2027",
+      club: "KLIQUE BC",
+      team: "Première",
+      competition: "Ligue nationale",
+      role: "Arrière",
+      summary: "",
+      provenance: "agency_declared" as const,
+    };
+    const existingSeasons = [{
+      id: "existing",
+      season: "2026–2027",
+      club: "KLIQUE BC",
+      team: "Première",
+      competition: "Coupe",
+      metrics: [],
+      source: "Agence",
+      confirmedAt: null,
+      provenance: "agency_declared" as const,
+    }];
+    let id = 0;
+    const completed = buildDeclaredSeasonFromCareer(
+      career,
+      ["Matchs", "Points", "Points"],
+      () => `id-${id += 1}`,
+    );
+
+    expect(existingSeasons).toHaveLength(1);
+    expect(completed).toMatchObject({
+      season: "2026–2027",
+      club: "KLIQUE BC",
+      competition: "Ligue nationale",
+    });
+    expect(completed.metrics.map((metric) => metric.label)).toEqual(["Matchs", "Points"]);
+    expect(findMatchingDeclaredSeason(existingSeasons, career)).toBeUndefined();
+    expect(declaredSeasonKey(existingSeasons[0])).not.toBe(declaredSeasonKey(completed));
+  });
+
+  it("duplicates into a chosen season with blank values and stable indicators", () => {
+    const source = {
+      id: "season-1",
+      season: "2026–2027",
+      club: "KLIQUE BC",
+      team: "Première",
+      competition: "Ligue nationale",
+      metrics: [
+        { id: "metric-1", label: "Points", value: "14,2" },
+        { id: "metric-2", label: "Personnalisé", value: "Oui" },
+      ],
+      source: "Agence",
+      confirmedAt: "2026-12-20",
+      provenance: "agency_declared" as const,
+    };
+    let id = 0;
+    const duplicate = duplicateDeclaredSeason(source, "2027–2028", () => `copy-${id += 1}`);
+
+    expect(duplicate.season).toBe("2027–2028");
+    expect(duplicate.metrics.map((metric) => metric.label))
+      .toEqual(["Points", "Personnalisé"]);
+    expect(duplicate.metrics.every((metric) => metric.value === "")).toBe(true);
+    expect(source.metrics[0].value).toBe("14,2");
+  });
+
+  it("parses legacy and versioned local drafts without mutating their seasons", () => {
+    const data = {
+      ...validateAthletePassportData(legacyPassport),
+      declaredSeasons: [{
+        id: "empty-season",
+        season: "",
+        club: "",
+        team: "",
+        competition: "",
+        metrics: [],
+        source: "",
+        confirmedAt: null,
+        provenance: "agency_declared" as const,
+      }],
+    };
+
+    expect(parseLocalPassportDraft(JSON.stringify(data)).declaredSeasons).toHaveLength(1);
+    expect(parseLocalPassportDraft(serializeLocalPassportDraft(data)).declaredSeasons)
+      .toEqual(data.declaredSeasons);
   });
 });

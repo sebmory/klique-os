@@ -1,23 +1,31 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import Image from "next/image";
 import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Edit3,
   Eye,
   ImagePlus,
   Plus,
   Save,
   Trash2,
 } from "lucide-react";
+import {
+  buildDeclaredSeasonFromCareer,
+  declaredSeasonKey,
+  duplicateDeclaredSeason,
+  findMatchingDeclaredSeason,
+  parseLocalPassportDraft,
+  serializeLocalPassportDraft,
+} from "@/lib/athlete-passports/declared-seasons";
 import type {
   AthletePassportData,
   AthletePassportDeclaredCareerEntry,
   AthletePassportDeclaredMetric,
-  AthletePassportDeclaredSeason,
   AthletePassportHonour,
   AthletePassportMediaLink,
 } from "@/types/athlete-passport";
@@ -41,15 +49,15 @@ const sections: Array<{ id: SectionId; title: string }> = [
   { id: "situation", title: "Situation sportive" },
   { id: "project", title: "Disponibilité et projet" },
   { id: "career", title: "Carrière déclarative" },
-  { id: "statistics", title: "Statistiques déclaratives" },
+  { id: "statistics", title: "Statistiques par saison" },
   { id: "honours", title: "Palmarès déclaré" },
   { id: "media", title: "Photos, vidéos et highlights" },
 ];
 
 const basketballMetrics = [
-  "Matchs", "Minutes / match", "Points / match", "Rebonds / match",
-  "Passes / match", "Interceptions / match", "Contres / match",
-  "Réussite tirs", "Réussite à 3 points", "Réussite lancers francs",
+  "Matchs", "Minutes", "Points", "Rebonds", "Passes décisives",
+  "Interceptions", "Contres", "Pertes de balle", "Réussite à 2 pts",
+  "Réussite à 3 pts", "Réussite aux tirs", "Réussite aux lancers francs",
 ];
 
 const uid = (): string => crypto.randomUUID();
@@ -72,22 +80,6 @@ const newCareer = (source?: AthletePassportDeclaredCareerEntry): AthletePassport
   competition: source?.competition ?? "",
   role: source?.role ?? "",
   summary: source?.summary ?? "",
-  provenance: "agency_declared",
-});
-
-const newSeason = (
-  source?: AthletePassportDeclaredSeason | AthletePassportDeclaredCareerEntry,
-): AthletePassportDeclaredSeason => ({
-  id: uid(),
-  season: source?.season ?? "",
-  club: source?.club ?? "",
-  team: source?.team ?? "",
-  competition: source?.competition ?? "",
-  metrics: source && "metrics" in source
-    ? source.metrics.map((metric) => ({ ...metric, id: uid(), value: "" }))
-    : [],
-  source: "",
-  confirmedAt: null,
   provenance: "agency_declared",
 });
 
@@ -179,6 +171,9 @@ export function AgentExternalPassportEditor({
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   const [uploading, setUploading] = useState<"portrait" | "gallery" | null>(null);
   const [status, setStatus] = useState("");
+  const [pendingDraft, setPendingDraft] = useState<AthletePassportData | null>(null);
+  const [duplicateCareerId, setDuplicateCareerId] = useState<string | null>(null);
+  const [duplicateTargetSeason, setDuplicateTargetSeason] = useState("");
   const career = data.declaredCareer ?? [];
   const seasons = data.declaredSeasons ?? [];
   const mediaLinks = data.mediaLinks ?? [];
@@ -191,15 +186,11 @@ export function AgentExternalPassportEditor({
 
   useEffect(() => {
     const stored = localStorage.getItem(storageKey);
-    if (!stored || stored === JSON.stringify(data)) return;
+    if (!stored) return;
     try {
-      const restored = JSON.parse(stored) as AthletePassportData;
-      if (window.confirm("Un brouillon privé non enregistré est disponible. Le restaurer ?")) {
-        queueMicrotask(() => {
-          onChange(restored);
-          setStatus("Brouillon privé restauré.");
-        });
-      }
+      const restored = parseLocalPassportDraft(stored);
+      if (JSON.stringify(restored) === JSON.stringify(data)) return;
+      queueMicrotask(() => setPendingDraft(restored));
     } catch {
       localStorage.removeItem(storageKey);
       queueMicrotask(() =>
@@ -212,7 +203,7 @@ export function AgentExternalPassportEditor({
   useEffect(() => {
     if (!dirty) return;
     const timeout = window.setTimeout(() => {
-      localStorage.setItem(storageKey, JSON.stringify(data));
+      localStorage.setItem(storageKey, serializeLocalPassportDraft(data));
       setStatus("Brouillon privé enregistré automatiquement sur cet appareil.");
     }, 500);
     return () => window.clearTimeout(timeout);
@@ -316,6 +307,76 @@ export function AgentExternalPassportEditor({
       : item));
   };
 
+  const openSeason = (seasonId: string) => {
+    setOpenSections((current) => new Set(current).add("statistics"));
+    setOpenItems((current) => new Set(current).add(seasonId));
+  };
+
+  const completeCareerSeason = (entry: AthletePassportDeclaredCareerEntry) => {
+    const existing = findMatchingDeclaredSeason(seasons, entry);
+    if (existing) {
+      openSeason(existing.id);
+      return;
+    }
+    const season = buildDeclaredSeasonFromCareer(entry, metricPresets, uid);
+    update("declaredSeasons", [...seasons, season]);
+    openSeason(season.id);
+  };
+
+  const confirmDuplication = (entry: AthletePassportDeclaredCareerEntry) => {
+    const targetSeason = duplicateTargetSeason.trim();
+    if (!targetSeason) {
+      setStatus("Choisissez la saison cible avant de dupliquer.");
+      return;
+    }
+    const identity = { ...entry, season: targetSeason };
+    if (findMatchingDeclaredSeason(seasons, identity)) {
+      setStatus("Cette saison, ce club, cette équipe et cette compétition existent déjà.");
+      return;
+    }
+    const source = findMatchingDeclaredSeason(seasons, entry)
+      ?? buildDeclaredSeasonFromCareer(entry, metricPresets, uid);
+    const duplicate = duplicateDeclaredSeason(source, targetSeason, uid);
+    update("declaredSeasons", [...seasons, duplicate]);
+    setDuplicateCareerId(null);
+    setDuplicateTargetSeason("");
+    openSeason(duplicate.id);
+  };
+
+  const focusNextMetric = (
+    event: KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const list = event.currentTarget.closest("[data-metric-list]");
+    const inputs = Array.from(
+      list?.querySelectorAll<HTMLInputElement>("[data-metric-value]") ?? [],
+    );
+    const index = inputs.indexOf(event.currentTarget);
+    inputs[index + 1]?.focus();
+  };
+
+  const updateSeasonField = (
+    seasonId: string,
+    field: "season" | "club" | "team" | "competition" | "source",
+    value: string,
+  ) => {
+    const current = seasons.find((season) => season.id === seasonId);
+    if (!current) return;
+    const candidate = { ...current, [field]: value };
+    if (
+      field !== "source"
+      && seasons.some((season) =>
+        season.id !== seasonId
+        && declaredSeasonKey(season) === declaredSeasonKey(candidate))
+    ) {
+      setStatus("Cette saison, ce club, cette équipe et cette compétition existent déjà.");
+      return;
+    }
+    update("declaredSeasons", seasons.map((season) =>
+      season.id === seasonId ? candidate : season));
+  };
+
   return (
     <div className={styles.editor}>
       <header className={styles.header}>
@@ -334,6 +395,32 @@ export function AgentExternalPassportEditor({
         <button type="button" onClick={() => setOpenSections(new Set(sections.map(({ id }) => id)))}>Tout déplier</button>
         <button type="button" onClick={() => setOpenSections(new Set())}>Tout replier</button>
       </div>
+
+      {pendingDraft ? (
+        <aside className={styles.restoreDraft}>
+          <div>
+            <strong>Brouillon privé disponible</strong>
+            <span>
+              {pendingDraft.declaredSeasons?.length ?? 0} saison(s) statistique(s),
+              dont {(pendingDraft.declaredSeasons ?? []).filter((season) =>
+                !season.season && !season.club && !season.team && !season.competition
+                && season.metrics.every((metric) => !metric.label && !metric.value)).length} vide(s).
+            </span>
+          </div>
+          <div>
+            <button type="button" onClick={() => {
+              onChange(pendingDraft);
+              setPendingDraft(null);
+              setStatus("Brouillon privé restauré.");
+            }}>Restaurer</button>
+            <button type="button" onClick={() => {
+              localStorage.removeItem(storageKey);
+              setPendingDraft(null);
+              setStatus("Brouillon local ignoré.");
+            }}>Ignorer</button>
+          </div>
+        </aside>
+      ) : null}
 
       <AccordionSection title="Identité et profil" summary={sectionSummary.profile} open={openSections.has("profile")} onToggle={() => toggleSection("profile")}>
         <div className={styles.grid}>
@@ -385,24 +472,74 @@ export function AgentExternalPassportEditor({
         <button className={styles.add} type="button" onClick={() => { const entry = newCareer(); update("declaredCareer", [...career, entry]); openNewItem(entry.id, "career"); }}><Plus aria-hidden />Ajouter une saison de carrière</button>
       </AccordionSection>
 
-      <AccordionSection title="Statistiques déclaratives" summary={sectionSummary.statistics} open={openSections.has("statistics")} onToggle={() => toggleSection("statistics")}>
-        <div className={styles.quickStart}>
-          <span>Réutiliser une saison de carrière</span>
-          {career.map((entry) => <button type="button" key={entry.id} onClick={() => { const season = newSeason(entry); update("declaredSeasons", [...seasons, season]); openNewItem(season.id, "statistics"); }}>{entry.season || entry.club || "Saison"}</button>)}
+      <AccordionSection title="Statistiques par saison" summary={sectionSummary.statistics} open={openSections.has("statistics")} onToggle={() => toggleSection("statistics")}>
+        <p className={styles.provenanceNote}>
+          Données déclarées par l’agence. Les statistiques officielles restent séparées.
+        </p>
+        <div className={styles.careerSeasonList}>
+          {career.map((entry) => {
+            const matching = findMatchingDeclaredSeason(seasons, entry);
+            const filledMetrics = matching?.metrics.filter((metric) =>
+              metric.label.trim() && metric.value.trim()).length ?? 0;
+            return (
+              <article key={entry.id}>
+                <div>
+                  <strong>{entry.season || "Saison à préciser"}</strong>
+                  <span>{[entry.club, entry.team, entry.competition].filter(Boolean).join(" · ") || "Parcours à compléter"}</span>
+                  <small>{filledMetrics} indicateur{filledMetrics === 1 ? "" : "s"} renseigné{filledMetrics === 1 ? "" : "s"}</small>
+                </div>
+                <div className={styles.seasonActions}>
+                  <button type="button" onClick={() => openNewItem(entry.id, "career")}>
+                    <Edit3 aria-hidden />Modifier
+                  </button>
+                  <button type="button" onClick={() => completeCareerSeason(entry)}>
+                    <Plus aria-hidden />Compléter
+                  </button>
+                  <button type="button" onClick={() => {
+                    setDuplicateCareerId(entry.id);
+                    setDuplicateTargetSeason(nextSeason(entry.season));
+                  }}>
+                    <Copy aria-hidden />Dupliquer
+                  </button>
+                </div>
+                {duplicateCareerId === entry.id ? (
+                  <div className={styles.duplicateTarget}>
+                    <label>
+                      <span>Saison cible</span>
+                      <input
+                        autoFocus
+                        value={duplicateTargetSeason}
+                        onChange={(event) => setDuplicateTargetSeason(event.target.value)}
+                        placeholder="2026–2027"
+                      />
+                    </label>
+                    <button type="button" onClick={() => confirmDuplication(entry)}>
+                      Confirmer la duplication
+                    </button>
+                    <button type="button" onClick={() => setDuplicateCareerId(null)}>
+                      Annuler
+                    </button>
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+          {career.length === 0 ? (
+            <p className={styles.notice}>Ajoutez d’abord une saison dans la carrière pour bénéficier du préremplissage.</p>
+          ) : null}
         </div>
         {seasons.map((season, index) => (
           <details className={styles.repeatable} open={openItems.has(season.id)} key={season.id}>
-            <summary onClick={(event) => { event.preventDefault(); toggleItem(season.id); }}><span><strong>{season.season || `Saison ${index + 1}`} · déclaratif</strong><small>{season.metrics.length} indicateur{season.metrics.length === 1 ? "" : "s"} · {season.club || "Club à compléter"}</small></span><ChevronDown aria-hidden /></summary>
+            <summary onClick={(event) => { event.preventDefault(); toggleItem(season.id); }}><span><strong>{season.season || `Saison ${index + 1}`}</strong><small>{season.metrics.length} indicateur{season.metrics.length === 1 ? "" : "s"} · {season.club || "Club à compléter"} · données déclarées</small></span><ChevronDown aria-hidden /></summary>
             <div className={styles.repeatableBody}>
-              <div className={styles.cardActions}><button type="button" onClick={() => { const copy = newSeason({ ...season, season: nextSeason(season.season) }); update("declaredSeasons", [...seasons, copy]); openNewItem(copy.id, "statistics"); }}><Copy aria-hidden />Dupliquer, valeurs vides</button><button type="button" aria-label={`Supprimer la saison statistique ${index + 1}`} onClick={() => update("declaredSeasons", seasons.filter((item) => item.id !== season.id))}><Trash2 aria-hidden /></button></div>
-              <div className={styles.grid}>{(["season", "club", "team", "competition", "source"] as const).map((field) => <label key={field}><span>{{ season: "Saison", club: "Club", team: "Équipe", competition: "Compétition", source: "Source déclarée" }[field]}</span><input value={season[field]} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, [field]: event.target.value } : item))} /></label>)}</div>
+              <div className={styles.cardActions}><button type="button" aria-label={`Supprimer la saison statistique ${index + 1}`} onClick={() => update("declaredSeasons", seasons.filter((item) => item.id !== season.id))}><Trash2 aria-hidden /></button></div>
+              <div className={styles.grid}>{(["season", "club", "team", "competition", "source"] as const).map((field) => <label key={field}><span>{{ season: "Saison", club: "Club", team: "Équipe", competition: "Compétition", source: "Provenance" }[field]}</span><input value={season[field]} onChange={(event) => updateSeasonField(season.id, field, event.target.value)} /></label>)}</div>
               {metricPresets.length ? <div className={styles.presets}><span>Indicateurs rapides</span>{metricPresets.filter((label) => !season.metrics.some((metric) => metric.label === label)).map((label) => <button type="button" key={label} onClick={() => addMetricPreset(season.id, label)}>{label}</button>)}</div> : null}
-              <div className={styles.metrics}>{season.metrics.map((metric) => <div key={metric.id}><input aria-label="Indicateur" value={metric.label} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.map((value) => value.id === metric.id ? { ...value, label: event.target.value } : value) } : item))} /><input aria-label="Valeur" value={metric.value} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.map((value) => value.id === metric.id ? { ...value, value: event.target.value } : value) } : item))} placeholder="Saisie rapide" /><button type="button" aria-label="Supprimer l’indicateur" onClick={() => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.filter((value) => value.id !== metric.id) } : item))}><Trash2 aria-hidden /></button></div>)}</div>
+              <div className={styles.metrics} data-metric-list>{season.metrics.map((metric) => <div key={metric.id}><input aria-label="Indicateur" value={metric.label} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.map((value) => value.id === metric.id ? { ...value, label: event.target.value } : value) } : item))} /><input data-metric-value aria-label={`Valeur pour ${metric.label || "l’indicateur"}`} value={metric.value} onKeyDown={focusNextMetric} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.map((value) => value.id === metric.id ? { ...value, value: event.target.value } : value) } : item))} placeholder="Valeur puis Entrée" /><button type="button" aria-label="Supprimer l’indicateur" onClick={() => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.filter((value) => value.id !== metric.id) } : item))}><Trash2 aria-hidden /></button></div>)}</div>
               <button className={styles.add} type="button" onClick={() => addMetricPreset(season.id, "") }><Plus aria-hidden />Indicateur personnalisé</button>
             </div>
           </details>
         ))}
-        <button className={styles.add} type="button" onClick={() => { const season = newSeason(); update("declaredSeasons", [...seasons, season]); openNewItem(season.id, "statistics"); }}><Plus aria-hidden />Ajouter une saison statistique</button>
       </AccordionSection>
 
       <AccordionSection title="Palmarès déclaré" summary={sectionSummary.honours} open={openSections.has("honours")} onToggle={() => toggleSection("honours")}>
