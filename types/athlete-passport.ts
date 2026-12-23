@@ -92,9 +92,15 @@ export type AthletePassportDeclaredSeason = {
 
 export type AthletePassportMediaLink = {
   id: string;
-  kind: "video" | "highlight";
+  kind: "highlight" | "full_match" | "other_video" | "video";
   label: string;
   url: string;
+  description?: string;
+  eventDate?: string | null;
+  opponent?: string;
+  competition?: string;
+  thumbnailUrl?: string | null;
+  isPrimary?: boolean;
   provenance: "agency_declared";
 };
 

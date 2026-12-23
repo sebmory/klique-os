@@ -197,6 +197,7 @@ export function AgentPassportCard(props: Props) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [previewData, setPreviewData] = useState<AthletePassportData | null>(null);
   const [draft, setDraft] = useState<AthletePassportData>(() => emptyData(props));
   const [message, setMessage] = useState<AgentFeedback | null>(null);
 
@@ -254,10 +255,13 @@ export function AgentPassportCard(props: Props) {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Enregistrement impossible.");
       setEditing(false);
+      setPreviewData(null);
       setMessage(agentFeedback("Player Passport enregistré.", "success"));
       await load();
+      return true;
     } catch (error) {
       setMessage(agentErrorFeedback(error, "Le Player Passport n’a pas pu être enregistré."));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -269,6 +273,7 @@ export function AgentPassportCard(props: Props) {
   const passport = projection.passport;
   const football = projection.footballData ?? emptyFootball;
   const insight = passportInsight(projection);
+  const viewerData = previewData ?? passport?.data ?? null;
 
   return (
     <aside className={`${styles.panel} ${styles.passportPanel}`}>
@@ -333,36 +338,51 @@ export function AgentPassportCard(props: Props) {
           data={draft}
           canManageMedia={projection.allowedPermissions.includes("media")}
           saving={saving}
+          statisticSuggestions={projection.basketballStats.flatMap((season) =>
+            season.stats.map((statistic) => statistic.label))}
           onChange={setDraft}
-          onSave={() => void save()}
+          onPreview={() => {
+            setPreviewData(draft);
+            setViewerOpen(true);
+          }}
+          onSave={save}
         />
       ) : null}
-      {passport && viewerOpen && /\bbasket(?:ball)?\b/i.test(passport.data.sport) ? (
+      {viewerData && viewerOpen && /\bbasket(?:ball)?\b/i.test(viewerData.sport) ? (
         <AthletePassportBasketballPreview
-          data={passport.data}
+          data={viewerData}
           statistics={projection.basketballStats}
           crmReference={projection.projectReference}
           allowExport={projection.canExport}
-          onClose={() => setViewerOpen(false)}
+          onClose={() => {
+            setViewerOpen(false);
+            setPreviewData(null);
+          }}
         />
       ) : null}
-      {passport && viewerOpen && /\bbadminton\b/i.test(passport.data.sport) ? (
+      {viewerData && viewerOpen && /\bbadminton\b/i.test(viewerData.sport) ? (
         <AthletePassportBadmintonPreview
-          data={passport.data}
+          data={viewerData}
           tournaments={projection.badmintonTournaments}
           badmintonData={projection.badmintonData}
           crmReference={projection.projectReference}
           allowExport={projection.canExport}
-          onClose={() => setViewerOpen(false)}
+          onClose={() => {
+            setViewerOpen(false);
+            setPreviewData(null);
+          }}
         />
       ) : null}
-      {passport && viewerOpen && isAssociationFootball(passport.data.sport) ? (
+      {viewerData && viewerOpen && isAssociationFootball(viewerData.sport) ? (
         <AthletePassportFootballPreview
-          data={passport.data}
+          data={viewerData}
           footballData={football}
           crmReference={projection.projectReference}
           allowExport={projection.canExport}
-          onClose={() => setViewerOpen(false)}
+          onClose={() => {
+            setViewerOpen(false);
+            setPreviewData(null);
+          }}
         />
       ) : null}
     </aside>

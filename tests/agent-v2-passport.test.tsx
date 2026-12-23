@@ -136,4 +136,54 @@ describe("Agent V2 external Passport", () => {
       }],
     })).toBe(true);
   });
+
+  it("keeps enriched V3 media backward compatible and exposes dynamic performance pages", () => {
+    const data = validateAthletePassportData({
+      ...legacyPassport,
+      declaredSeasons: [{
+        id: "season-1",
+        season: "2026–2027",
+        club: "KLIQUE BC",
+        team: "Première",
+        competition: "Ligue nationale",
+        metrics: [{ id: "metric-1", label: "Points / match", value: "14,2" }],
+        source: "Agence",
+        confirmedAt: null,
+      }],
+      mediaLinks: [{
+        id: "media-1",
+        kind: "full_match",
+        label: "Finale",
+        url: "https://video.example.test/finale",
+        description: "Match complet",
+        eventDate: "2026-12-20",
+        opponent: "Rivales BC",
+        competition: "Coupe",
+        thumbnailUrl: "https://assets.example.test/finale.webp",
+        isPrimary: true,
+      }],
+    });
+
+    expect(data.mediaLinks?.[0]).toMatchObject({
+      kind: "full_match",
+      opponent: "Rivales BC",
+      isPrimary: true,
+      provenance: "agency_declared",
+    });
+    expect(buildDeclaredPassportPages(data).map((page) => page.kind))
+      .toEqual(["performance", "media"]);
+  });
+
+  it("rejects multiple primary videos", () => {
+    expect(() => validateAthletePassportData({
+      ...legacyPassport,
+      mediaLinks: ["a", "b"].map((id) => ({
+        id,
+        kind: "highlight",
+        label: id,
+        url: `https://video.example.test/${id}`,
+        isPrimary: true,
+      })),
+    })).toThrowError("Une seule vidéo peut être définie comme principale.");
+  });
 });

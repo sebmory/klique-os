@@ -19,6 +19,13 @@ type DeclaredPage =
       id: string;
       kind: "career";
       career: AthletePassportDeclaredCareerEntry[];
+      seasons: [];
+      media: [];
+    }
+  | {
+      id: string;
+      kind: "performance";
+      career: [];
       seasons: AthletePassportDeclaredSeason[];
       media: [];
     }
@@ -45,20 +52,25 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
   }
   const career = data.declaredCareer ?? [];
   const seasons = data.declaredSeasons ?? [];
-  const careerPageCount = Math.max(
-    Math.ceil(career.length / 4),
-    Math.ceil(seasons.length / 2),
-  );
-  for (let index = 0; index < careerPageCount; index += 1) {
+  for (let index = 0; index < Math.ceil(career.length / 4); index += 1) {
     pages.push({
       id: `declared-career-${index}`,
       kind: "career",
       career: career.slice(index * 4, index * 4 + 4),
-      seasons: seasons.slice(index * 2, index * 2 + 2),
+      seasons: [],
       media: [],
     });
   }
-  chunks(data.mediaLinks ?? [], 6).forEach((media, index) => {
+  chunks(seasons, 2).forEach((seasonChunk, index) => {
+    pages.push({
+      id: `declared-performance-${index}`,
+      kind: "performance",
+      career: [],
+      seasons: seasonChunk,
+      media: [],
+    });
+  });
+  chunks(data.mediaLinks ?? [], 4).forEach((media, index) => {
     pages.push({
       id: `declared-media-${index}`,
       kind: "media",
@@ -104,14 +116,38 @@ export function AthletePassportDeclaredPage({
             ))}
           </ol>
         ) : null}
-        {page.seasons.length > 0 ? (
-          <div className={styles.seasons}>
-            {page.seasons.map((season) => (
+      </section>
+    );
+  }
+  if (page.kind === "performance") {
+    const comparableMetrics = page.seasons
+      .flatMap((season) => season.metrics.map((metric) => metric.label))
+      .filter((label, index, labels) => labels.indexOf(label) === index)
+      .filter((label) => page.seasons.every((season) =>
+        season.metrics.some((metric) => metric.label === label)));
+    return (
+      <section className={styles.page}>
+        <header><span>Données déclarées</span><h3>Performances</h3><p>Indicateurs fournis par l’agence, distincts des statistiques officielles.</p></header>
+        <div className={styles.seasons}>
+          {page.seasons.map((season) => (
               <article key={season.id}>
                 <div><span>{season.season}</span><strong>{[season.club, season.team].filter(Boolean).join(" · ")}</strong><small>{season.competition}</small></div>
                 <dl>{season.metrics.map((metric) => <div key={metric.id}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>
                 <p>{[season.source ? `Source : ${season.source}` : "", season.confirmedAt ? `Confirmé le ${season.confirmedAt}` : ""].filter(Boolean).join(" · ")}</p>
               </article>
+          ))}
+        </div>
+        {page.seasons.length > 1 && comparableMetrics.length > 0 ? (
+          <div className={styles.evolution}>
+            <strong>Évolution comparable</strong>
+            {comparableMetrics.slice(0, 4).map((label) => (
+              <div key={label}>
+                <span>{label}</span>
+                <ol>{page.seasons.map((season) => {
+                  const value = season.metrics.find((metric) => metric.label === label)?.value ?? "—";
+                  return <li key={season.id}><small>{season.season}</small><b>{value}</b></li>;
+                })}</ol>
+              </div>
             ))}
           </div>
         ) : null}
@@ -124,8 +160,18 @@ export function AthletePassportDeclaredPage({
       <div className={styles.media}>
         {page.media.map((media) => (
           <a href={media.url} target="_blank" rel="noreferrer" key={media.id}>
-            <Play aria-hidden />
-            <span><small>{media.kind === "highlight" ? "Highlight" : "Vidéo"}</small><strong>{media.label}</strong></span>
+            {media.thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={media.thumbnailUrl} alt="" />
+            ) : <Play aria-hidden />}
+            <span>
+              <small>{media.kind === "highlight" ? "Highlight" : media.kind === "full_match" ? "Match complet" : "Vidéo"}</small>
+              <strong>{media.label}</strong>
+              {[media.eventDate, media.opponent, media.competition].filter(Boolean).length
+                ? <i>{[media.eventDate, media.opponent, media.competition].filter(Boolean).join(" · ")}</i>
+                : null}
+              {media.description ? <em>{media.description}</em> : null}
+            </span>
             <ExternalLink aria-hidden />
           </a>
         ))}

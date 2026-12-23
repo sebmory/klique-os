@@ -13,7 +13,12 @@ import {
 } from "@/lib/athlete-passports/basketball-career-path";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 
-export type BasketballPassportExportSection = "profile" | "career" | "honours" | "gallery";
+export type BasketballPassportExportSection =
+  | "profile"
+  | "career"
+  | "performance"
+  | "honours"
+  | "gallery";
 
 export type BasketballPassportExportInput = {
   data: AthletePassportData;
@@ -131,8 +136,9 @@ const pageBottom = 1390;
 const sectionLabels: Record<BasketballPassportExportSection, string> = {
   profile: "Profil",
   career: "Carrière",
+  performance: "Performances",
   honours: "Palmarès",
-  gallery: "En images",
+  gallery: "Médias",
 };
 
 const honourKindLabels: Record<ExportHonour["kind"], string> = {
@@ -374,6 +380,7 @@ export const buildBasketballPassportExportPages = ({
   const facts = [
     ageLabel(crmReference.birthDate, exportedAt),
     heightLabel(crmReference.heightWeight),
+    data.weightKg ? `${data.weightKg} kg` : "",
     positionLabel(data.positionDiscipline),
   ].filter(Boolean).join(" · ");
   const presentationLines = wrapText(data.shortPresentation.trim(), 68);
@@ -414,6 +421,7 @@ export const buildBasketballPassportExportPages = ({
 
   const project = data.sportingProject;
   const projectDetails = [
+    { label: "Projet recherché", value: project.soughtProjects },
     { label: "Disponibilité", value: project.availability },
     { label: "Formation", value: project.education },
     { label: "Diplôme", value: project.diploma },
@@ -429,10 +437,7 @@ export const buildBasketballPassportExportPages = ({
         section: "profile",
         sourcePageIndex: 1,
         exportedAtLabel,
-        titleLines: wrapText(
-          index === 0 ? project.soughtProjects.trim() || "Projet sportif" : "Projet sportif · suite",
-          34,
-        ),
+        titleLines: wrapText(index === 0 ? "Projet sportif" : "Projet sportif · suite", 34),
         details,
       });
     }
@@ -455,8 +460,8 @@ export const buildBasketballPassportExportPages = ({
   for (const [pageIndex, page] of paginateCareer(statistics).entries()) {
     pages.push({
       kind: "career",
-      section: "career",
-      sourcePageIndex: careerPathPages.length + pageIndex,
+      section: "performance",
+      sourcePageIndex: pageIndex,
       exportedAtLabel,
       ...page,
     });

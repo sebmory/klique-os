@@ -194,22 +194,49 @@ const validateMediaLinks = (value: unknown): AthletePassportMediaLink[] => {
   if (!Array.isArray(value) || value.length > 20) {
     throw new AthletePassportValidationError("Les vidéos et highlights sont invalides.");
   }
-  return value.map((item, index) => {
+  const media = value.map((item, index) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       throw new AthletePassportValidationError(`Le média ${index + 1} est invalide.`);
     }
     const input = item as Record<string, unknown>;
-    if (input.kind !== "video" && input.kind !== "highlight") {
+    if (
+      input.kind !== "video"
+      && input.kind !== "highlight"
+      && input.kind !== "full_match"
+      && input.kind !== "other_video"
+    ) {
       throw new AthletePassportValidationError(`Le type du média ${index + 1} est invalide.`);
     }
     return {
       id: readText(input.id, `L’identifiant du média ${index + 1}`, 100, true),
-      kind: input.kind,
+      kind: input.kind as AthletePassportMediaLink["kind"],
       label: readText(input.label, `Le libellé du média ${index + 1}`, 160, true),
       url: readUrl(input.url, `L’URL du média ${index + 1}`),
+      description: readText(
+        input.description ?? "",
+        `La description du média ${index + 1}`,
+        800,
+      ),
+      eventDate: readDate(input.eventDate, `La date du média ${index + 1}`),
+      opponent: readText(input.opponent ?? "", `L’adversaire du média ${index + 1}`, 160),
+      competition: readText(
+        input.competition ?? "",
+        `La compétition du média ${index + 1}`,
+        200,
+      ),
+      thumbnailUrl: input.thumbnailUrl === null
+        || input.thumbnailUrl === undefined
+        || input.thumbnailUrl === ""
+        ? null
+        : readUrl(input.thumbnailUrl, `La miniature du média ${index + 1}`),
+      isPrimary: input.isPrimary === true,
       provenance: "agency_declared" as const,
     };
   });
+  if (media.filter((item) => item.isPrimary).length > 1) {
+    throw new AthletePassportValidationError("Une seule vidéo peut être définie comme principale.");
+  }
+  return media;
 };
 
 const honourKinds = new Set<AthletePassportHonourKind>([

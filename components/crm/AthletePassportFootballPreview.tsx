@@ -47,7 +47,7 @@ type PassportPage = {
 const sectionLabels: Record<Section, string> = {
   profile: "Profil",
   career: "Carrière",
-  explorer: "Explorateur",
+  explorer: "Performances",
   honours: "Palmarès",
   media: "Médias",
 };

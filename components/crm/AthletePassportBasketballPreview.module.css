@@ -516,6 +516,14 @@
   text-transform: uppercase;
 }
 
+.projectCopy {
+  max-width: 42rem;
+  margin: 0 0 clamp(0.9rem, 2.5cqi, 1.4rem);
+  overflow-wrap: anywhere;
+  font: 500 clamp(0.78rem, 1.8cqi, 1rem) / 1.6 Arial, sans-serif;
+  white-space: pre-line;
+}
+
 .careerPathHeading {
   display: flex;
   align-items: end;

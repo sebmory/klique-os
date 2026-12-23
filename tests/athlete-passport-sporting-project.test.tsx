@@ -220,7 +220,8 @@ describe("Athlete Passport sporting project", () => {
       />,
     );
     expect(projectPage).toContain("Profil · 2/2");
-    expect(projectPage).toContain("<h3>Basket universitaire aux États-Unis</h3>");
+    expect(projectPage).toContain("<h3>Projet sportif</h3>");
+    expect(projectPage).toContain(">Basket universitaire aux États-Unis</p>");
     expect(projectPage).toContain("Automne 2027");
     expect(projectPage).toContain("Maturité en cours");
     expect(projectPage).toContain("Maturité prévue en 2027");

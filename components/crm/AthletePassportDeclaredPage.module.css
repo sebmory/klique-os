@@ -170,6 +170,13 @@
   width: 1.1rem;
 }
 
+.media a > img {
+  width: 6rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
 .media a > span {
   display: grid;
   gap: 0.2rem;
@@ -179,6 +186,48 @@
   color: #ffd400;
   font-size: 0.65rem;
   text-transform: uppercase;
+}
+
+.media i,
+.media em {
+  color: #c7c0ae;
+  font-size: 0.68rem;
+  font-style: normal;
+}
+
+.evolution {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border-radius: 14px;
+  background: rgb(247 240 219 / 7%);
+}
+
+.evolution > div {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.evolution > div > span {
+  color: #ffd400;
+  font-size: 0.7rem;
+}
+
+.evolution ol {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evolution li {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 4rem;
+  padding: 0.45rem;
+  border-bottom: 3px solid #ffd400;
+  background: rgb(17 17 15 / 35%);
 }
 
 @media (max-width: 700px) {
