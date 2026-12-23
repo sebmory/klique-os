@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
 import type {
   AthletePassportData,
@@ -45,6 +48,29 @@ const chunks = <Item,>(items: Item[], size: number): Item[][] => {
   return result;
 };
 
+const youtubeId = (value: string): string | null => {
+  try {
+    const url = new URL(value);
+    if (url.hostname === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] ?? null;
+    if (!url.hostname.endsWith("youtube.com")) return null;
+    if (url.pathname === "/watch") return url.searchParams.get("v");
+    const [kind, id] = url.pathname.split("/").filter(Boolean);
+    return kind === "embed" || kind === "shorts" ? id ?? null : null;
+  } catch {
+    return null;
+  }
+};
+
+const swissDate = (value: string | null | undefined): string => {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : value ?? "";
+};
+
+const mediaKind = (media: AthletePassportMediaLink): string =>
+  media.kind === "highlight" ? "Highlight"
+    : media.kind === "full_match" ? "Match complet"
+      : "Vidéo";
+
 export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredPage[] => {
   const pages: DeclaredPage[] = [];
   if ((data.biography ?? "").trim() || (data.strengths ?? []).length > 0) {
@@ -70,7 +96,10 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
       media: [],
     });
   });
-  chunks(data.mediaLinks ?? [], 4).forEach((media, index) => {
+  const mediaLinks = [...(data.mediaLinks ?? [])].sort(
+    (left, right) => Number(Boolean(right.isPrimary)) - Number(Boolean(left.isPrimary)),
+  );
+  chunks(mediaLinks, 4).forEach((media, index) => {
     pages.push({
       id: `declared-media-${index}`,
       kind: "media",
@@ -89,6 +118,7 @@ export function AthletePassportDeclaredPage({
   data: AthletePassportData;
   page: DeclaredPage;
 }) {
+  const [playingMediaId, setPlayingMediaId] = useState<string | null>(null);
   if (page.kind === "profile") {
     return (
       <section className={styles.page}>
@@ -154,28 +184,72 @@ export function AthletePassportDeclaredPage({
       </section>
     );
   }
+  const primary = page.media.find((media) => media.isPrimary) ?? page.media[0];
+  const secondary = page.media.filter((media) => media.id !== primary?.id);
+  const primaryYoutubeId = primary ? youtubeId(primary.url) : null;
+  const primaryThumbnail = primary?.thumbnailUrl
+    || (primaryYoutubeId ? `https://i.ytimg.com/vi/${primaryYoutubeId}/hqdefault.jpg` : null);
   return (
     <section className={styles.page}>
       <header><span>Médias déclarés</span><h3>Vidéos & highlights</h3><p>Liens sélectionnés par l’agence.</p></header>
-      <div className={styles.media}>
-        {page.media.map((media) => (
+      {primary ? (
+        <article className={styles.primaryMedia}>
+          <div className={styles.player}>
+            {primaryYoutubeId && playingMediaId === primary.id ? (
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${primaryYoutubeId}?autoplay=1`}
+                title={primary.label || "Vidéo principale"}
+                allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            ) : primaryYoutubeId ? (
+              <button type="button" onClick={() => setPlayingMediaId(primary.id)} aria-label={`Lire ${primary.label || "la vidéo principale"}`}>
+                {primaryThumbnail ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={primaryThumbnail} alt="" />
+                ) : null}
+                <span><Play aria-hidden />Lire</span>
+              </button>
+            ) : (
+              <a href={primary.url} target="_blank" rel="noreferrer">
+                <Play aria-hidden /><span>Voir la vidéo</span>
+              </a>
+            )}
+          </div>
+          <div className={styles.primaryCopy}>
+            <small>{mediaKind(primary)} · Vidéo principale</small>
+            <strong>{primary.label}</strong>
+            {[swissDate(primary.eventDate), primary.opponent, primary.competition].filter(Boolean).length
+              ? <i>{[swissDate(primary.eventDate), primary.opponent, primary.competition].filter(Boolean).join(" · ")}</i>
+              : null}
+            {primary.description ? <em>{primary.description}</em> : null}
+            <a href={primary.url} target="_blank" rel="noreferrer">Ouvrir sur le site source <ExternalLink aria-hidden /></a>
+          </div>
+        </article>
+      ) : null}
+      {secondary.length > 0 ? <div className={styles.media}>
+        {secondary.map((media) => {
+          const id = youtubeId(media.url);
+          const thumbnail = media.thumbnailUrl || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null);
+          return (
           <a href={media.url} target="_blank" rel="noreferrer" key={media.id}>
-            {media.thumbnailUrl ? (
+            {thumbnail ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={media.thumbnailUrl} alt="" />
+              <img src={thumbnail} alt="" />
             ) : <Play aria-hidden />}
             <span>
-              <small>{media.kind === "highlight" ? "Highlight" : media.kind === "full_match" ? "Match complet" : "Vidéo"}</small>
+              <small>{mediaKind(media)}</small>
               <strong>{media.label}</strong>
-              {[media.eventDate, media.opponent, media.competition].filter(Boolean).length
-                ? <i>{[media.eventDate, media.opponent, media.competition].filter(Boolean).join(" · ")}</i>
+              {[swissDate(media.eventDate), media.opponent, media.competition].filter(Boolean).length
+                ? <i>{[swissDate(media.eventDate), media.opponent, media.competition].filter(Boolean).join(" · ")}</i>
                 : null}
               {media.description ? <em>{media.description}</em> : null}
             </span>
             <ExternalLink aria-hidden />
           </a>
-        ))}
-      </div>
+          );
+        })}
+      </div> : null}
     </section>
   );
 }

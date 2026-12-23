@@ -151,6 +151,7 @@
 
 .media {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.65rem;
 }
 
@@ -164,6 +165,7 @@
   border-radius: 12px;
   color: inherit;
   text-decoration: none;
+  min-width: 0;
 }
 
 .media a > svg {
@@ -180,6 +182,8 @@
 .media a > span {
   display: grid;
   gap: 0.2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .media small {
@@ -193,6 +197,100 @@
   color: #c7c0ae;
   font-size: 0.68rem;
   font-style: normal;
+}
+
+.primaryMedia {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.player {
+  display: grid;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid rgb(255 212 0 / 35%);
+  border-radius: 14px;
+  background: #050504;
+}
+
+.player iframe,
+.player button,
+.player > a,
+.player img {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.player button,
+.player > a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #11110f;
+  background: #24231f;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.player img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+
+.player button span,
+.player > a span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 999px;
+  background: #ffd400;
+  font-weight: 900;
+}
+
+.player button svg,
+.player > a svg {
+  width: 1rem;
+}
+
+.primaryCopy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.primaryCopy small {
+  color: #ffd400;
+  font-size: 0.65rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.primaryCopy i,
+.primaryCopy em {
+  color: #c7c0ae;
+  font-size: 0.72rem;
+  font-style: normal;
+}
+
+.primaryCopy a {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.3rem;
+  color: #f7f0db;
+  font-size: 0.72rem;
+}
+
+.primaryCopy a svg {
+  width: 0.8rem;
 }
 
 .evolution {
@@ -232,7 +330,8 @@
 
 @media (max-width: 700px) {
   .seasons,
-  .seasons dl {
+  .seasons dl,
+  .media {
     grid-template-columns: 1fr;
   }
 }

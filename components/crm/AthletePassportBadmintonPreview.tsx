@@ -7,6 +7,7 @@ import {
   AthletePassportDeclaredPage,
   buildDeclaredPassportPages,
 } from "@/components/crm/AthletePassportDeclaredPage";
+import { AthletePassportPhotoGallery } from "@/components/crm/AthletePassportPhotoGallery";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 import {
   badmintonPassportProjectItems,
@@ -565,20 +566,22 @@ function HonoursPage({
 
 function GalleryPage({
   page,
+  athleteName,
 }: {
   page: Extract<BadmintonPassportPage, { kind: "gallery" }>;
+  athleteName: string;
 }) {
   return (
     <section className={styles.contentPage}>
       <PageHeading eyebrow="Images" title="Galerie" continuation={page.continuation > 0} />
-      <div className={styles.galleryGrid}>
-        {page.gallery.map((item, index) => (
-          <figure key={`${item.url}-${index}`}>
-            <img src={item.url} alt={item.caption || `Visuel ${index + 1}`} />
-            {item.caption.trim() && <figcaption>{item.caption}</figcaption>}
-          </figure>
-        ))}
-      </div>
+      <AthletePassportPhotoGallery
+        athleteName={athleteName}
+        photos={page.gallery.map((item, index) => ({
+          id: `${item.url}-${index}`,
+          url: item.url,
+          caption: item.caption,
+        }))}
+      />
     </section>
   );
 }
@@ -648,7 +651,7 @@ function SheetContent({
   if (page.kind === "honours") return <HonoursPage page={page} />;
   if (page.kind === "documented-honours") return <DocumentedHonoursPage page={page} />;
   if (page.kind === "explorer") return <ExplorerPage input={input} />;
-  if (page.kind === "gallery") return <GalleryPage page={page} />;
+  if (page.kind === "gallery") return <GalleryPage page={page} athleteName={input.data.athleteName} />;
   if (page.kind === "declared") {
     const declaredPage = buildDeclaredPassportPages(input.data)
       .find((candidate) => candidate.id === page.id);

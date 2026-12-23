@@ -244,21 +244,36 @@
 
 .gallery {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 0.75rem;
 }
 
 .gallery figure {
+  min-width: 0;
   overflow: hidden;
   margin: 0;
   border: 1px solid rgb(17 17 15 / 12%);
   border-radius: 12px;
   background: #fff;
+  cursor: grab;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.gallery figure:active {
+  cursor: grabbing;
+}
+
+.gallery .dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
 }
 
 .gallery img {
+  display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
 }
 
@@ -266,6 +281,19 @@
   display: grid;
   gap: 0.4rem;
   padding: 0.6rem;
+}
+
+.gallery figcaption input,
+.repeatableBody input,
+.repeatableBody select,
+.repeatableBody textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.repeatableBody,
+.repeatableBody label {
+  min-width: 0;
 }
 
 .gallery figcaption button {

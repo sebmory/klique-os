@@ -11,6 +11,7 @@ import type {
   AthletePassportSelectionParticipation,
   AthletePassportSportingProject,
 } from "@/types/athlete-passport";
+import { stableMediaIdentifier } from "@/lib/athlete-passports/media-identifiers";
 
 export class AthletePassportValidationError extends Error {}
 
@@ -411,13 +412,11 @@ export const validateAthletePassportGallery = (
     }
     const input = item as Record<string, unknown>;
     const url = readUrl(input.url, `L’URL de la photo ${index + 1}`);
+    const legacyVisualId = input.visualId === undefined
+      ? ""
+      : readText(input.visualId, `L’identifiant de la photo ${index + 1}`, 2_048);
     return {
-      visualId: readText(
-        input.visualId,
-        `L’identifiant de la photo ${index + 1}`,
-        150,
-        true,
-      ),
+      visualId: stableMediaIdentifier(legacyVisualId, url),
       url,
       caption: readText(input.caption, `La légende de la photo ${index + 1}`, 300),
       credit: readText(input.credit, `Le crédit de la photo ${index + 1}`, 200),

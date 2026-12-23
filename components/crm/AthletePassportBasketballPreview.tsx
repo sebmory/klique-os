@@ -5,6 +5,7 @@ import {
   AthletePassportDeclaredPage,
   buildDeclaredPassportPages,
 } from "@/components/crm/AthletePassportDeclaredPage";
+import { AthletePassportPhotoGallery } from "@/components/crm/AthletePassportPhotoGallery";
 import styles from "@/components/crm/AthletePassportBasketballPreview.module.css";
 import {
   buildBasketballCareerPath,
@@ -1884,20 +1885,10 @@ function GalleryPage({
     <div className={styles.galleryPage}>
       <p className={styles.pageEyebrow}>Sélection privée</p>
       <h3>En images</h3>
-      <div className={styles.galleryPhotos} data-count={images.length}>
-        {images.map((image, index) => (
-          <figure key={image.visualId} className={index === 0 ? styles.galleryLead : undefined}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image.url} alt={image.caption || `${data.athleteName} en images`} />
-            {image.caption || image.credit ? (
-              <figcaption>
-                {image.caption ? <span>{image.caption}</span> : null}
-                {image.credit ? <small>Crédit · {image.credit}</small> : null}
-              </figcaption>
-            ) : null}
-          </figure>
-        ))}
-      </div>
+      <AthletePassportPhotoGallery
+        athleteName={data.athleteName}
+        photos={images.map((image) => ({ id: image.visualId, ...image }))}
+      />
     </div>
   );
 }

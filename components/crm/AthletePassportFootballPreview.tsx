@@ -12,6 +12,7 @@ import {
   AthletePassportDeclaredPage,
   buildDeclaredPassportPages,
 } from "@/components/crm/AthletePassportDeclaredPage";
+import { AthletePassportPhotoGallery } from "@/components/crm/AthletePassportPhotoGallery";
 import styles from "@/components/crm/AthletePassportFootballPreview.module.css";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 import {
@@ -452,22 +453,15 @@ function MediaPage({
       <div className={styles.sectionHeader}>
         <p className={styles.eyebrow}>Médias</p><h1>Galerie & highlights</h1>
       </div>
-      {data.gallery.map((image) => (
-        <figure key={image.visualId} style={{ margin: 0 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image.url} alt={image.caption} className={styles.portrait} />
-          {image.caption ? <figcaption className={styles.sourceNote}>{image.caption}{image.credit ? ` · ${image.credit}` : ""}</figcaption> : null}
-        </figure>
-      ))}
+      {data.gallery.length > 0 ? (
+        <AthletePassportPhotoGallery
+          athleteName={data.athleteName}
+          photos={data.gallery.map((image) => ({ id: image.visualId, ...image }))}
+        />
+      ) : null}
       {football.highlights.map((highlight) => (
         <a key={highlight.id} href={highlight.url} target="_blank" rel="noreferrer" className={styles.panel}>
           <strong>Highlight</strong><span>{highlight.label}</span>
-        </a>
-      ))}
-      {(data.mediaLinks ?? []).map((media) => (
-        <a key={media.id} href={media.url} target="_blank" rel="noreferrer" className={styles.panel}>
-          <strong>{media.kind === "highlight" ? "Highlight déclaré" : "Vidéo déclarée"}</strong>
-          <span>{media.label}</span>
         </a>
       ))}
     </div>

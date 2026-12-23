@@ -6,6 +6,7 @@ import {
   AthleteVisualValidationError,
   uploadValidatedVisual,
 } from "@/lib/athlete-visuals/service";
+import { stableMediaIdentifier } from "@/lib/athlete-passports/media-identifiers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -41,7 +42,13 @@ export async function POST(
       ].join("/"),
     });
     return NextResponse.json(
-      { ok: true, visual },
+      {
+        ok: true,
+        visual: {
+          ...visual,
+          visualId: stableMediaIdentifier(visual.pathname, visual.url),
+        },
+      },
       { status: 201, headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {

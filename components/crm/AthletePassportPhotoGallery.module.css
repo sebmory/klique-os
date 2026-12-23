@@ -1,0 +1,116 @@
+.gallery {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.6cqi, 0.8rem);
+}
+
+.gallery[data-count="1"] {
+  grid-template-columns: 1fr;
+}
+
+.gallery figure {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #d3ccbc;
+}
+
+.gallery figure > button {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  aspect-ratio: 4 / 5;
+  background: #171713;
+  cursor: zoom-in;
+}
+
+.gallery figure > button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gallery figure > button svg {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  width: 1.15rem;
+  padding: 0.25rem;
+  border-radius: 50%;
+  box-sizing: content-box;
+  color: #11110f;
+  background: #ffd400;
+}
+
+.gallery figcaption {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  color: #171713;
+  background: #f7f0db;
+}
+
+.gallery figcaption span {
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
+.gallery figcaption small {
+  color: #686255;
+  font-size: 0.62rem;
+}
+
+.lightbox {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: rgb(0 0 0 / 94%);
+}
+
+.lightbox > button {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 50%;
+  color: #fff;
+  background: #111;
+}
+
+.lightbox > img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 6rem);
+  object-fit: contain;
+}
+
+.lightbox > p {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  margin: 0;
+  color: #f7f0db;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .gallery {
+    grid-template-columns: 1fr;
+  }
+}

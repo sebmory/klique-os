@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { DragEvent, KeyboardEvent, ReactNode } from "react";
 import Image from "next/image";
 import {
   ChevronDown,
@@ -22,6 +22,7 @@ import {
   parseLocalPassportDraft,
   serializeLocalPassportDraft,
 } from "@/lib/athlete-passports/declared-seasons";
+import { stableMediaIdentifier } from "@/lib/athlete-passports/media-identifiers";
 import type {
   AthletePassportData,
   AthletePassportDeclaredCareerEntry,
@@ -174,6 +175,7 @@ export function AgentExternalPassportEditor({
   const [pendingDraft, setPendingDraft] = useState<AthletePassportData | null>(null);
   const [duplicateCareerId, setDuplicateCareerId] = useState<string | null>(null);
   const [duplicateTargetSeason, setDuplicateTargetSeason] = useState("");
+  const [draggedGalleryIndex, setDraggedGalleryIndex] = useState<number | null>(null);
   const career = data.declaredCareer ?? [];
   const seasons = data.declaredSeasons ?? [];
   const mediaLinks = data.mediaLinks ?? [];
@@ -253,7 +255,7 @@ export function AgentExternalPassportEditor({
       );
       const payload = await response.json() as {
         message?: string;
-        visual?: { url?: string; pathname?: string };
+        visual?: { url?: string; pathname?: string; visualId?: string };
       };
       if (!response.ok || !payload.visual?.url) {
         throw new Error(payload.message || "Import impossible.");
@@ -262,7 +264,8 @@ export function AgentExternalPassportEditor({
         update("portraitUrl", payload.visual.url);
       } else {
         update("gallery", [...data.gallery, {
-          visualId: payload.visual.pathname || uid(),
+          visualId: payload.visual.visualId
+            || stableMediaIdentifier(payload.visual.pathname || "", payload.visual.url),
           url: payload.visual.url,
           caption: "",
           credit: "",
@@ -288,6 +291,19 @@ export function AgentExternalPassportEditor({
     const gallery = [...data.gallery];
     [gallery[index], gallery[target]] = [gallery[target], gallery[index]];
     update("gallery", gallery);
+  };
+
+  const dropGallery = (event: DragEvent<HTMLElement>, targetIndex: number) => {
+    event.preventDefault();
+    if (draggedGalleryIndex === null || draggedGalleryIndex === targetIndex) {
+      setDraggedGalleryIndex(null);
+      return;
+    }
+    const gallery = [...data.gallery];
+    const [dragged] = gallery.splice(draggedGalleryIndex, 1);
+    gallery.splice(targetIndex, 0, dragged);
+    update("gallery", gallery);
+    setDraggedGalleryIndex(null);
   };
 
   const sectionSummary: Record<SectionId, string> = {
@@ -562,7 +578,15 @@ export function AgentExternalPassportEditor({
 
       <AccordionSection title="Photos, vidéos et highlights" summary={sectionSummary.media} open={openSections.has("media")} onToggle={() => toggleSection("media")}>
         {canManageMedia ? <>
-          <div className={styles.gallery}>{data.gallery.map((image, index) => <figure key={image.visualId}><Image unoptimized width={640} height={480} src={image.url} alt="" /><figcaption><input aria-label={`Légende de la photo ${index + 1}`} value={image.caption} onChange={(event) => update("gallery", data.gallery.map((item) => item.visualId === image.visualId ? { ...item, caption: event.target.value } : item))} placeholder="Légende" /><input aria-label={`Crédit de la photo ${index + 1}`} value={image.credit} onChange={(event) => update("gallery", data.gallery.map((item) => item.visualId === image.visualId ? { ...item, credit: event.target.value } : item))} placeholder="Crédit" /><div><button type="button" disabled={index === 0} onClick={() => moveGallery(index, -1)} aria-label="Déplacer avant"><ChevronUp aria-hidden /></button><button type="button" disabled={index === data.gallery.length - 1} onClick={() => moveGallery(index, 1)} aria-label="Déplacer après"><ChevronDown aria-hidden /></button><button type="button" onClick={() => update("gallery", data.gallery.filter((item) => item.visualId !== image.visualId))}><Trash2 aria-hidden />Retirer</button></div></figcaption></figure>)}</div>
+          <div className={styles.gallery}>{data.gallery.map((image, index) => <figure
+            key={image.visualId}
+            draggable
+            className={draggedGalleryIndex === index ? styles.dragging : undefined}
+            onDragStart={() => setDraggedGalleryIndex(index)}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => dropGallery(event, index)}
+            onDragEnd={() => setDraggedGalleryIndex(null)}
+          ><Image unoptimized width={640} height={800} src={image.url} alt="" /><figcaption><input aria-label={`Légende de la photo ${index + 1}`} value={image.caption} onChange={(event) => update("gallery", data.gallery.map((item) => item.visualId === image.visualId ? { ...item, caption: event.target.value } : item))} placeholder="Légende" /><input aria-label={`Crédit de la photo ${index + 1}`} value={image.credit} onChange={(event) => update("gallery", data.gallery.map((item) => item.visualId === image.visualId ? { ...item, credit: event.target.value } : item))} placeholder="Crédit" /><div><button type="button" disabled={index === 0} onClick={() => moveGallery(index, -1)} aria-label="Déplacer avant"><ChevronUp aria-hidden /></button><button type="button" disabled={index === data.gallery.length - 1} onClick={() => moveGallery(index, 1)} aria-label="Déplacer après"><ChevronDown aria-hidden /></button><button type="button" onClick={() => update("gallery", data.gallery.filter((item) => item.visualId !== image.visualId))}><Trash2 aria-hidden />Retirer</button></div></figcaption></figure>)}</div>
           {data.gallery.length < 6 ? <label className={styles.upload}><ImagePlus aria-hidden /><span>{uploading === "gallery" ? "Import…" : "Ajouter une photo"}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "gallery"); event.target.value = ""; }} /></label> : null}
           {mediaLinks.map((media, index) => {
             const thumbnail = media.thumbnailUrl || youtubeThumbnail(media.url);
