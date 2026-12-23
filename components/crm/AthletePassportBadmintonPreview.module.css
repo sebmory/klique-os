@@ -661,6 +661,7 @@
 .metricTabs button[data-active="true"] {
   border-color: var(--passport-yellow);
   background: var(--passport-yellow);
+  color: var(--passport-ink);
 }
 
 .performanceGrid {

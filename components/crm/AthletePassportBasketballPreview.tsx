@@ -1996,7 +1996,9 @@ export function AthletePassportBasketballPreview({
         })}
       />
     )),
-    ...declaredPages.filter((page) => page.kind === "performance").map((page) => (
+    ...declaredPages.filter((page) => (
+      page.kind === "performance" || page.kind === "evolution"
+    )).map((page) => (
       <AthletePassportDeclaredPage key={page.id} data={data} page={page} />
     )),
   ];

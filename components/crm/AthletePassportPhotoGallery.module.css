@@ -2,12 +2,12 @@
   display: grid;
   width: 100%;
   min-width: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: clamp(0.5rem, 1.6cqi, 0.8rem);
 }
 
 .gallery[data-count="1"] {
-  grid-template-columns: 1fr;
+  display: block;
 }
 
 .gallery figure {
@@ -16,7 +16,17 @@
   margin: 0;
   overflow: hidden;
   border-radius: 12px;
-  background: #d3ccbc;
+  grid-column: span 6;
+  align-self: start;
+  background: #171713;
+}
+
+.gallery[data-mixed="true"] figure[data-orientation="landscape"] {
+  grid-column: span 7;
+}
+
+.gallery[data-mixed="true"] figure[data-orientation="portrait"] {
+  grid-column: span 5;
 }
 
 .gallery figure > button {
@@ -28,15 +38,38 @@
   place-items: center;
   padding: 0;
   border: 0;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1;
   background: #171713;
   cursor: zoom-in;
 }
 
+.gallery figure[data-orientation="portrait"] > button {
+  aspect-ratio: 4 / 5;
+}
+
+.gallery figure[data-orientation="landscape"] > button {
+  aspect-ratio: 16 / 10;
+}
+
 .gallery figure > button img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+
+.gallery figure > button .backdrop {
+  z-index: 0;
+  transform: scale(1.08);
+  opacity: 0.36;
+  filter: blur(18px) saturate(0.85);
+  object-fit: cover;
+}
+
+.gallery figure > button .photo {
+  z-index: 1;
   object-fit: contain;
 }
 
@@ -50,12 +83,13 @@
   box-sizing: content-box;
   color: #11110f;
   background: #ffd400;
+  z-index: 2;
 }
 
 .gallery figcaption {
   display: grid;
-  gap: 0.15rem;
-  padding: 0.5rem 0.65rem;
+  gap: 0.08rem;
+  padding: 0.38rem 0.55rem 0.44rem;
   color: #171713;
   background: #f7f0db;
 }
@@ -109,8 +143,14 @@
   text-align: center;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 320px) {
   .gallery {
+    display: grid;
     grid-template-columns: 1fr;
+  }
+
+  .gallery figure,
+  .gallery[data-mixed="true"] figure[data-orientation] {
+    grid-column: 1;
   }
 }

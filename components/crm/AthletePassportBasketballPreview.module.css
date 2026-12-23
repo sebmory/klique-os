@@ -149,6 +149,11 @@
   touch-action: pan-y;
 }
 
+.sheetBody > * {
+  box-sizing: border-box;
+  min-height: 100%;
+}
+
 .sheetFooter {
   position: relative;
   z-index: 1;

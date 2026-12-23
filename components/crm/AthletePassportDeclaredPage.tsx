@@ -2,6 +2,14 @@
 
 import { useState } from "react";
 import { ExternalLink, Play } from "lucide-react";
+import { AthletePassportPerformanceEvolution } from "@/components/crm/AthletePassportPerformanceEvolution";
+import {
+  buildDeclaredMetricCatalog,
+  buildDeclaredPerformanceSeries,
+  findDeclaredMetric,
+  sortDeclaredSeasons,
+  type DeclaredMetricDefinition,
+} from "@/lib/athlete-passports/declared-performance";
 import type {
   AthletePassportData,
   AthletePassportDeclaredCareerEntry,
@@ -28,6 +36,14 @@ type DeclaredPage =
   | {
       id: string;
       kind: "performance";
+      career: [];
+      seasons: AthletePassportDeclaredSeason[];
+      media: [];
+      metricOrder: DeclaredMetricDefinition[];
+    }
+  | {
+      id: string;
+      kind: "evolution";
       career: [];
       seasons: AthletePassportDeclaredSeason[];
       media: [];
@@ -77,7 +93,8 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
     pages.push({ id: "declared-profile", kind: "profile", career: [], seasons: [], media: [] });
   }
   const career = data.declaredCareer ?? [];
-  const seasons = data.declaredSeasons ?? [];
+  const chronologicalSeasons = sortDeclaredSeasons(data.declaredSeasons ?? []);
+  const seasons = [...chronologicalSeasons].reverse();
   for (let index = 0; index < Math.ceil(career.length / 4); index += 1) {
     pages.push({
       id: `declared-career-${index}`,
@@ -87,6 +104,7 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
       media: [],
     });
   }
+  const metricOrder = buildDeclaredMetricCatalog(chronologicalSeasons);
   chunks(seasons, 2).forEach((seasonChunk, index) => {
     pages.push({
       id: `declared-performance-${index}`,
@@ -94,8 +112,18 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
       career: [],
       seasons: seasonChunk,
       media: [],
+      metricOrder,
     });
   });
+  if (buildDeclaredPerformanceSeries(chronologicalSeasons).length > 0) {
+    pages.push({
+      id: "declared-evolution",
+      kind: "evolution",
+      career: [],
+      seasons: chronologicalSeasons,
+      media: [],
+    });
+  }
   const mediaLinks = [...(data.mediaLinks ?? [])].sort(
     (left, right) => Number(Boolean(right.isPrimary)) - Number(Boolean(left.isPrimary)),
   );
@@ -150,11 +178,6 @@ export function AthletePassportDeclaredPage({
     );
   }
   if (page.kind === "performance") {
-    const comparableMetrics = page.seasons
-      .flatMap((season) => season.metrics.map((metric) => metric.label))
-      .filter((label, index, labels) => labels.indexOf(label) === index)
-      .filter((label) => page.seasons.every((season) =>
-        season.metrics.some((metric) => metric.label === label)));
     return (
       <section className={styles.page}>
         <header><span>Données déclarées</span><h3>Performances</h3><p>Indicateurs fournis par l’agence, distincts des statistiques officielles.</p></header>
@@ -162,25 +185,31 @@ export function AthletePassportDeclaredPage({
           {page.seasons.map((season) => (
               <article key={season.id}>
                 <div><span>{season.season}</span><strong>{[season.club, season.team].filter(Boolean).join(" · ")}</strong><small>{season.competition}</small></div>
-                <dl>{season.metrics.map((metric) => <div key={metric.id}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>)}</dl>
+                <dl>{page.metricOrder.map((metric) => {
+                  const source = findDeclaredMetric(season.metrics, metric.key);
+                  return (
+                    <div key={metric.key} data-missing={!source?.value.trim()}>
+                      <dt>{metric.label}<small>{metric.measureLabel}</small></dt>
+                      <dd>{source?.value.trim() || "—"}</dd>
+                    </div>
+                  );
+                })}</dl>
                 <p>{[season.source ? `Source : ${season.source}` : "", season.confirmedAt ? `Confirmé le ${season.confirmedAt}` : ""].filter(Boolean).join(" · ")}</p>
               </article>
           ))}
         </div>
-        {page.seasons.length > 1 && comparableMetrics.length > 0 ? (
-          <div className={styles.evolution}>
-            <strong>Évolution comparable</strong>
-            {comparableMetrics.slice(0, 4).map((label) => (
-              <div key={label}>
-                <span>{label}</span>
-                <ol>{page.seasons.map((season) => {
-                  const value = season.metrics.find((metric) => metric.label === label)?.value ?? "—";
-                  return <li key={season.id}><small>{season.season}</small><b>{value}</b></li>;
-                })}</ol>
-              </div>
-            ))}
-          </div>
-        ) : null}
+      </section>
+    );
+  }
+  if (page.kind === "evolution") {
+    return (
+      <section className={styles.page}>
+        <header>
+          <span>Données déclarées</span>
+          <h3>Évolution</h3>
+          <p>Évolution saison après saison, pour une même compétition.</p>
+        </header>
+        <AthletePassportPerformanceEvolution seasons={page.seasons} />
       </section>
     );
   }

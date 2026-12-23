@@ -170,4 +170,31 @@ describe("Agent Passport V3.2 media", () => {
     expect(container.querySelector("iframe")?.getAttribute("src"))
       .toContain("youtube-nocookie.com/embed/abcdefghijk");
   });
+
+  it("adapts a mixed gallery to portrait and landscape source proportions", async () => {
+    const data = passport();
+    await act(async () => root.render(
+      <AthletePassportPhotoGallery
+        athleteName={data.athleteName}
+        photos={data.gallery.map((photo) => ({ id: photo.visualId, ...photo }))}
+      />,
+    ));
+    const images = container.querySelectorAll<HTMLImageElement>("figure button img:not([aria-hidden])");
+    Object.defineProperties(images[0], {
+      naturalWidth: { value: 800 },
+      naturalHeight: { value: 1200 },
+    });
+    Object.defineProperties(images[1], {
+      naturalWidth: { value: 1600 },
+      naturalHeight: { value: 900 },
+    });
+    await act(async () => {
+      images[0].dispatchEvent(new Event("load", { bubbles: true }));
+      images[1].dispatchEvent(new Event("load", { bubbles: true }));
+    });
+
+    expect(container.querySelector('figure[data-orientation="portrait"]')).not.toBeNull();
+    expect(container.querySelector('figure[data-orientation="landscape"]')).not.toBeNull();
+    expect(container.querySelector('[data-mixed="true"]')).not.toBeNull();
+  });
 });
