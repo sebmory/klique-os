@@ -2,6 +2,7 @@ import type {
   AthletePassportData,
   AthletePassportFootballData,
 } from "@/types/athlete-passport";
+import { declaredSeasonMetricRows } from "@/lib/athlete-passports/declared-performance";
 
 export type FootballExportPage = {
   id: string;
@@ -116,7 +117,8 @@ export const buildFootballExportPages = (
             period.summary,
           ].filter(Boolean).join(" · "),
         })),
-        ...seasons.flatMap((season) => season.metrics.map((metric) => ({
+        ...seasons.flatMap((season) => declaredSeasonMetricRows(season, data.sport)
+          .map((metric) => ({
           label: `${season.season} · ${metric.label}`,
           value: metric.value,
         }))),

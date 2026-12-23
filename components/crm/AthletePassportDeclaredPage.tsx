@@ -104,7 +104,7 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
       media: [],
     });
   }
-  const metricOrder = buildDeclaredMetricCatalog(chronologicalSeasons);
+  const metricOrder = buildDeclaredMetricCatalog(chronologicalSeasons, data.sport);
   chunks(seasons, 2).forEach((seasonChunk, index) => {
     pages.push({
       id: `declared-performance-${index}`,
@@ -115,7 +115,7 @@ export const buildDeclaredPassportPages = (data: AthletePassportData): DeclaredP
       metricOrder,
     });
   });
-  if (buildDeclaredPerformanceSeries(chronologicalSeasons).length > 0) {
+  if (buildDeclaredPerformanceSeries(chronologicalSeasons, data.sport).length > 0) {
     pages.push({
       id: "declared-evolution",
       kind: "evolution",
@@ -186,7 +186,7 @@ export function AthletePassportDeclaredPage({
               <article key={season.id}>
                 <div><span>{season.season}</span><strong>{[season.club, season.team].filter(Boolean).join(" · ")}</strong><small>{season.competition}</small></div>
                 <dl>{page.metricOrder.map((metric) => {
-                  const source = findDeclaredMetric(season.metrics, metric.key);
+                  const source = findDeclaredMetric(season.metrics, metric.key, data.sport);
                   return (
                     <div key={metric.key} data-missing={!source?.value.trim()}>
                       <dt>{metric.label}<small>{metric.measureLabel}</small></dt>
@@ -209,7 +209,7 @@ export function AthletePassportDeclaredPage({
           <h3>Évolution</h3>
           <p>Évolution saison après saison, pour une même compétition.</p>
         </header>
-        <AthletePassportPerformanceEvolution seasons={page.seasons} />
+        <AthletePassportPerformanceEvolution seasons={page.seasons} sport={data.sport} />
       </section>
     );
   }

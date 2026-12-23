@@ -8,6 +8,7 @@ import type {
   AthletePassportCrmProjectReference,
   AthletePassportData,
 } from "@/types/athlete-passport";
+import { declaredSeasonMetricRows } from "@/lib/athlete-passports/declared-performance";
 import { nationalityFlagSvg } from "@/lib/athlete-passports/nationalities";
 import {
   badmintonPerformanceMatches,
@@ -165,7 +166,8 @@ export const buildBadmintonPassportPages = (
           value: [entry.club, entry.team, entry.competition, entry.role, entry.summary]
             .filter(Boolean).join(" · "),
         })),
-        ...seasons.flatMap((season) => season.metrics.map((metric) => ({
+        ...seasons.flatMap((season) => declaredSeasonMetricRows(season, input.data.sport)
+          .map((metric) => ({
           label: `${season.season} · ${metric.label}`,
           value: metric.value,
         }))),

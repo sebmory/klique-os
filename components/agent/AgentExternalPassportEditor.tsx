@@ -15,6 +15,9 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  normalizeDeclaredSeasonMetric,
+} from "@/lib/athlete-passports/declared-performance";
+import {
   buildDeclaredSeasonFromCareer,
   declaredSeasonKey,
   duplicateDeclaredSeason,
@@ -56,9 +59,10 @@ const sections: Array<{ id: SectionId; title: string }> = [
 ];
 
 const basketballMetrics = [
-  "Matchs", "Minutes", "Points", "Rebonds", "Passes décisives",
-  "Interceptions", "Contres", "Pertes de balle", "Réussite à 2 pts",
-  "Réussite à 3 pts", "Réussite aux tirs", "Réussite aux lancers francs",
+  "Matchs joués", "Minutes / match", "Points / match", "Rebonds / match",
+  "Passes décisives / match", "Interceptions / match", "Contres / match",
+  "Pertes de balle / match", "Réussite à 2 pts (%)", "Réussite à 3 pts (%)",
+  "Réussite aux tirs (%)", "Réussite aux lancers francs (%)",
 ];
 
 const uid = (): string => crypto.randomUUID();
@@ -319,7 +323,12 @@ export function AgentExternalPassportEditor({
   const addMetricPreset = (seasonId: string, label: string) => {
     const metric: AthletePassportDeclaredMetric = { id: uid(), label, value: "" };
     update("declaredSeasons", seasons.map((item) => item.id === seasonId
-      ? { ...item, metrics: [...item.metrics, metric] }
+      ? item.metrics.some((existing) => (
+        normalizeDeclaredSeasonMetric(existing, item.metrics, data.sport).key
+        === normalizeDeclaredSeasonMetric(metric, [...item.metrics, metric], data.sport).key
+      ))
+        ? item
+        : { ...item, metrics: [...item.metrics, metric] }
       : item));
   };
 
@@ -495,8 +504,15 @@ export function AgentExternalPassportEditor({
         <div className={styles.careerSeasonList}>
           {career.map((entry) => {
             const matching = findMatchingDeclaredSeason(seasons, entry);
-            const filledMetrics = matching?.metrics.filter((metric) =>
-              metric.label.trim() && metric.value.trim()).length ?? 0;
+            const filledMetrics = matching
+              ? new Set(matching.metrics
+                .filter((metric) => metric.label.trim() && metric.value.trim())
+                .map((metric) => normalizeDeclaredSeasonMetric(
+                  metric,
+                  matching.metrics,
+                  data.sport,
+                ).key)).size
+              : 0;
             return (
               <article key={entry.id}>
                 <div>
@@ -550,7 +566,13 @@ export function AgentExternalPassportEditor({
             <div className={styles.repeatableBody}>
               <div className={styles.cardActions}><button type="button" aria-label={`Supprimer la saison statistique ${index + 1}`} onClick={() => update("declaredSeasons", seasons.filter((item) => item.id !== season.id))}><Trash2 aria-hidden /></button></div>
               <div className={styles.grid}>{(["season", "club", "team", "competition", "source"] as const).map((field) => <label key={field}><span>{{ season: "Saison", club: "Club", team: "Équipe", competition: "Compétition", source: "Provenance" }[field]}</span><input value={season[field]} onChange={(event) => updateSeasonField(season.id, field, event.target.value)} /></label>)}</div>
-              {metricPresets.length ? <div className={styles.presets}><span>Indicateurs rapides</span>{metricPresets.filter((label) => !season.metrics.some((metric) => metric.label === label)).map((label) => <button type="button" key={label} onClick={() => addMetricPreset(season.id, label)}>{label}</button>)}</div> : null}
+              {metricPresets.length ? <div className={styles.presets}><span>Indicateurs rapides</span>{metricPresets.filter((label) => {
+                const candidate: AthletePassportDeclaredMetric = { id: "", label, value: "" };
+                return !season.metrics.some((metric) => (
+                  normalizeDeclaredSeasonMetric(metric, season.metrics, data.sport).key
+                  === normalizeDeclaredSeasonMetric(candidate, [...season.metrics, candidate], data.sport).key
+                ));
+              }).map((label) => <button type="button" key={label} onClick={() => addMetricPreset(season.id, label)}>{label}</button>)}</div> : null}
               <div className={styles.metrics} data-metric-list>{season.metrics.map((metric) => <div key={metric.id}><input aria-label="Indicateur" value={metric.label} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.map((value) => value.id === metric.id ? { ...value, label: event.target.value } : value) } : item))} /><input data-metric-value aria-label={`Valeur pour ${metric.label || "l’indicateur"}`} value={metric.value} onKeyDown={focusNextMetric} onChange={(event) => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.map((value) => value.id === metric.id ? { ...value, value: event.target.value } : value) } : item))} placeholder="Valeur puis Entrée" /><button type="button" aria-label="Supprimer l’indicateur" onClick={() => update("declaredSeasons", seasons.map((item) => item.id === season.id ? { ...item, metrics: item.metrics.filter((value) => value.id !== metric.id) } : item))}><Trash2 aria-hidden /></button></div>)}</div>
               <button className={styles.add} type="button" onClick={() => addMetricPreset(season.id, "") }><Plus aria-hidden />Indicateur personnalisé</button>
             </div>

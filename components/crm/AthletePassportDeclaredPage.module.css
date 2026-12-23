@@ -265,6 +265,7 @@
   gap: 0.35rem;
   padding: 0.65rem 0.9rem;
   border-radius: 999px;
+  color: #11110f;
   background: #ffd400;
   font-weight: 900;
 }
@@ -272,6 +273,8 @@
 .player button svg,
 .player > a svg {
   width: 1rem;
+  color: #11110f;
+  stroke: #11110f;
 }
 
 .primaryCopy {

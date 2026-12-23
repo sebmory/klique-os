@@ -84,10 +84,15 @@ function EvolutionChart({ series }: { series: DeclaredPerformanceSeries }) {
 
 export function AthletePassportPerformanceEvolution({
   seasons,
+  sport,
 }: {
   seasons: AthletePassportDeclaredSeason[];
+  sport?: string;
 }) {
-  const series = useMemo(() => buildDeclaredPerformanceSeries(seasons), [seasons]);
+  const series = useMemo(
+    () => buildDeclaredPerformanceSeries(seasons, sport),
+    [seasons, sport],
+  );
   const featured = series.filter((item, index, all) => (
     ["points", "assists", "rebounds", "minutes"].includes(item.metric.baseId)
     && all.findIndex((candidate) => candidate.metric.baseId === item.metric.baseId) === index
