@@ -1,5 +1,6 @@
 import type { AgentAgency, AgentPortfolioAthlete } from "./domain";
 import type { AgentPassportProjection } from "./passports";
+import type { DeclaredMetricMeasure } from "@/lib/athlete-passports/declared-performance";
 
 export const recruitmentDossierStatuses = [
   "draft",
@@ -36,6 +37,17 @@ export type RecruitmentDossierEvent = {
   createdAt: string;
 };
 
+export type RecruitmentDossierShare = {
+  id: string;
+  status: "active" | "expired" | "revoked";
+  expiresAt: string;
+  lastViewedAt: string | null;
+  viewCount: number;
+  downloadCount: number;
+  revokedAt: string | null;
+  createdAt: string;
+};
+
 export type RecruitmentDossier = {
   id: string;
   title: string;
@@ -47,17 +59,29 @@ export type RecruitmentDossier = {
   status: RecruitmentDossierStatus;
   items: RecruitmentDossierItem[];
   version: number | null;
-  share: {
-    status: "active" | "expired" | "revoked";
-    expiresAt: string;
-    lastViewedAt: string | null;
+  share: RecruitmentDossierShare | null;
+  shares: RecruitmentDossierShare[];
+  tracking: {
     viewCount: number;
     downloadCount: number;
-  } | null;
+    lastViewedAt: string | null;
+  };
   history: RecruitmentDossierEvent[];
   createdAt: string;
   updatedAt: string;
 };
+
+export const summarizeRecruitmentShares = (
+  shares: RecruitmentDossierShare[],
+): RecruitmentDossier["tracking"] => ({
+  viewCount: shares.reduce((sum, share) => sum + share.viewCount, 0),
+  downloadCount: shares.reduce((sum, share) => sum + share.downloadCount, 0),
+  lastViewedAt: shares
+    .map((share) => share.lastViewedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1) ?? null,
+});
 
 export type RecruitmentDossierDraftInput = {
   title: string;
@@ -76,6 +100,44 @@ export type RecruitmentDossierPublicAthlete = {
   argument: string;
   portfolio: AgentPortfolioAthlete;
   passport: AgentPassportProjection;
+  summary: RecruitmentAthleteSummary;
+};
+
+export type RecruitmentAthleteStatistic = {
+  key: string;
+  label: string;
+  value: string;
+  measure: DeclaredMetricMeasure;
+  provenance: "official" | "declared";
+};
+
+export type RecruitmentAthleteMedia = {
+  label: string;
+  url: string;
+  thumbnailUrl: string | null;
+  eventDate: string | null;
+  opponent: string;
+  competition: string;
+  isYoutube: boolean;
+  youtubeId: string | null;
+};
+
+export type RecruitmentAthleteSummary = {
+  portraitUrl: string | null;
+  age: number | null;
+  nationalities: string[];
+  heightCm: number | null;
+  weightKg: number | null;
+  position: string;
+  club: string;
+  team: string;
+  competition: string;
+  season: string;
+  availability: string;
+  strengths: string[];
+  statistics: RecruitmentAthleteStatistic[];
+  primaryMedia: RecruitmentAthleteMedia | null;
+  secondaryMedia: RecruitmentAthleteMedia[];
 };
 
 export type RecruitmentComparisonRow = {
@@ -187,19 +249,19 @@ export const buildCompatibleComparison = (
     athlete.portfolio.sport.trim().toLocaleLowerCase("fr") !== sport)) return [];
 
   const statisticMaps = athletes.map((athlete) =>
-    new Map((athlete.portfolio.keyStatistics ?? []).map((statistic) => [
-      statistic.label,
-      statistic.value,
+    new Map(athlete.summary.statistics.map((statistic) => [
+      statistic.key,
+      statistic,
     ])));
-  const compatibleLabels = [...(statisticMaps[0]?.keys() ?? [])]
-    .filter((label) => statisticMaps.every((statistics) => statistics.has(label)));
+  const compatibleKeys = [...(statisticMaps[0]?.keys() ?? [])]
+    .filter((key) => statisticMaps.every((statistics) => statistics.has(key)));
 
-  return compatibleLabels.map((label) => ({
-    label,
+  return compatibleKeys.map((key) => ({
+    label: statisticMaps[0]?.get(key)?.label ?? key,
     values: athletes.map((athlete, index) => ({
       athleteIdentityId: athlete.portfolio.athleteIdentityId,
       athleteName: athlete.portfolio.displayName,
-      value: statisticMaps[index]?.get(label) ?? "",
+      value: statisticMaps[index]?.get(key)?.value ?? "",
     })),
   }));
 };

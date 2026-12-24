@@ -90,7 +90,15 @@ export async function POST(
     }
     if (action === "revoke") {
       return NextResponse.json(
-        { ok: true, dossier: await revokeRecruitmentDossier(context, clerkUserId, dossierId) },
+        {
+          ok: true,
+          dossier: await revokeRecruitmentDossier(
+            context,
+            clerkUserId,
+            dossierId,
+            body.shareId ? String(body.shareId) : undefined,
+          ),
+        },
         { headers: noStore },
       );
     }

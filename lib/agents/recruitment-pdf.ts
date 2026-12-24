@@ -64,13 +64,6 @@ const cleanText = (value: string): string => value
   .replace(/\u202f/g, " ")
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 
-const initials = (value: string): string => value
-  .split(/\s+/)
-  .filter(Boolean)
-  .slice(0, 2)
-  .map((part) => part[0]?.toLocaleUpperCase("fr") ?? "")
-  .join("");
-
 const isHttpUrl = (value: string): boolean => /^https?:\/\/\S+$/i.test(value);
 
 const chunks = <T>(values: T[], size: number): T[][] => {
@@ -174,23 +167,30 @@ const drawSectionLabel = (
 const drawImageFallback = (
   page: PDFPage,
   image: PDFImage | null,
-  label: string,
+  _label: string,
   options: { x: number; y: number; width: number; height: number },
-  fonts: Fonts,
+  _fonts: Fonts,
 ) => {
   if (image) {
     page.drawImage(image, options);
     return;
   }
   page.drawRectangle({ ...options, color: charcoal });
-  const text = initials(label);
-  const size = Math.min(24, options.width / 3);
-  const width = fonts.bold.widthOfTextAtSize(text, size);
-  page.drawText(text, {
-    x: options.x + (options.width - width) / 2,
-    y: options.y + options.height / 2 - size / 3,
-    font: fonts.bold,
-    size,
+  const brand = "KLIQUE";
+  const brandSize = Math.min(8, options.width / 7);
+  const brandWidth = _fonts.bold.widthOfTextAtSize(brand, brandSize);
+  page.drawText(brand, {
+    x: options.x + (options.width - brandWidth) / 2,
+    y: options.y + options.height / 2 - brandSize / 3,
+    font: _fonts.bold,
+    size: brandSize,
+    color: lightGrey,
+  });
+  page.drawRectangle({
+    x: options.x + options.width * 0.2,
+    y: options.y + options.height * 0.12,
+    width: options.width * 0.6,
+    height: Math.max(3, options.height * 0.035),
     color: yellow,
   });
 };
@@ -205,31 +205,11 @@ const formatSwissDate = (value: string | Date): string => {
   }).format(date);
 };
 
-const calculateAge = (birthDate: string | null | undefined, at: Date): number | null => {
-  if (!birthDate) return null;
-  const birth = new Date(`${birthDate.slice(0, 10)}T00:00:00.000Z`);
-  if (Number.isNaN(birth.getTime())) return null;
-  let age = at.getUTCFullYear() - birth.getUTCFullYear();
-  if (
-    at.getUTCMonth() < birth.getUTCMonth()
-    || (at.getUTCMonth() === birth.getUTCMonth() && at.getUTCDate() < birth.getUTCDate())
-  ) age -= 1;
-  return age >= 0 ? age : null;
-};
-
 const athleteCompetition = (athlete: RecruitmentDossierPublicAthlete): string =>
-  athlete.passport.basketballStats[0]?.competition
-  || athlete.passport.footballData?.seasons[0]?.competition
-  || athlete.passport.badmintonData.rankings[0]?.discipline
-  || athlete.passport.passport?.data.declaredSeasons?.[0]?.competition
-  || athlete.passport.passport?.data.competition
-  || "";
+  athlete.summary.competition;
 
 const athleteSeason = (athlete: RecruitmentDossierPublicAthlete): string =>
-  athlete.passport.basketballStats[0]?.season
-  || athlete.passport.footballData?.seasons[0]?.season
-  || athlete.passport.passport?.data.declaredSeasons?.[0]?.season
-  || "";
+  athlete.summary.season;
 
 const careerLines = (athlete: RecruitmentDossierPublicAthlete): string[] => {
   const basketball = athlete.passport.basketballStats
@@ -419,22 +399,31 @@ export const buildRecruitmentDossierPdf = async (
 ): Promise<Uint8Array> => {
   const pdf = await PDFDocument.create();
   const fonts = await loadFonts(pdf);
-  const [coverVisual, logoVisual, ...portraitVisuals] = await Promise.all([
-    loadRecruitmentPdfVisual(projection.coverImageUrl, { width: 1190, height: 1684, fit: "cover" }),
+  const coverSource = projection.coverImageUrl
+    || (projection.athletes.length === 1 ? projection.athletes[0]?.summary.portraitUrl : null);
+  const [coverVisual, logoVisual, portraitVisuals, mediaVisuals] = await Promise.all([
+    loadRecruitmentPdfVisual(coverSource, { width: 1190, height: 1684, fit: "cover" }),
     loadRecruitmentPdfVisual(projection.agency.logoUrl, { width: 320, height: 320, fit: "contain" }),
-    ...projection.athletes.map((athlete) =>
+    Promise.all(projection.athletes.map((athlete) =>
       loadRecruitmentPdfVisual(
-        athlete.passport.passport?.data.portraitUrl || athlete.portfolio.portraitUrl,
+        athlete.summary.portraitUrl,
         {
-        width: 480,
-        height: 600,
-        fit: "cover",
+          width: 480,
+          height: 600,
+          fit: "cover",
         },
-      )),
+      ))),
+    Promise.all(projection.athletes.map((athlete) =>
+      loadRecruitmentPdfVisual(
+        athlete.summary.primaryMedia?.thumbnailUrl,
+        { width: 640, height: 360, fit: "cover" },
+      ))),
   ]);
   const coverImage = coverVisual.status === "loaded" ? await pdf.embedPng(coverVisual.bytes) : null;
   const logoImage = logoVisual.status === "loaded" ? await pdf.embedPng(logoVisual.bytes) : null;
   const portraitImages = await Promise.all(portraitVisuals.map((visual) =>
+    visual.status === "loaded" ? pdf.embedPng(visual.bytes) : null));
+  const mediaImages = await Promise.all(mediaVisuals.map((visual) =>
     visual.status === "loaded" ? pdf.embedPng(visual.bytes) : null));
   const annotationsByPage = new Map<PDFPage, ReturnType<typeof pdf.context.register>[]>();
   const addAnnotation = (page: PDFPage, annotation: PdfLiteralObject) => {
@@ -640,8 +629,8 @@ export const buildRecruitmentDossierPdf = async (
         color: black,
       });
       page.drawText(cleanText([
-        athlete.portfolio.positionDiscipline || athlete.portfolio.sport,
-        athlete.portfolio.clubTeam,
+        athlete.summary.position || athlete.portfolio.sport,
+        athlete.summary.club,
       ].filter(Boolean).join(" · ")), {
         x: 162,
         y: y - 62,
@@ -650,10 +639,10 @@ export const buildRecruitmentDossierPdf = async (
         color: grey,
       });
       const identity = [
-        athlete.portfolio.country,
-        athlete.portfolio.heightCm ? `${athlete.portfolio.heightCm} cm` : null,
-        calculateAge(athlete.portfolio.birthDate, generatedAt) !== null
-          ? `${calculateAge(athlete.portfolio.birthDate, generatedAt)} ans`
+        athlete.summary.nationalities.join(" · "),
+        athlete.summary.heightCm ? `${athlete.summary.heightCm} cm` : null,
+        athlete.summary.age !== null
+          ? `${athlete.summary.age} ans`
           : null,
       ].filter(Boolean).join(" · ");
       if (identity) {
@@ -761,7 +750,7 @@ export const buildRecruitmentDossierPdf = async (
             color: black,
             lineHeight: 10,
           });
-          page.drawText(cleanText(athlete.portfolio.positionDiscipline || athlete.portfolio.sport), {
+          page.drawText(cleanText(athlete.summary.position || athlete.portfolio.sport), {
             x: x + 64,
             y: 644,
             font: fonts.regular,
@@ -771,14 +760,13 @@ export const buildRecruitmentDossierPdf = async (
         });
 
         const characteristicRows = [
-          ["Club", (athlete: RecruitmentDossierPublicAthlete) => athlete.portfolio.clubTeam || "—"],
-          ["Nationalité", (athlete: RecruitmentDossierPublicAthlete) => athlete.portfolio.country || "—"],
+          ["Club", (athlete: RecruitmentDossierPublicAthlete) => athlete.summary.club || "—"],
+          ["Nationalité", (athlete: RecruitmentDossierPublicAthlete) =>
+            athlete.summary.nationalities.join(" · ") || "—"],
           ["Taille", (athlete: RecruitmentDossierPublicAthlete) =>
-            athlete.portfolio.heightCm ? `${athlete.portfolio.heightCm} cm` : "—"],
-          ["Âge", (athlete: RecruitmentDossierPublicAthlete) => {
-            const age = calculateAge(athlete.portfolio.birthDate, generatedAt);
-            return age === null ? "—" : `${age} ans`;
-          }],
+            athlete.summary.heightCm ? `${athlete.summary.heightCm} cm` : "—"],
+          ["Âge", (athlete: RecruitmentDossierPublicAthlete) =>
+            athlete.summary.age === null ? "—" : `${athlete.summary.age} ans`],
         ] as const;
         let y = 590;
         characteristicRows.forEach(([label, getter], rowIndex) => {
@@ -890,8 +878,8 @@ export const buildRecruitmentDossierPdf = async (
       lineHeight: 29,
     });
     page.drawText(cleanText([
-      athlete.portfolio.positionDiscipline || athlete.portfolio.sport,
-      athlete.portfolio.clubTeam,
+      athlete.summary.position || athlete.portfolio.sport,
+      athlete.summary.club,
     ].filter(Boolean).join(" · ")), {
       x: margin,
       y: 632,
@@ -906,15 +894,11 @@ export const buildRecruitmentDossierPdf = async (
       height: 154,
     }, fonts);
 
-    const passportData = athlete.passport.passport?.data;
-    const age = calculateAge(passportData?.birthDate ?? athlete.portfolio.birthDate, generatedAt);
     const identity = [
-      passportData?.nationalities?.map((item) => item.countryName).join(" · ")
-        || athlete.portfolio.country,
-      age === null ? null : `${age} ans`,
-      passportData?.heightCm || athlete.portfolio.heightCm
-        ? `${passportData?.heightCm ?? athlete.portfolio.heightCm} cm`
-        : null,
+      athlete.summary.nationalities.join(" · "),
+      athlete.summary.age === null ? null : `${athlete.summary.age} ans`,
+      athlete.summary.heightCm ? `${athlete.summary.heightCm} cm` : null,
+      athlete.summary.weightKg ? `${athlete.summary.weightKg} kg` : null,
     ].filter(Boolean);
     let identityX = margin;
     identity.forEach((value) => {
@@ -930,7 +914,7 @@ export const buildRecruitmentDossierPdf = async (
       });
       identityX += width + 6;
     });
-    if (athlete.portfolio.availability) {
+    if (athlete.summary.availability) {
       page.drawRectangle({ x: 355, y: 580, width: 202, height: 32, color: yellow });
       page.drawText("DISPONIBILITÉ", {
         x: 365,
@@ -939,7 +923,7 @@ export const buildRecruitmentDossierPdf = async (
         size: 5.5,
         color: black,
       });
-      const availability = wrapText(athlete.portfolio.availability, fonts.bold, 7, 182);
+      const availability = wrapText(athlete.summary.availability, fonts.bold, 7, 182);
       drawLines(page, availability.slice(0, 2), {
         x: 365,
         y: 586,
@@ -961,7 +945,8 @@ export const buildRecruitmentDossierPdf = async (
       lineHeight: 13,
     });
 
-    const statistics = athlete.portfolio.keyStatistics?.slice(0, 3) ?? [];
+    const chart = buildRecruitmentPdfChartSeries(athlete);
+    const statistics = athlete.summary.statistics.slice(0, 3);
     if (statistics.length) {
       drawSectionLabel(page, "Repères statistiques", margin, 413, fonts);
       statistics.forEach((statistic, statisticIndex) => {
@@ -974,11 +959,7 @@ export const buildRecruitmentDossierPdf = async (
           size: 15,
           color: black,
         });
-        const statisticLabel = /^points$/i.test(statistic.label)
-          ? "POINTS / MATCH"
-          : /^passes$/i.test(statistic.label)
-            ? "PASSES DÉCISIVES / MATCH"
-            : statistic.label.toLocaleUpperCase("fr");
+        const statisticLabel = statistic.label.toLocaleUpperCase("fr");
         page.drawText(cleanText(statisticLabel), {
           x: x + 10,
           y: 350,
@@ -986,10 +967,19 @@ export const buildRecruitmentDossierPdf = async (
           size: 5.5,
           color: grey,
         });
+        page.drawText(
+          statistic.provenance === "official" ? "OFFICIEL" : "DÉCLARATIF",
+          {
+            x: x + 10,
+            y: 342,
+            font: fonts.medium,
+            size: 4.5,
+            color: grey,
+          },
+        );
       });
     }
 
-    const chart = buildRecruitmentPdfChartSeries(athlete);
     if (chart) {
       drawSectionLabel(page, chart.title, margin, 307, fonts);
       page.drawText(cleanText([chart.competition, chart.period, chart.unit].filter(Boolean).join(" · ")), {
@@ -1000,9 +990,23 @@ export const buildRecruitmentDossierPdf = async (
         color: grey,
       });
       drawChart(page, chart, { x: margin, y: 90, width: 318, height: 185 }, fonts);
+    } else if (athlete.summary.strengths.length) {
+      drawSectionLabel(page, "Points forts", margin, 307, fonts);
+      let strengthY = 280;
+      athlete.summary.strengths.slice(0, 6).forEach((strength) => {
+        page.drawCircle({ x: margin + 4, y: strengthY + 2, size: 2.5, color: yellow });
+        strengthY = drawLines(page, wrapText(strength, fonts.medium, 8, 292, 2), {
+          x: margin + 14,
+          y: strengthY,
+          font: fonts.medium,
+          size: 8,
+          color: black,
+          lineHeight: 11,
+        }) - 10;
+      });
     }
 
-    page.drawRectangle({ x: 379, y: 90, width: 178, height: 458, color: cream });
+    page.drawRectangle({ x: 379, y: 72, width: 178, height: 476, color: cream });
     drawSectionLabel(page, "Parcours récent", 393, 520, fonts);
     let careerY = 496;
     const lines = careerLines(athlete);
@@ -1056,46 +1060,49 @@ export const buildRecruitmentDossierPdf = async (
     });
 
     if (isHttpUrl(shareUrl) && athlete.passport.passport) {
-      page.drawRectangle({ x: 393, y: 145, width: 150, height: 34, color: black });
+      page.drawRectangle({ x: 393, y: 86, width: 150, height: 34, color: black });
       page.drawText("OUVRIR LE PLAYER PASSPORT", {
         x: 404,
-        y: 158,
+        y: 99,
         font: fonts.bold,
         size: 6.2,
         color: white,
       });
-      addUriLink(page, shareUrl, [393, 145, 543, 179]);
+      addUriLink(page, shareUrl, [393, 86, 543, 120]);
     }
 
-    const highlights = [
-      ...(athlete.passport.footballData?.highlights ?? []),
-      ...(athlete.passport.passport?.data.mediaLinks ?? []),
-    ]
-      .filter((highlight) => isHttpUrl(highlight.url))
-      .slice(0, 1);
-    for (const highlight of highlights) {
+    const highlight = athlete.summary.primaryMedia;
+    if (highlight && isHttpUrl(highlight.url)) {
+      page.drawText("VIDÉO PRINCIPALE", {
+        x: 393,
+        y: 216,
+        font: fonts.bold,
+        size: 5.5,
+        color: black,
+      });
+      if (mediaImages[athleteIndex]) {
+        page.drawImage(mediaImages[athleteIndex]!, {
+          x: 393,
+          y: 151,
+          width: 96,
+          height: 54,
+        });
+      }
       const qr = await pdf.embedPng(await QRCode.toDataURL(highlight.url, {
         errorCorrectionLevel: "H",
         margin: 1,
         width: 180,
       }));
-      page.drawImage(qr, { x: 393, y: 92, width: 42, height: 42 });
-      page.drawText("HIGHLIGHT AUTORISÉ", {
-        x: 443,
-        y: 118,
-        font: fonts.bold,
-        size: 5.5,
-        color: black,
-      });
-      drawLines(page, wrapText(highlight.label, fonts.regular, 6, 98, 2), {
-        x: 443,
-        y: 106,
+      page.drawImage(qr, { x: 501, y: 157, width: 42, height: 42 });
+      drawLines(page, wrapText(highlight.label, fonts.regular, 6, 150, 2), {
+        x: 393,
+        y: 139,
         font: fonts.regular,
         size: 6,
         color: grey,
         lineHeight: 8,
       });
-      addUriLink(page, highlight.url, [393, 92, 543, 136]);
+      addUriLink(page, highlight.url, [393, 128, 543, 205]);
     }
 
     chunks(argumentLines.slice(7), 45).forEach((lines, continuationIndex) => {

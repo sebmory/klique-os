@@ -12,9 +12,11 @@ import {
   isAgentFixturesEnabled,
 } from "./fixtures";
 import { getAgentPassportProjection } from "./passports";
+import { buildRecruitmentAthleteSummary } from "./recruitment-presentation";
 import {
   buildCompatibleComparison,
   isRecruitmentShareAccessible,
+  summarizeRecruitmentShares,
   type RecruitmentDossier,
   type RecruitmentDossierDraftInput,
   type RecruitmentDossierEvent,
@@ -99,12 +101,26 @@ const fixtureDossier = (): RecruitmentDossier => {
     })),
     version: 1,
     share: {
+      id: "74111111-1111-4111-8111-111111111111",
       status: "active",
       expiresAt: "2030-12-31T23:59:59.000Z",
       lastViewedAt: null,
       viewCount: 6,
       downloadCount: 2,
+      revokedAt: null,
+      createdAt: "2026-12-16T10:00:00.000Z",
     },
+    shares: [{
+      id: "74111111-1111-4111-8111-111111111111",
+      status: "active",
+      expiresAt: "2030-12-31T23:59:59.000Z",
+      lastViewedAt: null,
+      viewCount: 6,
+      downloadCount: 2,
+      revokedAt: null,
+      createdAt: "2026-12-16T10:00:00.000Z",
+    }],
+    tracking: { viewCount: 6, downloadCount: 2, lastViewedAt: null },
     history: [
       {
         id: "73111111-1111-4111-8111-111111111111",
@@ -160,13 +176,13 @@ const loadDossier = async (
       ORDER BY position
     `,
     sql`
-      SELECT status, expires_at, last_viewed_at, view_count, download_count
+      SELECT id, status, expires_at, last_viewed_at, view_count, download_count,
+        revoked_at, created_at
       FROM agent_recruitment_dossier_shares
       WHERE workspace_id = ${context.agency.workspaceId}
         AND agency_id = ${context.agency.id}::uuid
         AND dossier_id = ${dossierId}::uuid
       ORDER BY created_at DESC
-      LIMIT 1
     `,
     sql`
       SELECT id, event_type, actor_type, metadata, created_at
@@ -187,15 +203,30 @@ const loadDossier = async (
   ]);
   const row = dossierRows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
-  const share = shareRows[0] as Record<string, unknown> | undefined;
-  const shareExpiresAt = share ? new Date(stringValue(share.expires_at)).toISOString() : null;
-  const shareStatus = share
-    ? stringValue(share.status) === "active"
-      && shareExpiresAt
-      && new Date(shareExpiresAt).getTime() < Date.now()
+  const shares = shareRows.map((value) => {
+    const share = value as Record<string, unknown>;
+    const expiresAt = new Date(stringValue(share.expires_at)).toISOString();
+    const status = stringValue(share.status) === "active"
+      && new Date(expiresAt).getTime() < Date.now()
         ? "expired"
-        : stringValue(share.status) as "active" | "expired" | "revoked"
-    : null;
+        : stringValue(share.status) as "active" | "expired" | "revoked";
+    return {
+      id: stringValue(share.id),
+      status,
+      expiresAt,
+      lastViewedAt: share.last_viewed_at
+        ? new Date(stringValue(share.last_viewed_at)).toISOString()
+        : null,
+      viewCount: Number(share.view_count),
+      downloadCount: Number(share.download_count),
+      revokedAt: share.revoked_at
+        ? new Date(stringValue(share.revoked_at)).toISOString()
+        : null,
+      createdAt: new Date(stringValue(share.created_at)).toISOString(),
+    };
+  });
+  const share = shares[0] ?? null;
+  const activeShare = shares.find((candidate) => candidate.status === "active");
   const interruptionEvent = eventRows.some((event) => {
     const row = event as Record<string, unknown>;
     return stringValue(row.event_type) === "revoked"
@@ -205,10 +236,10 @@ const loadDossier = async (
   });
   const dossierStatus: RecruitmentDossierStatus =
     stringValue(row.status) === "archived" ? "archived"
-      : shareStatus === "active" ? "active"
-        : shareStatus === "expired" ? "expired"
-          : shareStatus === "revoked" && interruptionEvent ? "interrupted"
-            : shareStatus === "revoked" ? "revoked"
+      : activeShare ? "active"
+        : share?.status === "expired" ? "expired"
+          : share?.status === "revoked" && interruptionEvent ? "interrupted"
+            : share?.status === "revoked" ? "revoked"
               : "draft";
   return {
     id: stringValue(row.id),
@@ -226,13 +257,9 @@ const loadDossier = async (
       argument: stringValue(item.argument),
     })),
     version: versionRows[0]?.version === null ? null : Number(versionRows[0]?.version),
-    share: share ? {
-      status: shareStatus ?? "expired",
-      expiresAt: shareExpiresAt ?? new Date(0).toISOString(),
-      lastViewedAt: share.last_viewed_at ? new Date(stringValue(share.last_viewed_at)).toISOString() : null,
-      viewCount: Number(share.view_count),
-      downloadCount: Number(share.download_count),
-    } : null,
+    share,
+    shares,
+    tracking: summarizeRecruitmentShares(shares),
     history: eventRows.map((event) => mapEvent(event as Record<string, unknown>)),
     createdAt: new Date(stringValue(row.created_at)).toISOString(),
     updatedAt: new Date(stringValue(row.updated_at)).toISOString(),
@@ -252,7 +279,7 @@ export const listRecruitmentDossiers = async (
         AND agency_id = ${context.agency.id}::uuid
         AND status = 'active'
         AND expires_at < NOW()
-      RETURNING dossier_id
+      RETURNING id, dossier_id
     ),
     expired_dossiers AS (
       UPDATE agent_recruitment_dossiers dossier
@@ -261,6 +288,16 @@ export const listRecruitmentDossiers = async (
         AND dossier.agency_id = ${context.agency.id}::uuid
         AND dossier.id IN (SELECT dossier_id FROM expired_shares)
         AND dossier.status = 'shared'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM agent_recruitment_dossier_shares active_share
+          WHERE active_share.workspace_id = dossier.workspace_id
+            AND active_share.agency_id = dossier.agency_id
+            AND active_share.dossier_id = dossier.id
+            AND active_share.status = 'active'
+            AND active_share.expires_at >= NOW()
+            AND active_share.id NOT IN (SELECT id FROM expired_shares)
+        )
       RETURNING dossier.id
     )
     INSERT INTO agent_recruitment_dossier_events (
@@ -461,6 +498,7 @@ const projectSnapshot = async (
 ): Promise<RecruitmentDossierPublicProjection> => {
   const portfolio = await listAgentPortfolio(context);
   const athletes: RecruitmentDossierPublicAthlete[] = [];
+  const generatedAt = new Date().toISOString();
   for (const item of snapshot.items) {
     const athlete = portfolio.find((candidate) =>
       candidate.athleteIdentityId === item.athleteIdentityId);
@@ -468,7 +506,11 @@ const projectSnapshot = async (
     try {
       await requireAgentMandatePermission(context, item.athleteIdentityId, "third_party_presentation");
       const passport = await getAgentPassportProjection(context, item.athleteIdentityId);
-      athletes.push({ argument: item.argument, portfolio: athlete, passport });
+      const projectedAthlete = { argument: item.argument, portfolio: athlete, passport };
+      athletes.push({
+        ...projectedAthlete,
+        summary: buildRecruitmentAthleteSummary(projectedAthlete, generatedAt),
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (
@@ -493,7 +535,7 @@ const projectSnapshot = async (
     agency: snapshot.agency,
     athletes,
     comparison: buildCompatibleComparison(athletes),
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     expiresAt,
     canDownload: athletes.some((athlete) => athlete.passport.canExport),
   };
@@ -589,14 +631,6 @@ export const shareRecruitmentDossier = async (
       FROM next_version
       RETURNING id
     ),
-    revoked_previous AS (
-      UPDATE agent_recruitment_dossier_shares
-      SET status = 'revoked', revoked_at = NOW()
-      WHERE workspace_id = ${context.agency.workspaceId}
-        AND agency_id = ${context.agency.id}::uuid
-        AND dossier_id = ${dossierId}::uuid
-        AND status = 'active'
-    ),
     inserted_share AS (
       INSERT INTO agent_recruitment_dossier_shares (
         id, workspace_id, agency_id, dossier_id, version_id, token_hash,
@@ -637,6 +671,7 @@ export const revokeRecruitmentDossier = async (
   context: AgentAccessContext,
   clerkUserId: string,
   dossierId: string,
+  shareId?: string,
 ): Promise<RecruitmentDossier> => {
   assertAgentPermission(context, "portfolio_manage");
   if (isAgentFixturesEnabled()) throw new Error("Fixtures are read-only");
@@ -647,12 +682,25 @@ export const revokeRecruitmentDossier = async (
       WHERE workspace_id = ${context.agency.workspaceId}
         AND agency_id = ${context.agency.id}::uuid
         AND dossier_id = ${dossierId}::uuid
+        AND (${shareId ?? null}::uuid IS NULL OR id = ${shareId ?? null}::uuid)
         AND status = 'active'
-      RETURNING dossier_id
+      RETURNING dossier_id, id
     ),
     updated AS (
       UPDATE agent_recruitment_dossiers
-      SET status = 'revoked', updated_by_clerk_user_id = ${clerkUserId}, updated_at = NOW()
+      SET
+        status = CASE WHEN EXISTS (
+          SELECT 1
+          FROM agent_recruitment_dossier_shares remaining
+          WHERE remaining.workspace_id = agent_recruitment_dossiers.workspace_id
+            AND remaining.agency_id = agent_recruitment_dossiers.agency_id
+            AND remaining.dossier_id = agent_recruitment_dossiers.id
+            AND remaining.status = 'active'
+            AND remaining.expires_at >= NOW()
+            AND remaining.id NOT IN (SELECT id FROM revoked)
+        ) THEN 'shared' ELSE 'revoked' END,
+        updated_by_clerk_user_id = ${clerkUserId},
+        updated_at = NOW()
       WHERE workspace_id = ${context.agency.workspaceId}
         AND agency_id = ${context.agency.id}::uuid
         AND id = ${dossierId}::uuid
@@ -660,12 +708,14 @@ export const revokeRecruitmentDossier = async (
       RETURNING id
     )
     INSERT INTO agent_recruitment_dossier_events (
-      id, workspace_id, agency_id, dossier_id, event_type, actor_type, actor_clerk_user_id
+      id, workspace_id, agency_id, dossier_id, event_type, actor_type,
+      actor_clerk_user_id, metadata
     )
     SELECT
-      ${randomUUID()}::uuid, ${context.agency.workspaceId}, ${context.agency.id}::uuid,
-      updated.id, 'revoked', 'agent', ${clerkUserId}
-    FROM updated
+      gen_random_uuid(), ${context.agency.workspaceId}, ${context.agency.id}::uuid,
+      updated.id, 'revoked', 'agent', ${clerkUserId},
+      jsonb_build_object('shareId', revoked.id, 'scope', 'share_link')
+    FROM updated, revoked
     RETURNING dossier_id
   `;
   if (!rows[0]) throw new Error("Recruitment share not found");
@@ -858,11 +908,12 @@ export const loadPublicRecruitmentDossier = async (
       RETURNING dossier_id
     )
     INSERT INTO agent_recruitment_dossier_events (
-      id, workspace_id, agency_id, dossier_id, event_type, actor_type
+      id, workspace_id, agency_id, dossier_id, event_type, actor_type, metadata
     )
     SELECT
       ${randomUUID()}::uuid, ${workspaceId}, ${agencyId}::uuid, tracked.dossier_id,
-      ${accessKind === "download" ? "downloaded" : "viewed"}, 'recipient'
+      ${accessKind === "download" ? "downloaded" : "viewed"}, 'recipient',
+      jsonb_build_object('shareId', ${stringValue(row.share_id)}::uuid)
     FROM tracked
   `;
   return projection;

@@ -132,6 +132,23 @@ describe("Agent recruitment dossiers", () => {
     expect(markup).not.toContain("authorClerkUserId");
   });
 
+  it("uses the authorized athlete portrait as the individual dossier cover", async () => {
+    const projection = structuredClone(
+      await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken),
+    );
+    projection.coverImageUrl = null;
+    projection.athletes = projection.athletes.slice(0, 1);
+    projection.comparison = [];
+    const portrait = projection.athletes[0].summary.portraitUrl;
+    const markup = renderToStaticMarkup(
+      <RecruitmentDossierView projection={projection} preview />,
+    );
+    expect(portrait).toBeTruthy();
+    expect(markup).toContain(portrait!);
+    expect(markup).toContain("Aperçu privé du dossier");
+    expect(markup).not.toContain("Prévisualisation exacte");
+  });
+
   it("generates a paginated PDF only from export-authorized projections", async () => {
     const projection = await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken, "download");
     expect(projection.athletes.every((athlete) => athlete.passport.canExport)).toBe(true);
@@ -167,6 +184,28 @@ describe("Agent recruitment dossiers", () => {
     incomplete.passport.basketballStats[0].gameDetails!.games =
       incomplete.passport.basketballStats[0].gameDetails!.games.slice(0, 2);
     expect(buildRecruitmentPdfChartSeries(incomplete)).toBeNull();
+  });
+
+  it("keeps fixture season averages consistent with PDF chart values", async () => {
+    const projection = await loadPublicRecruitmentDossier(
+      fixtureRecruitmentDossierToken,
+      "download",
+    );
+    for (const athleteName of ["Maya Favre", "Inès Sow"]) {
+      const athlete = projection.athletes.find((candidate) =>
+        candidate.portfolio.displayName === athleteName);
+      expect(athlete).toBeDefined();
+      const series = buildRecruitmentPdfChartSeries(athlete!);
+      const displayedAverage = Number(
+        athlete!.summary.statistics.find((statistic) =>
+          statistic.key === "pointsPerGame")?.value,
+      );
+      const chartAverage = series!.points.reduce(
+        (total, point) => total + point.value,
+        0,
+      ) / series!.points.length;
+      expect(chartAverage).toBe(displayedAverage);
+    }
   });
 
   it("embeds Unicode and handles long copy with an incomplete profile", async () => {

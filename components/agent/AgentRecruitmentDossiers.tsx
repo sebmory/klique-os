@@ -14,7 +14,7 @@ import {
   ShieldOff,
   X,
 } from "lucide-react";
-import type { AgentPortfolioAthlete } from "@/lib/agents/domain";
+import type { AgentMandate, AgentPortfolioAthlete } from "@/lib/agents/domain";
 import type {
   RecruitmentDossier,
   RecruitmentDossierDraftInput,
@@ -78,6 +78,7 @@ export function AgentRecruitmentDossiers() {
   const initialized = useRef(false);
   const [dossiers, setDossiers] = useState<RecruitmentDossier[]>([]);
   const [athletes, setAthletes] = useState<AgentPortfolioAthlete[]>([]);
+  const [mandates, setMandates] = useState<AgentMandate[]>([]);
   const [draft, setDraft] = useState<DraftState>(emptyDraft);
   const [preview, setPreview] = useState<RecruitmentDossierPublicProjection | null>(null);
   const [expiresOn, setExpiresOn] = useState(defaultExpiration);
@@ -88,14 +89,25 @@ export function AgentRecruitmentDossiers() {
   const [fixturesReadOnly, setFixturesReadOnly] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/agent/dossiers", {
-      credentials: "include",
-      cache: "no-store",
-    });
+    const [response, mandateResponse] = await Promise.all([
+      fetch("/api/agent/dossiers", {
+        credentials: "include",
+        cache: "no-store",
+      }),
+      fetch("/api/agent/mandates", {
+        credentials: "include",
+        cache: "no-store",
+      }),
+    ]);
     const payload = await response.json();
+    const mandatePayload = await mandateResponse.json();
     if (!response.ok) throw new Error(payload?.message || "Dossiers indisponibles.");
+    if (!mandateResponse.ok) {
+      throw new Error(mandatePayload?.message || "Mandats indisponibles.");
+    }
     setDossiers(payload.dossiers ?? []);
     setAthletes(payload.athletes ?? []);
+    setMandates(mandatePayload.mandates ?? []);
     setFixturesReadOnly(payload.fixturesReadOnly === true);
     if (!initialized.current) {
       initialized.current = true;
@@ -149,7 +161,10 @@ export function AgentRecruitmentDossiers() {
     }
   };
 
-  const action = async (name: "duplicate" | "archive" | "revoke" | "share") => {
+  const action = async (
+    name: "duplicate" | "archive" | "revoke" | "share",
+    shareId?: string,
+  ) => {
     if (!draft.id) return;
     try {
       if (name === "share") {
@@ -162,6 +177,7 @@ export function AgentRecruitmentDossiers() {
         method: "POST",
         body: JSON.stringify({
           action: name,
+          ...(name === "revoke" && shareId ? { shareId } : {}),
           ...(name === "share" ? {
             expiresAt: new Date(`${expiresOn}T23:59:59.999Z`).toISOString(),
           } : {}),
@@ -223,6 +239,30 @@ export function AgentRecruitmentDossiers() {
       setMessage(agentFeedback(
         "Copie automatique indisponible. Sélectionnez le lien manuellement.",
         "warning",
+      ));
+    }
+  };
+
+  const requestExportPermission = async (mandateId: string) => {
+    try {
+      await request(
+        `/api/agent/mandates/${encodeURIComponent(mandateId)}/permission-extensions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            permissions: ["exports"],
+            message: "Autorisation demandée pour permettre le téléchargement PDF du dossier de recrutement.",
+          }),
+        },
+      );
+      setMessage(agentFeedback(
+        "La demande d’autorisation d’export a été envoyée. Le PDF restera indisponible jusqu’à son acceptation.",
+        "success",
+      ));
+    } catch (error) {
+      setMessage(agentErrorFeedback(
+        error,
+        "La demande d’autorisation d’export n’a pas pu être envoyée.",
       ));
     }
   };
@@ -380,16 +420,92 @@ export function AgentRecruitmentDossiers() {
                   )} />
                 ) : null}
               </div>
-              {selectedDossier?.share ? (
+              {mandates.filter((mandate) =>
+                mandate.status === "active"
+                && selectedIds.has(mandate.athleteIdentityId)
+                && !mandate.permissions.includes("exports")).length ? (
+                  <div className={styles.consentFlow}>
+                    <p>
+                      <strong>Exports indisponibles pour certains profils</strong>
+                      <span>
+                        Le lien web reste utilisable selon les droits accordés. Le PDF exclut tout
+                        profil sans autorisation d’export explicite.
+                      </span>
+                    </p>
+                    {mandates.filter((mandate) =>
+                      mandate.status === "active"
+                      && selectedIds.has(mandate.athleteIdentityId)
+                      && !mandate.permissions.includes("exports")).map((mandate) => (
+                        <button
+                          type="button"
+                          key={mandate.id}
+                          disabled={busy || fixturesReadOnly}
+                          onClick={() => void requestExportPermission(mandate.id)}
+                        >
+                          Demander l’autorisation pour {mandate.athleteName}
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
+              {selectedDossier?.shares.length ? (
                 <div className={styles.trackingGrid}>
-                  <div><strong>{selectedDossier.share.viewCount}</strong><span>consultations agrégées</span></div>
-                  <div><strong>{selectedDossier.share.downloadCount}</strong><span>téléchargements</span></div>
-                  <div><strong>{selectedDossier.share.lastViewedAt ? new Intl.DateTimeFormat("fr-CH").format(new Date(selectedDossier.share.lastViewedAt)) : "Jamais"}</strong><span>dernière consultation</span></div>
+                  <div><strong>{selectedDossier.tracking.viewCount}</strong><span>consultations cumulées</span></div>
+                  <div><strong>{selectedDossier.tracking.downloadCount}</strong><span>téléchargements cumulés</span></div>
+                  <div><strong>{selectedDossier.tracking.lastViewedAt ? new Intl.DateTimeFormat("fr-CH").format(new Date(selectedDossier.tracking.lastViewedAt)) : "Jamais"}</strong><span>dernière consultation</span></div>
+                </div>
+              ) : null}
+              {selectedDossier?.shares.length ? (
+                <div className={styles.athleteList}>
+                  {selectedDossier.shares.map((share, index) => (
+                    <article className={styles.collaborator} key={share.id}>
+                      <div>
+                        <p className={styles.athleteName}>Lien {selectedDossier.shares.length - index}</p>
+                        <p className={styles.muted}>
+                          Créé le {new Intl.DateTimeFormat("fr-CH").format(new Date(share.createdAt))}
+                          {" · "}
+                          Expire le {new Intl.DateTimeFormat("fr-CH").format(new Date(share.expiresAt))}
+                        </p>
+                        <p className={styles.muted}>
+                          {share.viewCount} consultation{share.viewCount === 1 ? "" : "s"}
+                          {" · "}
+                          {share.downloadCount} téléchargement{share.downloadCount === 1 ? "" : "s"}
+                          {" · "}
+                          Dernière consultation : {share.lastViewedAt
+                            ? new Intl.DateTimeFormat("fr-CH", {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }).format(new Date(share.lastViewedAt))
+                            : "jamais"}
+                        </p>
+                      </div>
+                      <div className={styles.badges}>
+                        <span className={share.status === "active"
+                          ? styles.badge
+                          : styles.badgeDark}>
+                          {share.status === "active" ? "Actif"
+                            : share.status === "expired" ? "Expiré" : "Révoqué"}
+                        </span>
+                        {share.status === "active" ? (
+                          <button
+                            type="button"
+                            disabled={busy || fixturesReadOnly}
+                            onClick={() => void action("revoke", share.id)}
+                          >
+                            <ShieldOff aria-hidden />
+                            Révoquer ce lien
+                          </button>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                  <p className={styles.muted}>
+                    Révoquer un lien coupe uniquement cet accès. La révocation du mandat se gère
+                    séparément dans Mandats & consentements.
+                  </p>
                 </div>
               ) : null}
               <div className={styles.inlineActions}>
                 <button type="button" disabled={busy || fixturesReadOnly} onClick={() => void action("duplicate")}><Files aria-hidden />Dupliquer</button>
-                <button type="button" disabled={busy || fixturesReadOnly || !selectedDossier?.share} onClick={() => void action("revoke")}><ShieldOff aria-hidden />Révoquer</button>
                 <button type="button" disabled={busy || fixturesReadOnly} onClick={() => void action("archive")}><Archive aria-hidden />Archiver</button>
               </div>
               {selectedDossier?.history.length ? (

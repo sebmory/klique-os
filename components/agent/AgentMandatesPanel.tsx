@@ -6,6 +6,7 @@ import type {
   AgentMandatePermission,
   AgentPortfolioAthlete,
 } from "@/lib/agents/domain";
+import type { AgentPermissionExtensionRequest } from "@/lib/agents/permission-extensions";
 import { formatAgentSwissDate } from "@/lib/agents/dates";
 import {
   agentErrorFeedback,
@@ -59,6 +60,14 @@ export function AgentMandatesPanel() {
   const [canManage, setCanManage] = useState(false);
   const [externalEmails, setExternalEmails] = useState<Record<string, string>>({});
   const [deliveryStatuses, setDeliveryStatuses] = useState<Record<string, string>>({});
+  const [extensionRequests, setExtensionRequests] = useState<
+    Record<string, AgentPermissionExtensionRequest[]>
+  >({});
+  const [extensionPermissions, setExtensionPermissions] = useState<
+    Record<string, AgentMandatePermission[]>
+  >({});
+  const [extensionMessages, setExtensionMessages] = useState<Record<string, string>>({});
+  const [extensionOpen, setExtensionOpen] = useState<string | null>(null);
 
   const load = async () => {
     const [mandatesResponse, portfolioResponse] = await Promise.all([
@@ -109,6 +118,19 @@ export function AgentMandatesPanel() {
       const payload = await response.json();
       return [mandate.id, payload?.delivery?.status ?? "non préparé"] as const;
     })).then((entries) => setDeliveryStatuses(Object.fromEntries(entries)));
+  }, [mandates]);
+
+  useEffect(() => {
+    const active = mandates.filter((mandate) => mandate.status === "active");
+    if (active.length === 0) return;
+    void Promise.all(active.map(async (mandate) => {
+      const response = await fetch(
+        `/api/agent/mandates/${encodeURIComponent(mandate.id)}/permission-extensions`,
+        { cache: "no-store" },
+      );
+      const payload = await response.json();
+      return [mandate.id, response.ok ? payload.requests ?? [] : []] as const;
+    })).then((entries) => setExtensionRequests(Object.fromEntries(entries)));
   }, [mandates]);
 
   const requestMandate = async () => {
@@ -215,6 +237,41 @@ export function AgentMandatesPanel() {
     }
   };
 
+  const requestAdditionalPermissions = async (mandate: AgentMandate) => {
+    const requested = extensionPermissions[mandate.id] ?? [];
+    if (requested.length === 0) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(
+        `/api/agent/mandates/${encodeURIComponent(mandate.id)}/permission-extensions`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            permissions: requested,
+            message: extensionMessages[mandate.id] ?? "",
+          }),
+        },
+      );
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.message || "Demande impossible.");
+      setExtensionOpen(null);
+      setExtensionPermissions((current) => ({ ...current, [mandate.id]: [] }));
+      setExtensionMessages((current) => ({ ...current, [mandate.id]: "" }));
+      setMessage(agentFeedback(
+        "La demande a été placée dans la file de livraison sécurisée. Aucun droit n’est ajouté avant la décision.",
+        "success",
+      ));
+      await load();
+    } catch (error) {
+      setMessage(agentErrorFeedback(error, "La demande d’autorisations n’a pas pu être créée."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className={styles.shell}>
       <div className={styles.hero}>
@@ -270,6 +327,111 @@ export function AgentMandatesPanel() {
                         Envoyer le lien de gestion des autorisations
                       </button>
                     ) : null}
+                  {mandate.status === "active"
+                    && mandate.permissions.length < Object.keys(permissionLabels).length ? (
+                      <button
+                        disabled={busy}
+                        type="button"
+                        onClick={() => setExtensionOpen((current) =>
+                          current === mandate.id ? null : mandate.id)}
+                      >
+                        Demander des autorisations supplémentaires
+                      </button>
+                    ) : null}
+                  {extensionOpen === mandate.id ? (
+                    <div className={styles.consentFlow}>
+                      <p>
+                        <strong>Nouveaux droits</strong>
+                        <span>
+                          La personne destinataire décide droit par droit. Les autorisations actuelles
+                          restent actives, même en cas de refus.
+                        </span>
+                      </p>
+                      <fieldset className={styles.permissionGrid}>
+                        <legend>Autorisations manquantes</legend>
+                        {(Object.entries(permissionLabels) as Array<
+                          [AgentMandatePermission, string]
+                        >)
+                          .filter(([permission]) => !mandate.permissions.includes(permission))
+                          .map(([permission, label]) => (
+                            <label key={permission}>
+                              <input
+                                type="checkbox"
+                                checked={(extensionPermissions[mandate.id] ?? [])
+                                  .includes(permission)}
+                                onChange={(event) => setExtensionPermissions((current) => {
+                                  const next = new Set(current[mandate.id] ?? []);
+                                  if (event.target.checked) {
+                                    next.add(permission);
+                                    if (
+                                      permission !== "profile"
+                                      && !mandate.permissions.includes("profile")
+                                    ) next.add("profile");
+                                  } else {
+                                    next.delete(permission);
+                                    if (permission === "profile") {
+                                      ["statistics", "media", "documents", "exports", "third_party_presentation"]
+                                        .forEach((dependent) => next.delete(
+                                          dependent as AgentMandatePermission,
+                                        ));
+                                    }
+                                  }
+                                  return { ...current, [mandate.id]: [...next] };
+                                })}
+                              />
+                              <span>{label}</span>
+                            </label>
+                          ))}
+                      </fieldset>
+                      <label>
+                        Message facultatif
+                        <textarea
+                          className={styles.textarea}
+                          maxLength={2000}
+                          value={extensionMessages[mandate.id] ?? ""}
+                          onChange={(event) => setExtensionMessages((current) => ({
+                            ...current,
+                            [mandate.id]: event.target.value,
+                          }))}
+                          placeholder="Expliquez l’usage prévu de ces nouveaux droits."
+                        />
+                      </label>
+                      <button
+                        disabled={busy || (extensionPermissions[mandate.id] ?? []).length === 0}
+                        type="button"
+                        onClick={() => void requestAdditionalPermissions(mandate)}
+                      >
+                        Envoyer la demande sécurisée
+                      </button>
+                    </div>
+                  ) : null}
+                  {(extensionRequests[mandate.id] ?? []).slice(0, 3).map((request) => (
+                    <div className={styles.consentFlow} key={request.id}>
+                      <p>
+                        <strong>
+                          Demande du {formatAgentSwissDate(request.createdAt)}
+                        </strong>
+                        <span>
+                          {request.requestedPermissions.length
+                            ? request.requestedPermissions.map((permission) =>
+                              permissionLabels[permission]).join(" · ")
+                            : [
+                              ...request.acceptedPermissions,
+                              ...request.refusedPermissions,
+                            ].map((permission) => permissionLabels[permission]).join(" · ")}
+                        </span>
+                      </p>
+                      <span className={styles.muted}>
+                        {request.status === "pending"
+                          ? `En attente · ${deliveryLabel(request.deliveryStatus)}`
+                          : request.status === "accepted" ? "Acceptée"
+                            : request.status === "partially_accepted" ? "Partiellement acceptée"
+                              : request.status === "refused" ? "Refusée"
+                                : request.status === "expired" ? "Expirée"
+                                  : "Révoquée"}
+                      </span>
+                    </div>
+                  ))}
                   {mandate.status === "requested" && mandate.athleteIdentityKind === "external" ? (
                     <div className={styles.consentFlow}>
                       <p><strong>Consentement externe</strong><span>1. Vérifiez l’adresse · 2. Préparez l’envoi · 3. L’athlète décide depuis le lien sécurisé.</span></p>

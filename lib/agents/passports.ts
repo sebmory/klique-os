@@ -54,18 +54,63 @@ const fixturePassportData = (athlete: AgentPortfolioAthlete): AthletePassportDat
   shortPresentation: athlete.identityKind === "external"
     ? "Profil déclaratif fictif financé par l’agence."
     : "Passport membre fictif partagé avec l’agence selon mandat.",
-  biography: "",
-  strengths: [],
-  birthDate: null,
-  nationalities: [],
-  heightCm: null,
-  weightKg: null,
+  biography: `${athlete.displayName} combine lecture du jeu, exigence collective et régularité dans les moments décisifs.`,
+  strengths: ["Lecture du jeu", "Intensité défensive", "Leadership collectif"],
+  birthDate: athlete.birthDate ?? "2002-04-18",
+  nationalities: [{ countryCode: "CH", countryName: athlete.country || "Suisse" }],
+  heightCm: athlete.heightCm ?? 178,
+  weightKg: 68,
   portraitUrl: athlete.portraitUrl,
   honours: [],
   gallery: [],
-  mediaLinks: [],
-  declaredCareer: [],
-  declaredSeasons: [],
+  mediaLinks: [{
+    id: `fixture-video-${athlete.athleteIdentityId}`,
+    kind: "highlight",
+    label: "Highlights · saison 2026–2027",
+    url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    description: "Sélection de séquences de match.",
+    eventDate: "2027-02-15",
+    opponent: "Sélection nationale",
+    competition: "Championnat suisse",
+    thumbnailUrl: null,
+    isPrimary: true,
+    provenance: "agency_declared",
+  }],
+  declaredCareer: [{
+    id: `fixture-career-${athlete.athleteIdentityId}`,
+    season: "2026–2027",
+    club: athlete.clubTeam,
+    team: "Équipe première",
+    competition: "Championnat suisse",
+    role: athlete.positionDiscipline,
+    summary: "Saison actuelle.",
+    provenance: "agency_declared",
+  }],
+  declaredSeasons: ["2023–2024", "2024–2025", "2025–2026", "2026–2027"]
+    .map((season, index) => ({
+      id: `fixture-season-${athlete.athleteIdentityId}-${index}`,
+      season,
+      club: athlete.clubTeam,
+      team: "Équipe première",
+      competition: "Championnat suisse",
+      metrics: [
+        { id: `points-${index}`, label: "Points / match", value: String(9.4 + index * 1.7).replace(".", ",") },
+        { id: `assists-${index}`, label: "Passes décisives / match", value: String(2.8 + index * 0.5).replace(".", ",") },
+        { id: `rebounds-${index}`, label: "Rebonds / match", value: String(3.7 + index * 0.4).replace(".", ",") },
+        { id: `minutes-${index}`, label: "Minutes / match", value: String(22 + index * 2) },
+        { id: `games-${index}`, label: "Matchs joués", value: String(18 + index) },
+        { id: `steals-${index}`, label: "Interceptions / match", value: String(1.1 + index * 0.1).replace(".", ",") },
+        { id: `blocks-${index}`, label: "Contres / match", value: String(0.2 + index * 0.1).replace(".", ",") },
+        { id: `turnovers-${index}`, label: "Pertes de balle / match", value: String(2.5 - index * 0.2).replace(".", ",") },
+        { id: `two-${index}`, label: "Réussite à 2 pts", value: `${48 + index} %` },
+        { id: `three-${index}`, label: "Réussite à 3 pts", value: `${32 + index} %` },
+        { id: `shots-${index}`, label: "Réussite aux tirs", value: `${42 + index} %` },
+        { id: `free-${index}`, label: "Lancers francs", value: `${76 + index} %` },
+      ],
+      source: "Déclaration de l’agence",
+      confirmedAt: "2027-02-15",
+      provenance: "agency_declared" as const,
+    })),
   sportingProject: {
     availability: athlete.availability,
     soughtProjects: "",
@@ -87,27 +132,26 @@ const fixtureBasketballStats = (athlete: AgentPortfolioAthlete): AthletePassport
   };
   const pointsAverage = statistic("Points", 10);
   const assistsAverage = statistic("Passes", 3);
-  const fixtureProfile = /\bmaya\b/i.test(athlete.displayName)
-    ? 0
-    : /\bin[eèé]s\b/i.test(athlete.displayName)
-      ? 1
-      : /\bsarah\b/i.test(athlete.displayName)
-        ? 2
-        : [...athlete.athleteIdentityId].reduce((total, character) => total + character.charCodeAt(0), 0) % 3;
-  const pointAdjustments = [
-    [-3.2, -2.1, -1, -0.2, 0.5, 1.1, 2, 2.9],
-    [-0.8, 2.6, -2.3, 1.7, -1.5, 2.1, -0.4, -1.4],
-    [-0.6, 0.1, -0.4, 0.3, 0.5, -0.2, 1.8, -1.5],
-  ][fixtureProfile];
-  const assistAdjustments = [
-    [-0.9, -0.5, -0.3, 0, 0.2, 0.3, 0.5, 0.7],
-    [0.1, 0.8, -0.7, 0.5, -0.6, 0.7, -0.2, -0.6],
-    [-0.3, 0.1, -0.1, 0.2, 0, 0.3, 0.5, -0.7],
-  ][fixtureProfile];
-  const points = pointAdjustments
-    .map((adjustment) => Math.max(0, Math.round(pointsAverage + adjustment)));
-  const assists = assistAdjustments
-    .map((adjustment) => Math.max(0, Math.round(assistsAverage + adjustment)));
+  const buildGameSeries = (average: number): number[] => {
+    const exactCount = [5, 4, 8, 3, 6, 7].find((count) =>
+      Number.isInteger(average * count)) ?? 10;
+    const offsets = exactCount === 5
+      ? [-2, -1, 0, 1, 2]
+      : [-3, -2, -1, 0, 1, 2, 3, -2, 1, 1].slice(0, exactCount);
+    const values = offsets.map((offset) => Math.max(0, Math.floor(average) + offset));
+    const targetTotal = Math.round(average * values.length);
+    const distributionOrder = values
+      .map((_, index) => index)
+      .sort((left, right) => Math.abs(offsets[left]) - Math.abs(offsets[right]));
+    let remaining = targetTotal - values.reduce((total, value) => total + value, 0);
+    for (let index = 0; remaining > 0; index += 1) {
+      values[distributionOrder[index % distributionOrder.length]] += 1;
+      remaining -= 1;
+    }
+    return values;
+  };
+  const points = buildGameSeries(pointsAverage);
+  const assists = buildGameSeries(assistsAverage);
   const totalPoints = points.reduce((total, value) => total + value, 0);
   const totalAssists = assists.reduce((total, value) => total + value, 0);
   return [{
@@ -115,7 +159,7 @@ const fixtureBasketballStats = (athlete: AgentPortfolioAthlete): AthletePassport
     club: athlete.clubTeam || "Club fictif",
     competition: "Championnat suisse",
     coverage: "documented_matches",
-    coverageLabel: "8 rencontres · Données de démonstration",
+    coverageLabel: `${points.length} rencontres · Données de démonstration`,
     summary: "Données de démonstration.",
     stats: [
       { key: "gamesPlayed", label: "Matchs", value: String(points.length) },

@@ -40,20 +40,25 @@ const isAssociationFootball = (sport: string): boolean =>
 
 export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: Props) {
   const [viewerAthleteId, setViewerAthleteId] = useState<string | null>(null);
+  const [playingMedia, setPlayingMedia] = useState<Record<string, boolean>>({});
   const viewerAthlete = projection.athletes.find((athlete) =>
     athlete.portfolio.athleteIdentityId === viewerAthleteId);
   const viewerPassport = viewerAthlete?.passport.passport;
   const contactHref = `mailto:${encodeURIComponent(projection.agency.contactEmail)}?subject=${encodeURIComponent(`Dossier ${projection.title}`)}`;
+  const singlePortrait = projection.athletes.length === 1
+    ? projection.athletes[0]?.summary.portraitUrl
+    : null;
+  const coverImageUrl = projection.coverImageUrl || singlePortrait;
 
   return (
     <main
       className={styles.document}
       data-layout={projection.athletes.length === 1 ? "single" : "selection"}
     >
-      {preview ? <div className={styles.previewBanner}>Prévisualisation exacte · droits recalculés maintenant</div> : null}
+      {preview ? <div className={styles.previewBanner}>Aperçu privé du dossier</div> : null}
       <header
         className={styles.cover}
-        style={projection.coverImageUrl ? { backgroundImage: `linear-gradient(90deg, rgb(0 0 0 / 90%), rgb(0 0 0 / 55%)), url("${projection.coverImageUrl}")` } : undefined}
+        style={coverImageUrl ? { backgroundImage: `linear-gradient(90deg, rgb(0 0 0 / 92%), rgb(0 0 0 / 50%)), url("${coverImageUrl}")` } : undefined}
       >
         <div className={styles.brand}>
           <div
@@ -89,57 +94,123 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
         <section className={styles.roster}>
           {projection.athletes.map((athlete, index) => {
             const passport = athlete.passport.passport;
-            const media = [
-              ...(athlete.passport.footballData?.highlights ?? []).map((highlight) => ({
-                label: highlight.label,
-                url: highlight.url,
-              })),
-              ...(passport?.data.mediaLinks ?? []).map((item) => ({
-                label: item.label,
-                url: item.url,
-              })),
-            ].filter((item) => /^https?:\/\/\S+$/i.test(item.url));
-            const portraitUrl = passport?.data.portraitUrl || athlete.portfolio.portraitUrl;
+            const summary = athlete.summary;
+            const portraitUrl = summary.portraitUrl;
+            const facts = [
+              summary.age === null ? null : { label: "Âge", value: `${summary.age} ans` },
+              summary.nationalities.length
+                ? { label: "Nationalité", value: summary.nationalities.join(" · ") }
+                : null,
+              summary.heightCm ? { label: "Taille", value: `${summary.heightCm} cm` } : null,
+              summary.weightKg ? { label: "Poids", value: `${summary.weightKg} kg` } : null,
+            ].filter((fact): fact is { label: string; value: string } => fact !== null);
+            const mainMedia = summary.primaryMedia;
+            const playing = Boolean(playingMedia[athlete.portfolio.athleteIdentityId]);
             return (
               <article className={styles.athlete} key={athlete.portfolio.athleteIdentityId}>
                 <div className={styles.athleteHeader}>
                   <div
                     className={styles.portrait}
                     style={portraitUrl ? { backgroundImage: `url("${portraitUrl}")` } : undefined}
-                  >
-                    {!athlete.portfolio.portraitUrl ? initials(athlete.portfolio.displayName) : null}
-                  </div>
+                    aria-label={portraitUrl ? `Portrait de ${athlete.portfolio.displayName}` : "Portrait non disponible"}
+                  />
                   <div className={styles.athleteIdentity}>
                     <span>{String(index + 1).padStart(2, "0")} · {athlete.portfolio.sport}</span>
                     <h2>{athlete.portfolio.displayName}</h2>
                     <p>{[
-                      passport?.data.positionDiscipline || athlete.portfolio.positionDiscipline,
-                      [
-                        passport?.data.clubTeam || athlete.portfolio.clubTeam,
-                        passport?.data.team,
-                      ].filter(Boolean).join(" · "),
-                      passport?.data.competition,
-                      athlete.portfolio.country,
+                      summary.position,
+                      [summary.club, summary.team].filter(Boolean).join(" · "),
+                      summary.competition,
                     ].filter(Boolean).join(" · ")}</p>
+                    {facts.length ? (
+                      <dl className={styles.identityFacts}>
+                        {facts.map((fact) => (
+                          <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+                        ))}
+                      </dl>
+                    ) : null}
                   </div>
                 </div>
                 <div className={styles.athleteBody}>
                   <div className={styles.pitch}>
                     <p className={styles.eyebrow}>Pourquoi ce profil</p>
                     <p>{athlete.argument}</p>
-                    {athlete.portfolio.availability ? (
+                    {summary.availability ? (
                       <div className={styles.availability}>
                         <span>Disponibilité</span>
-                        <strong>{athlete.portfolio.availability}</strong>
+                        <strong>{summary.availability}</strong>
+                      </div>
+                    ) : null}
+                    {summary.strengths.length ? (
+                      <div className={styles.strengths}>
+                        <span>Points forts</span>
+                        <ul>{summary.strengths.map((strength) => (
+                          <li key={strength}>{strength}</li>
+                        ))}</ul>
                       </div>
                     ) : null}
                   </div>
                   <div className={styles.statistics}>
-                    {(athlete.portfolio.keyStatistics ?? []).map((statistic) => (
-                      <div key={statistic.label}><strong>{statistic.value}</strong><span>{statistic.label}</span></div>
+                    {summary.statistics.map((statistic) => (
+                      <div key={statistic.key}>
+                        <strong>{statistic.value}</strong>
+                        <span>{statistic.label}</span>
+                        <small>
+                          {statistic.provenance === "official"
+                            ? "Donnée officielle"
+                            : "Donnée déclarative"}
+                        </small>
+                      </div>
                     ))}
                   </div>
                 </div>
+                {mainMedia ? (
+                  <section className={styles.featuredMedia}>
+                    <div className={styles.mediaHeading}>
+                      <div><p className={styles.eyebrow}>Vidéo principale</p><h3>{mainMedia.label}</h3></div>
+                      <p>{[
+                        mainMedia.eventDate
+                          ? new Intl.DateTimeFormat("fr-CH").format(new Date(mainMedia.eventDate))
+                          : "",
+                        mainMedia.opponent,
+                        mainMedia.competition,
+                      ].filter(Boolean).join(" · ")}</p>
+                    </div>
+                    <div className={styles.videoFrame}>
+                      {playing && mainMedia.youtubeId ? (
+                        <iframe
+                          src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(mainMedia.youtubeId)}?autoplay=1&rel=0`}
+                          title={mainMedia.label}
+                          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.videoPoster}
+                          style={mainMedia.thumbnailUrl
+                            ? { backgroundImage: `url("${mainMedia.thumbnailUrl}")` }
+                            : undefined}
+                          onClick={() => {
+                            if (mainMedia.youtubeId) {
+                              setPlayingMedia((current) => ({
+                                ...current,
+                                [athlete.portfolio.athleteIdentityId]: true,
+                              }));
+                            } else {
+                              window.open(mainMedia.url, "_blank", "noopener,noreferrer");
+                            }
+                          }}
+                        >
+                          <span><Play aria-hidden />Lire</span>
+                        </button>
+                      )}
+                    </div>
+                    <a href={mainMedia.url} target="_blank" rel="noreferrer">
+                      Ouvrir la vidéo dans un nouvel onglet <ExternalLink aria-hidden />
+                    </a>
+                  </section>
+                ) : null}
                 <div className={styles.athleteActions}>
                   {passport ? (
                     <button
@@ -149,7 +220,7 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
                       Consulter le Player Passport
                     </button>
                   ) : null}
-                  {media.map((item) => (
+                  {summary.secondaryMedia.map((item) => (
                     <a href={item.url} target="_blank" rel="noreferrer" key={`${item.label}-${item.url}`}>
                       <Play aria-hidden />{item.label}<ExternalLink aria-hidden />
                     </a>
@@ -173,7 +244,7 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
             <table>
               <thead>
                 <tr>
-                  <th>Métrique compatible</th>
+                  <th>Indicateur</th>
                   {projection.athletes.map((athlete) => (
                     <th key={athlete.portfolio.athleteIdentityId}>{athlete.portfolio.displayName}</th>
                   ))}
