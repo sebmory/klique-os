@@ -18,6 +18,7 @@ const deliveryErrorCode = (error: unknown): string => {
   if (
     error.message === "Transactional email provider is not configured"
     || error.message === "Brevo API key is not configured"
+    || error.message === "Transactional email idempotency key is invalid"
     || /^Transactional email [a-z-]+ (?:is invalid|is required)$/.test(error.message)
   ) return error.message;
   return "delivery_failed";
@@ -108,7 +109,7 @@ export const processPermissionExtensionDeliveries = async (
         requestUrl: String(row.request_url),
         expiresAt: new Date(String(row.expires_at)).toISOString(),
         minorStatus: String(row.minor_status) as "adult" | "minor" | "unknown",
-        idempotencyKey: String(row.idempotency_key),
+        idempotencyKey: String(row.id),
       }));
       const sent = await getAgentSql()`
         UPDATE agent_mandate_permission_request_outbox

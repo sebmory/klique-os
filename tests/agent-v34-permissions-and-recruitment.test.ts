@@ -87,7 +87,7 @@ describe("Agent V3.4 permission extensions", () => {
       requestUrl: "https://app.klique.ch/agent/permission-request?token=private",
       expiresAt: "2027-01-15T12:00:00.000Z",
       minorStatus: "adult",
-      idempotencyKey: "permission-extension:fixture",
+      idempotencyKey: "11111111-1111-4111-8111-111111111111",
     });
     expect(email.text).toContain("Chaque droit peut être accepté ou refusé séparément");
     expect(email.text).toContain("Les droits déjà accordés resteront inchangés");
