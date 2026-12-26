@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   queries: [] as string[],
+  values: [] as unknown[][],
   results: [] as Array<Array<Record<string, unknown>>>,
-  sql: vi.fn(async (strings: TemplateStringsArray) => {
+  sql: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     mocks.queries.push(Array.from(strings).join("?"));
+    mocks.values.push(values);
     return mocks.results.shift() ?? [];
   }),
 }));
@@ -18,6 +20,7 @@ import { decidePermissionExtensionRequest } from "@/lib/agents/permission-extens
 describe("permission extension decision PostgreSQL regressions", () => {
   beforeEach(() => {
     mocks.queries.length = 0;
+    mocks.values.length = 0;
     mocks.results.length = 0;
     mocks.sql.mockClear();
   });
@@ -55,5 +58,8 @@ describe("permission extension decision PostgreSQL regressions", () => {
     expect(mocks.queries[1]).toContain("cardinality(?::text[])");
     expect(mocks.queries[1]).toContain("'acceptedPermissions', ?::text[]");
     expect(mocks.queries[1]).toContain("'refusedPermissions', ?::text[]");
+    expect(mocks.queries[1]).toContain("permissions = consent.permissions");
+    expect(mocks.queries[1]).toContain("SET status = 'used', used_at = NOW()");
+    expect(mocks.values[1]).toContainEqual(["profile", "exports"]);
   });
 });

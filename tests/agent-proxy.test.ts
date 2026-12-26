@@ -4,6 +4,7 @@ import {
   handleKliqueProxyRequest,
   isAgentAllowedRoute,
   isAgentFeatureRoute,
+  isPublicPermissionExtensionRoute,
   isPublicRecruitmentDossierRoute,
   isScheduledAgentConsentDelivery,
   isScheduledAgentExternalPassportRefresh,
@@ -39,6 +40,27 @@ describe("Agent proxy allowlist", () => {
     expect(isPublicRecruitmentDossierRoute("/api/agent/dossiers", "GET")).toBe(false);
   });
 
+  it("exposes only the permission decision page and its GET/POST API publicly", () => {
+    expect(isPublicPermissionExtensionRoute("/agent/permission-request", "GET")).toBe(true);
+    expect(isPublicPermissionExtensionRoute("/agent/permission-request", "POST")).toBe(false);
+    expect(isPublicPermissionExtensionRoute(
+      "/api/public/agent-permission-extensions",
+      "GET",
+    )).toBe(true);
+    expect(isPublicPermissionExtensionRoute(
+      "/api/public/agent-permission-extensions",
+      "POST",
+    )).toBe(true);
+    expect(isPublicPermissionExtensionRoute(
+      "/api/public/agent-permission-extensions",
+      "DELETE",
+    )).toBe(false);
+    expect(isPublicPermissionExtensionRoute(
+      "/api/public/agent-permission-extensions/other",
+      "GET",
+    )).toBe(false);
+  });
+
   it("blocks every Agent surface before authentication while the feature is disabled", async () => {
     vi.stubEnv("KLIQUE_AGENT_ACCESS_ENABLED", "false");
     const protect = vi.fn();
@@ -53,6 +75,8 @@ describe("Agent proxy allowlist", () => {
       "/api/athlete/agent",
       "/api/public/agent-consent",
       "/api/public/agent-authorizations",
+      "/agent/permission-request",
+      "/api/public/agent-permission-extensions",
       "/api/recruitment-dossiers/public/private-token/pdf",
       "/api/internal/agent-mandate-expiration",
     ]) {

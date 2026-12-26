@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   authMock,
@@ -114,6 +114,10 @@ describe("proxy local-first access", () => {
 
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("opens only GET public athlete pages without opening an API or similarly named route", async () => {
     expect(isPublicAthletesPage("/athletes", "GET")).toBe(true);
     expect(isPublicAthletesPage("/athletes/mila-martin", "GET")).toBe(true);
@@ -127,6 +131,25 @@ describe("proxy local-first access", () => {
 
     await handleKliqueProxyRequest(publicAuth, request("/today"));
     expect(protect).toHaveBeenCalledOnce();
+  });
+
+  it("opens the permission decision flow without a Clerk session", async () => {
+    vi.stubEnv("KLIQUE_AGENT_ACCESS_ENABLED", "true");
+    const publicAuth = makeAuth(null);
+    const responses = await Promise.all([
+      handleKliqueProxyRequest(publicAuth, request("/agent/permission-request?token=private")),
+      handleKliqueProxyRequest(
+        publicAuth,
+        request("/api/public/agent-permission-extensions?token=private"),
+      ),
+      handleKliqueProxyRequest(
+        publicAuth,
+        request("/api/public/agent-permission-extensions", "POST"),
+      ),
+    ]);
+
+    responses.forEach(expectAllowed);
+    expect(protect).not.toHaveBeenCalled();
   });
 
   it("allows only GET on the exact scheduled Sports Watch Cron path past Clerk", async () => {

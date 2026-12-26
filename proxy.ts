@@ -38,6 +38,7 @@ export const isAgentFeatureRoute = (pathname: string): boolean =>
   || pathname.startsWith("/api/athlete/agent/")
   || pathname === "/api/public/agent-consent"
   || pathname === "/api/public/agent-authorizations"
+  || pathname === "/api/public/agent-permission-extensions"
   || pathname.startsWith("/api/recruitment-dossiers/")
   || pathname.startsWith("/api/internal/agent-");
 
@@ -95,6 +96,16 @@ export const isPublicRecruitmentDossierRoute = (pathname: string, method: string
   && (
     pathname.startsWith("/dossier/")
     || /^\/api\/recruitment-dossiers\/public\/[^/]+\/pdf$/.test(pathname)
+  );
+
+export const isPublicPermissionExtensionRoute = (
+  pathname: string,
+  method: string,
+): boolean =>
+  (pathname === "/agent/permission-request" && method === "GET")
+  || (
+    pathname === "/api/public/agent-permission-extensions"
+    && (method === "GET" || method === "POST")
   );
 
 export const isProspectPassPage = (pathname: string): boolean => pathname === "/join/pass";
@@ -349,6 +360,7 @@ const isUnauthenticatedPublicRequest = (request: NextRequest): boolean => {
     || isPublicSeoMetadataRoute(pathname, request.method)
     || isPublicPassPage(pathname)
     || isPublicRecruitmentDossierRoute(pathname, request.method)
+    || isPublicPermissionExtensionRoute(pathname, request.method)
     || isPublicKliqueStatsApi(pathname, request.method)
     || isPublicMembershipPlansApi(pathname, request.method)
     || isScheduledSportsWatchRefreshCron(pathname, request.method)
