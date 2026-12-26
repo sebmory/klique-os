@@ -740,6 +740,10 @@
   font-weight: 750;
 }
 
+.permissionExtensionToggle {
+  align-self: flex-start;
+}
+
 .consentFlow {
   width: min(390px, 100%);
   display: grid;

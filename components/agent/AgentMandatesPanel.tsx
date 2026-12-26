@@ -330,6 +330,7 @@ export function AgentMandatesPanel() {
                   {mandate.status === "active"
                     && mandate.permissions.length < Object.keys(permissionLabels).length ? (
                       <button
+                        className={styles.permissionExtensionToggle}
                         disabled={busy}
                         type="button"
                         onClick={() => setExtensionOpen((current) =>

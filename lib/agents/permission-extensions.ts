@@ -309,7 +309,7 @@ export const createPermissionExtensionRequest = async (
         'kind', 'permission_extension',
         'requestId', request.id,
         'permissions', ${permissions}::text[],
-        'messageProvided', ${Boolean(message)}
+        'messageProvided', ${Boolean(message)}::boolean
       )
     FROM inserted_request request
     JOIN queued ON queued.request_id = request.id
