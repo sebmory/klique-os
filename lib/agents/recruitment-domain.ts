@@ -1,6 +1,7 @@
 import type { AgentAgency, AgentPortfolioAthlete } from "./domain";
 import type { AgentPassportProjection } from "./passports";
 import type { DeclaredMetricMeasure } from "@/lib/athlete-passports/declared-performance";
+import { formatStatisticValue } from "@/lib/athlete-passports/statistic-format";
 
 export const recruitmentDossierStatuses = [
   "draft",
@@ -108,8 +109,16 @@ export type RecruitmentAthleteStatistic = {
   label: string;
   value: string;
   measure: DeclaredMetricMeasure;
-  provenance: "official" | "declared";
+  provenance: "official" | "verified" | "declared" | "unknown";
+  season?: string;
+  competition?: string;
 };
+
+export const recruitmentProvenanceLabel = (
+  provenance: RecruitmentAthleteStatistic["provenance"],
+): string => provenance === "official" ? "officiel"
+  : provenance === "verified" ? "vérifié"
+    : provenance === "declared" ? "déclaré" : "source non précisée";
 
 export type RecruitmentAthleteMedia = {
   label: string;
@@ -128,6 +137,7 @@ export type RecruitmentAthleteSummary = {
   nationalities: string[];
   heightCm: number | null;
   weightKg: number | null;
+  wingspanCm: number | null;
   position: string;
   club: string;
   team: string;
@@ -248,20 +258,35 @@ export const buildCompatibleComparison = (
   if (!sport || athletes.some((athlete) =>
     athlete.portfolio.sport.trim().toLocaleLowerCase("fr") !== sport)) return [];
 
+  const normalizeContext = (value: string | undefined) =>
+    value?.trim().toLocaleLowerCase("fr") ?? "";
   const statisticMaps = athletes.map((athlete) =>
-    new Map(athlete.summary.statistics.map((statistic) => [
-      statistic.key,
-      statistic,
-    ])));
+    new Map(athlete.summary.statistics
+      .filter((statistic) => normalizeContext(statistic.season) && normalizeContext(statistic.competition))
+      .map((statistic) => [
+        JSON.stringify([
+          statistic.provenance,
+          statistic.key,
+          statistic.measure,
+          normalizeContext(statistic.season),
+          normalizeContext(statistic.competition),
+        ]),
+        statistic,
+      ])));
   const compatibleKeys = [...(statisticMaps[0]?.keys() ?? [])]
     .filter((key) => statisticMaps.every((statistics) => statistics.has(key)));
 
   return compatibleKeys.map((key) => ({
-    label: statisticMaps[0]?.get(key)?.label ?? key,
+    label: `${statisticMaps[0]?.get(key)?.label ?? key} · ${
+      recruitmentProvenanceLabel(statisticMaps[0]?.get(key)?.provenance ?? "unknown")
+    }`,
     values: athletes.map((athlete, index) => ({
       athleteIdentityId: athlete.portfolio.athleteIdentityId,
       athleteName: athlete.portfolio.displayName,
-      value: statisticMaps[index]?.get(key)?.value ?? "",
+      value: (() => {
+        const statistic = statisticMaps[index]?.get(key);
+        return statistic ? formatStatisticValue(statistic.value, statistic.measure) : "";
+      })(),
     })),
   }));
 };

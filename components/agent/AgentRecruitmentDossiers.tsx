@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  Download,
   Eye,
   Files,
   Link2,
@@ -14,7 +15,8 @@ import {
   ShieldOff,
   X,
 } from "lucide-react";
-import type { AgentMandate, AgentPortfolioAthlete } from "@/lib/agents/domain";
+import type { AgentMandate, AgentMandatePermission, AgentPortfolioAthlete } from "@/lib/agents/domain";
+import { agentPermissionDetails } from "@/lib/agents/permission-descriptions";
 import type {
   RecruitmentDossier,
   RecruitmentDossierDraftInput,
@@ -73,6 +75,10 @@ const defaultExpiration = (): string => {
   date.setDate(date.getDate() + 30);
   return date.toISOString().slice(0, 10);
 };
+
+const dossierPermissions: AgentMandatePermission[] = [
+  "profile", "statistics", "media", "availability", "third_party_presentation", "exports",
+];
 
 export function AgentRecruitmentDossiers() {
   const initialized = useRef(false);
@@ -211,6 +217,32 @@ export function AgentRecruitmentDossiers() {
     }
   };
 
+  const downloadPdf = async () => {
+    if (!draft.id) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/agent/dossiers/${encodeURIComponent(draft.id)}/pdf`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const payload = await response.json();
+        throw new Error(payload?.message || "Téléchargement indisponible.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "dossier-recrutement.pdf";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(agentErrorFeedback(error, "Le PDF n’a pas pu être téléchargé."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleAthlete = (athleteIdentityId: string) => {
     setDraft((current) => ({
       ...current,
@@ -243,26 +275,28 @@ export function AgentRecruitmentDossiers() {
     }
   };
 
-  const requestExportPermission = async (mandateId: string) => {
+  const requestDossierPermissions = async (mandate: AgentMandate) => {
     try {
+      const permissions = dossierPermissions.filter((permission) =>
+        !mandate.permissions.includes(permission));
       await request(
-        `/api/agent/mandates/${encodeURIComponent(mandateId)}/permission-extensions`,
+        `/api/agent/mandates/${encodeURIComponent(mandate.id)}/permission-extensions`,
         {
           method: "POST",
           body: JSON.stringify({
-            permissions: ["exports"],
-            message: "Autorisation demandée pour permettre le téléchargement PDF du dossier de recrutement.",
+            permissions,
+            message: "Autorisations demandées pour le dossier de recrutement.",
           }),
         },
       );
       setMessage(agentFeedback(
-        "La demande d’autorisation d’export a été envoyée. Le PDF restera indisponible jusqu’à son acceptation.",
+        "La demande d’autorisation a été envoyée. Les droits restent inchangés jusqu’à son acceptation.",
         "success",
       ));
     } catch (error) {
       setMessage(agentErrorFeedback(
         error,
-        "La demande d’autorisation d’export n’a pas pu être envoyée.",
+        "La demande d’autorisation n’a pas pu être envoyée.",
       ));
     }
   };
@@ -301,7 +335,7 @@ export function AgentRecruitmentDossiers() {
           <h1 className={styles.title}>Dossiers</h1>
           <p className={styles.subtitle}>Composez une sélection privée, contrôlée et cohérente avec les consentements actifs.</p>
         </div>
-        <button type="button" onClick={() => setDraft(emptyDraft())}><Plus aria-hidden />Nouveau dossier</button>
+        <button type="button" onClick={() => { setDraft(emptyDraft()); setShareUrl(""); }}><Plus aria-hidden />Nouveau dossier</button>
       </div>
 
       <AgentStatusMessage feedback={message} />
@@ -314,7 +348,7 @@ export function AgentRecruitmentDossiers() {
               <button
                 type="button"
                 className={draft.id === dossier.id ? styles.dossierListActive : ""}
-                onClick={() => setDraft(draftFromDossier(dossier))}
+                onClick={() => { setDraft(draftFromDossier(dossier)); setShareUrl(""); }}
                 key={dossier.id}
               >
                 <span><strong>{dossier.title}</strong><small>{dossier.recipientClub}</small></span>
@@ -328,11 +362,15 @@ export function AgentRecruitmentDossiers() {
           <article className={styles.panel}>
             <div className={styles.panelHeader}>
               <div><p className={styles.sectionEyebrow}>Configuration</p><h2>{draft.id ? "Modifier le dossier" : "Créer un dossier"}</h2></div>
-              <div className={styles.inlineActions}>
+              <div className={`${styles.inlineActions} ${styles.dossierActions}`}>
                 <button type="button" disabled={busy || !draft.id} onClick={() => void openPreview()}><Eye aria-hidden />Prévisualiser</button>
+                <button type="button" disabled={busy || !draft.id} onClick={() => void downloadPdf()}><Download aria-hidden />Télécharger le PDF</button>
+                {draft.id ? <a href="#dossier-liens">Gérer les liens privés</a> : null}
+                <button type="button" disabled={busy || !draft.id || fixturesReadOnly} onClick={() => void action("share")}><Link2 aria-hidden />Créer un lien privé</button>
                 <button type="button" disabled={busy || fixturesReadOnly} onClick={() => void save()}><Save aria-hidden />Enregistrer</button>
               </div>
             </div>
+            {draft.id ? <p className={styles.muted}>Le PDF utilise la dernière version enregistrée du dossier.</p> : null}
             <div className={styles.formGrid}>
               <label>Titre<input className={styles.input} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
               <label>Saison recherchée<input className={styles.input} value={draft.targetSeason} onChange={(event) => setDraft({ ...draft, targetSeason: event.target.value })} placeholder="2027–2028" /></label>
@@ -401,9 +439,12 @@ export function AgentRecruitmentDossiers() {
           ) : null}
 
           {draft.id ? (
-            <article className={styles.panel}>
+            <article className={styles.panel} id="dossier-liens">
               <div className={styles.panelHeader}><div><p className={styles.sectionEyebrow}>Partage privé</p><h2>Diffusion et suivi</h2></div><span className={styles.badge}>{selectedDossier ? statusLabel[selectedDossier.status] : "Brouillon"}</span></div>
               <div className={styles.shareGrid}>
+                {selectedDossier?.shares.length && !shareUrl ? (
+                  <p className={styles.muted}>Les liens existants ne peuvent pas être récupérés : seul leur condensat est conservé. Créez explicitement un nouveau lien si nécessaire.</p>
+                ) : null}
                 <label>Expiration<input className={styles.input} type="date" value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} /></label>
                 <button type="button" disabled={busy || fixturesReadOnly} onClick={() => void action("share")}><Link2 aria-hidden />Créer un lien privé</button>
                 {shareUrl ? (
@@ -423,34 +464,38 @@ export function AgentRecruitmentDossiers() {
               {mandates.filter((mandate) =>
                 mandate.status === "active"
                 && selectedIds.has(mandate.athleteIdentityId)
-                && !mandate.permissions.includes("exports")).length ? (
+                && dossierPermissions.some((permission) => !mandate.permissions.includes(permission))).length ? (
                   <div className={styles.consentFlow}>
                     <p>
-                      <strong>Exports indisponibles pour certains profils</strong>
+                      <strong>Droits manquants pour certains profils</strong>
                       <span>
-                        Le lien web reste utilisable selon les droits accordés. Le PDF exclut tout
-                        profil sans autorisation d’export explicite.
+                        Les informations et exports restent limités aux autorisations accordées.
                       </span>
                     </p>
                     {mandates.filter((mandate) =>
                       mandate.status === "active"
                       && selectedIds.has(mandate.athleteIdentityId)
-                      && !mandate.permissions.includes("exports")).map((mandate) => (
+                      && dossierPermissions.some((permission) => !mandate.permissions.includes(permission))).map((mandate) => (
+                      <div key={mandate.id}>
+                        <p>{mandate.athleteName} : {dossierPermissions
+                          .filter((permission) => !mandate.permissions.includes(permission))
+                          .map((permission) => agentPermissionDetails[permission].label)
+                          .join(", ")}</p>
                         <button
                           type="button"
-                          key={mandate.id}
                           disabled={busy || fixturesReadOnly}
-                          onClick={() => void requestExportPermission(mandate.id)}
+                          onClick={() => void requestDossierPermissions(mandate)}
                         >
-                          Demander l’autorisation pour {mandate.athleteName}
+                          Demander ces droits pour {mandate.athleteName}
                         </button>
+                      </div>
                       ))}
                   </div>
                 ) : null}
               {selectedDossier?.shares.length ? (
                 <div className={styles.trackingGrid}>
-                  <div><strong>{selectedDossier.tracking.viewCount}</strong><span>consultations cumulées</span></div>
-                  <div><strong>{selectedDossier.tracking.downloadCount}</strong><span>téléchargements cumulés</span></div>
+                  <div><strong>{selectedDossier.tracking.viewCount}</strong><span>consultation{selectedDossier.tracking.viewCount === 1 ? " cumulée" : "s cumulées"}</span></div>
+                  <div><strong>{selectedDossier.tracking.downloadCount}</strong><span>téléchargement{selectedDossier.tracking.downloadCount === 1 ? " cumulé" : "s cumulés"}</span></div>
                   <div><strong>{selectedDossier.tracking.lastViewedAt ? new Intl.DateTimeFormat("fr-CH").format(new Date(selectedDossier.tracking.lastViewedAt)) : "Jamais"}</strong><span>dernière consultation</span></div>
                 </div>
               ) : null}

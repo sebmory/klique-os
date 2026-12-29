@@ -14,6 +14,23 @@ import { isTrustedRecruitmentVisualUrl } from "./recruitment-domain";
 const fixtureVisualPrefix = "/agent-demo/";
 const allowedRemoteContentTypes = new Set<string>(allowedVisualContentTypes);
 
+const isTrustedPdfVisualUrl = (value: string): boolean => {
+  if (isTrustedRecruitmentVisualUrl(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:"
+      && url.hostname === "i.ytimg.com"
+      && !url.port
+      && !url.username
+      && !url.password
+      && !url.search
+      && !url.hash
+      && /^\/vi\/[A-Za-z0-9_-]{11}\/hqdefault\.jpg$/.test(url.pathname);
+  } catch {
+    return false;
+  }
+};
+
 export type RecruitmentPdfVisualResult =
   | { status: "loaded"; bytes: Uint8Array }
   | { status: "fallback"; reason: "missing" | "untrusted" | "unavailable" | "invalid" };
@@ -34,7 +51,7 @@ const readFixtureVisual = async (source: string): Promise<Uint8Array | null> => 
 };
 
 const readRemoteVisual = async (source: string): Promise<Uint8Array | null> => {
-  if (!isTrustedRecruitmentVisualUrl(source)) return null;
+  if (!isTrustedPdfVisualUrl(source)) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5_000);
   try {
@@ -44,7 +61,7 @@ const readRemoteVisual = async (source: string): Promise<Uint8Array | null> => {
       signal: controller.signal,
       headers: { accept: "image/jpeg,image/png,image/webp" },
     });
-    if (!response.ok || !isTrustedRecruitmentVisualUrl(response.url)) return null;
+    if (!response.ok || !isTrustedPdfVisualUrl(response.url)) return null;
     const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
     const declaredLength = Number(response.headers.get("content-length") ?? "0");
     if (
@@ -80,7 +97,7 @@ export const loadRecruitmentPdfVisual = async (
 ): Promise<RecruitmentPdfVisualResult> => {
   if (!source) return { status: "fallback", reason: "missing" };
   const trustedFixture = isAgentFixturesEnabled() && source.startsWith(fixtureVisualPrefix);
-  if (!trustedFixture && !isTrustedRecruitmentVisualUrl(source)) {
+  if (!trustedFixture && !isTrustedPdfVisualUrl(source)) {
     return { status: "fallback", reason: "untrusted" };
   }
 

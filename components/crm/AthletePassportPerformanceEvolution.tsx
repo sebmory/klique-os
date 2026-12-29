@@ -8,6 +8,7 @@ import {
   type DeclaredPerformanceSeries,
 } from "@/lib/athlete-passports/declared-performance";
 import type { AthletePassportDeclaredSeason } from "@/types/athlete-passport";
+import { formatStatisticNumber, formatStatisticValue } from "@/lib/athlete-passports/statistic-format";
 import styles from "./AthletePassportPerformanceEvolution.module.css";
 
 const width = 720;
@@ -66,7 +67,7 @@ function EvolutionChart({ series }: { series: DeclaredPerformanceSeries }) {
                 <circle cx={x} cy={y} r="8" className={styles.pointHalo} />
                 <circle cx={x} cy={y} r="4.5" className={styles.point} />
                 <text x={x} y={Math.max(20, y - 14)} textAnchor="middle" className={styles.value}>
-                  {point.displayValue}
+                  {point.displayValue ? formatStatisticValue(point.displayValue, series.metric.measure) : ""}
                 </text>
               </>
             ) : (
@@ -101,11 +102,7 @@ export function AthletePassportPerformanceEvolution({
   const selected = series.find((item) => item.id === selectedId) ?? series[0];
   if (!selected) return null;
   const progress = summarizeDeclaredProgress(selected);
-  const numberFormat = new Intl.NumberFormat("fr-CH", {
-    maximumFractionDigits: 2,
-  });
-  const signed = (value: number): string =>
-    `${value > 0 ? "+" : ""}${numberFormat.format(value)}`;
+  const signed = (value: number): string => formatStatisticNumber(value, { signed: true });
 
   return (
     <div className={styles.evolution}>

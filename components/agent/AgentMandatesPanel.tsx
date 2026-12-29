@@ -283,7 +283,7 @@ export function AgentMandatesPanel() {
             un contrat professionnel de représentation.
           </p>
         </div>
-        <div className={styles.quota}><strong>{mandates.filter((item) => item.status === "active").length}</strong><span>Relations actives</span></div>
+        <div className={styles.quota}><strong>{mandates.filter((item) => item.status === "active").length}</strong><span>{mandates.filter((item) => item.status === "active").length === 1 ? "Relation active" : "Relations actives"}</span></div>
       </div>
 
       <AgentStatusMessage feedback={message} />

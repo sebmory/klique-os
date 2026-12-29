@@ -2,6 +2,7 @@ import type {
   AthletePassportDeclaredMetric,
   AthletePassportDeclaredSeason,
 } from "@/types/athlete-passport";
+import { formatStatisticValue } from "./statistic-format";
 
 export type DeclaredMetricMeasure = "total" | "average" | "percentage" | "value";
 
@@ -327,7 +328,7 @@ export const declaredSeasonMetricRows = (
   .map((definition) => {
     const source = findDeclaredMetric(season.metrics, definition.key, sport);
     return source?.value.trim()
-      ? { label: definition.label, value: source.value.trim() }
+      ? { label: definition.label, value: formatStatisticValue(source.value, definition.measure) }
       : null;
   })
   .filter((row): row is { label: string; value: string } => row !== null);

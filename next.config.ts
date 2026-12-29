@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   experimental: {
+    ...(process.env.KLIQUE_BUILD_WORKERS === "2" ? { cpus: 2 } : {}),
     serverActions: {
       bodySizeLimit: "10mb",
     },

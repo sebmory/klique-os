@@ -823,6 +823,19 @@ const fixtureSnapshot = (): RecruitmentDossierSnapshot => {
   };
 };
 
+const exportableRecruitmentProjection = (
+  projection: RecruitmentDossierPublicProjection,
+): RecruitmentDossierPublicProjection => {
+  const athletes = projection.athletes.filter((athlete) => athlete.passport.canExport);
+  if (!athletes.length) throw new Error("Recruitment export unavailable");
+  return {
+    ...projection,
+    athletes,
+    comparison: buildCompatibleComparison(athletes),
+    canDownload: true,
+  };
+};
+
 export const loadPublicRecruitmentDossier = async (
   token: string,
   accessKind: "view" | "download" = "view",
@@ -835,13 +848,14 @@ export const loadPublicRecruitmentDossier = async (
     if (!share || !isRecruitmentShareAccessible(share.status, share.expiresAt)) {
       throw new Error("Recruitment share unavailable");
     }
-    return projectSnapshot(
+    const projection = await projectSnapshot(
       await publicContext(agency.workspaceId, agency.id),
       fixtureDossierId,
       1,
       fixtureSnapshot(),
       share.expiresAt,
     );
+    return accessKind === "download" ? exportableRecruitmentProjection(projection) : projection;
   }
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const rows = await getSql()`
@@ -875,7 +889,7 @@ export const loadPublicRecruitmentDossier = async (
   const agencyId = stringValue(row.agency_id);
   const dossierId = stringValue(row.dossier_id);
   const context = await publicContext(workspaceId, agencyId);
-  const projection = await projectSnapshot(
+  const projected = await projectSnapshot(
     context,
     dossierId,
     Number(row.version),
@@ -891,12 +905,8 @@ export const loadPublicRecruitmentDossier = async (
     }),
     new Date(stringValue(row.expires_at)).toISOString(),
   );
-  if (accessKind === "download") {
-    projection.athletes = projection.athletes.filter((athlete) => athlete.passport.canExport);
-    projection.comparison = buildCompatibleComparison(projection.athletes);
-    projection.canDownload = projection.athletes.length > 0;
-    if (!projection.canDownload) throw new Error("Recruitment export unavailable");
-  }
+  const projection = accessKind === "download"
+    ? exportableRecruitmentProjection(projected) : projected;
   await getSql()`
     WITH tracked AS (
       UPDATE agent_recruitment_dossier_shares

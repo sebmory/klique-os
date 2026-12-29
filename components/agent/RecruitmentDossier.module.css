@@ -3,6 +3,7 @@
   color: #171717;
   background: #f3efe6;
   font-family: var(--kl-typography-families-body);
+  overflow-wrap: anywhere;
 }
 
 .previewBanner {
@@ -18,7 +19,7 @@
 }
 
 .cover {
-  min-height: min(760px, 86vh);
+  min-height: min(680px, 85vh);
   padding: clamp(24px, 6vw, 72px);
   display: grid;
   align-content: space-between;
@@ -101,6 +102,11 @@
 .coverCopy > div {
   font-size: clamp(1.05rem, 2vw, 1.5rem);
   font-weight: 750;
+}
+
+.coverAthlete {
+  margin-bottom: 12px;
+  color: #ffd500;
 }
 
 .coverMeta {
@@ -229,6 +235,10 @@
   gap: 48px;
 }
 
+.athleteBody[data-statistics="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .pitch > p:last-of-type {
   font-size: 1.05rem;
   line-height: 1.65;
@@ -290,6 +300,7 @@
 }
 
 .statistics > div {
+  min-width: 0;
   min-height: 90px;
   padding: 16px;
   display: grid;
@@ -317,6 +328,94 @@
   margin-top: 7px;
   color: #8a826f;
   font-size: 0.62rem;
+}
+
+.history {
+  padding: 0 clamp(24px, 5vw, 58px) clamp(24px, 5vw, 58px);
+}
+
+.history h3 {
+  margin: 0 0 18px;
+  font-size: clamp(1.4rem, 3vw, 2.4rem);
+  letter-spacing: -0.035em;
+}
+
+.evolutionPanel {
+  padding: clamp(16px, 3vw, 26px);
+  border-radius: 16px;
+  color: #f7f0db;
+  background: #171713;
+}
+
+.seasonDetails {
+  margin-top: 16px;
+}
+
+.seasonDetails summary {
+  padding: 12px 0;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.progression,
+.seasons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+
+.progression {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.progression li,
+.seasons article {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: #f3efe6;
+}
+
+.progression strong,
+.progression span,
+.progression b {
+  display: block;
+}
+
+.progression span,
+.seasons p {
+  margin: 5px 0;
+  color: #716e67;
+  font-size: 0.75rem;
+}
+
+.progression b {
+  margin-top: 8px;
+  font-size: 1.15rem;
+}
+
+.seasons h4 {
+  margin: 0;
+}
+
+.seasons dl {
+  margin: 12px 0 0;
+}
+
+.seasons dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 0.75rem;
+}
+
+.seasons dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 800;
 }
 
 .featuredMedia {
@@ -522,7 +621,7 @@
 
 @media (max-width: 720px) {
   .cover {
-    min-height: 680px;
+    min-height: min(560px, 80vh);
   }
 
   .coverMeta,

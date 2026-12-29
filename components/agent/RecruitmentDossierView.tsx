@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, FileDown, Mail, Play } from "lucide-react";
 import { AthletePassportBadmintonPreview } from "@/components/crm/AthletePassportBadmintonPreview";
 import { AthletePassportBasketballPreview } from "@/components/crm/AthletePassportBasketballPreview";
 import { AthletePassportFootballPreview } from "@/components/crm/AthletePassportFootballPreview";
+import { AthletePassportPerformanceEvolution } from "@/components/crm/AthletePassportPerformanceEvolution";
+import {
+  buildDeclaredPerformanceSeries,
+  declaredSeasonMetricRows,
+  sortDeclaredSeasons,
+} from "@/lib/athlete-passports/declared-performance";
+import { formatStatisticValue } from "@/lib/athlete-passports/statistic-format";
 import type { RecruitmentDossierPublicProjection } from "@/lib/agents/recruitment-domain";
 import type { AthletePassportFootballData } from "@/types/athlete-passport";
 import styles from "./RecruitmentDossier.module.css";
@@ -38,16 +45,29 @@ const isAssociationFootball = (sport: string): boolean =>
   /\bfootball\b/i.test(sport)
   && !/\b(?:football\s+am[eé]ricain|foot\s+us|futsal)\b/i.test(sport);
 
+const statisticProvenanceLabels = {
+  official: "Donnée officielle",
+  verified: "Donnée vérifiée",
+  declared: "Donnée déclarée",
+  unknown: "Source non précisée",
+} as const;
+
 export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: Props) {
   const [viewerAthleteId, setViewerAthleteId] = useState<string | null>(null);
   const [playingMedia, setPlayingMedia] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const athleteId = new URLSearchParams(window.location.hash.slice(1)).get("passport");
+    if (!athleteId || !projection.athletes.some((athlete) =>
+      athlete.portfolio.athleteIdentityId === athleteId && athlete.passport.passport)) return;
+    const timer = window.setTimeout(() => setViewerAthleteId(athleteId), 0);
+    return () => window.clearTimeout(timer);
+  }, [projection.athletes]);
   const viewerAthlete = projection.athletes.find((athlete) =>
     athlete.portfolio.athleteIdentityId === viewerAthleteId);
   const viewerPassport = viewerAthlete?.passport.passport;
   const contactHref = `mailto:${encodeURIComponent(projection.agency.contactEmail)}?subject=${encodeURIComponent(`Dossier ${projection.title}`)}`;
-  const singlePortrait = projection.athletes.length === 1
-    ? projection.athletes[0]?.summary.portraitUrl
-    : null;
+  const singleAthlete = projection.athletes.length === 1 ? projection.athletes[0] : null;
+  const singlePortrait = singleAthlete?.summary.portraitUrl;
   const coverImageUrl = projection.coverImageUrl || singlePortrait;
 
   return (
@@ -72,6 +92,12 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
         <div className={styles.coverCopy}>
           <p>Pour {projection.recipientClub}</p>
           <h1>{projection.title}</h1>
+          {singleAthlete ? (
+            <div className={styles.coverAthlete}>
+              {singleAthlete.portfolio.displayName}
+              {singleAthlete.summary.position ? ` · ${singleAthlete.summary.position}` : ""}
+            </div>
+          ) : null}
           <div>{projection.targetSeason || "Saison à définir"}</div>
         </div>
         <div className={styles.coverMeta}>
@@ -103,9 +129,15 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
                 : null,
               summary.heightCm ? { label: "Taille", value: `${summary.heightCm} cm` } : null,
               summary.weightKg ? { label: "Poids", value: `${summary.weightKg} kg` } : null,
+              summary.wingspanCm ? { label: "Envergure", value: `${summary.wingspanCm} cm` } : null,
             ].filter((fact): fact is { label: string; value: string } => fact !== null);
             const mainMedia = summary.primaryMedia;
             const playing = Boolean(playingMedia[athlete.portfolio.athleteIdentityId]);
+            const declaredSeasons = sortDeclaredSeasons(passport?.data.declaredSeasons ?? []);
+            const progression = buildDeclaredPerformanceSeries(
+              declaredSeasons,
+              passport?.data.sport,
+            );
             return (
               <article className={styles.athlete} key={athlete.portfolio.athleteIdentityId}>
                 <div className={styles.athleteHeader}>
@@ -131,7 +163,7 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
                     ) : null}
                   </div>
                 </div>
-                <div className={styles.athleteBody}>
+                <div className={styles.athleteBody} data-statistics={summary.statistics.length > 0}>
                   <div className={styles.pitch}>
                     <p className={styles.eyebrow}>Pourquoi ce profil</p>
                     <p>{athlete.argument}</p>
@@ -150,20 +182,45 @@ export function RecruitmentDossierView({ projection, pdfUrl, preview = false }: 
                       </div>
                     ) : null}
                   </div>
-                  <div className={styles.statistics}>
+                  {summary.statistics.length ? <div className={styles.statistics}>
                     {summary.statistics.map((statistic) => (
                       <div key={statistic.key}>
-                        <strong>{statistic.value}</strong>
+                        <strong>{formatStatisticValue(statistic.value, statistic.measure)}</strong>
                         <span>{statistic.label}</span>
                         <small>
-                          {statistic.provenance === "official"
-                            ? "Donnée officielle"
-                            : "Donnée déclarative"}
+                          {statisticProvenanceLabels[statistic.provenance]}
                         </small>
                       </div>
                     ))}
-                  </div>
+                  </div> : null}
                 </div>
+                {declaredSeasons.length ? (
+                  <section className={styles.history}>
+                    <p className={styles.eyebrow}>Données déclarées</p>
+                    <h3>Historique des saisons</h3>
+                    {progression.length ? (
+                      <div className={styles.evolutionPanel}>
+                        <AthletePassportPerformanceEvolution seasons={declaredSeasons} sport={passport?.data.sport} />
+                      </div>
+                    ) : null}
+                    <details className={styles.seasonDetails}>
+                      <summary>Détails des saisons ({declaredSeasons.length})</summary>
+                      <div className={styles.seasons}>
+                        {declaredSeasons.map((season) => (
+                          <article key={season.id}>
+                            <h4>{season.season || "Saison non précisée"}</h4>
+                            <p>{[season.club, season.team, season.competition].filter(Boolean).join(" · ")}</p>
+                            <dl>
+                              {declaredSeasonMetricRows(season, passport?.data.sport).map((metric) => (
+                                <div key={metric.label}><dt>{metric.label}</dt><dd>{metric.value}</dd></div>
+                              ))}
+                            </dl>
+                          </article>
+                        ))}
+                      </div>
+                    </details>
+                  </section>
+                ) : null}
                 {mainMedia ? (
                   <section className={styles.featuredMedia}>
                     <div className={styles.mediaHeading}>

@@ -19,6 +19,7 @@ import type {
   AthletePassportData,
   AthletePassportPrivateDto,
   AthletePassportBasketballStats,
+  AthletePassportFootballData,
 } from "@/types/athlete-passport";
 import type {
   AgentAccessContext,
@@ -42,6 +43,66 @@ const emptyProjectReference: AthletePassportCrmProjectReference = {
   heightWeight: "",
   birthDate: "",
   nationalities: [],
+};
+
+export const filterAgentPassportData = (
+  data: AthletePassportData,
+  permissions: AgentMandatePermission[],
+): AthletePassportData => ({
+  ...data,
+  ...(!permissions.includes("media") ? {
+    portraitUrl: null,
+    gallery: [],
+    mediaLinks: [],
+  } : {}),
+  ...(!permissions.includes("statistics") ? { declaredSeasons: [] } : {}),
+  ...(!permissions.includes("availability") ? {
+    sportingProject: { ...data.sportingProject, availability: "" },
+  } : {}),
+});
+
+export const filterAgentFootballData = (
+  data: AthletePassportFootballData,
+  permissions: AgentMandatePermission[],
+): AthletePassportFootballData => ({
+  ...data,
+  ...(!permissions.includes("media") ? {
+    highlights: [],
+    profile: data.profile ? { ...data.profile, videoLinks: [] } : null,
+  } : {}),
+  ...(!permissions.includes("availability") ? { availability: null } : {}),
+});
+
+export const preserveRestrictedPassportData = (
+  data: AthletePassportData,
+  current: AthletePassportData | null,
+  permissions: AgentMandatePermission[],
+): AthletePassportData => {
+  if (!permissions.includes("media") && hasAgentPassportMediaChanges(null, data)) {
+    throw new Error("Mandate access denied: media");
+  }
+  if (!permissions.includes("statistics") && data.declaredSeasons?.length) {
+    throw new Error("Mandate access denied: statistics");
+  }
+  if (!permissions.includes("availability") && data.sportingProject.availability) {
+    throw new Error("Mandate access denied: availability");
+  }
+  return {
+    ...data,
+    ...(!permissions.includes("media") ? {
+      portraitUrl: current?.portraitUrl ?? null,
+      gallery: current?.gallery ?? [],
+      mediaLinks: current?.mediaLinks ?? [],
+    } : {}),
+    ...(!permissions.includes("statistics")
+      ? { declaredSeasons: current?.declaredSeasons ?? [] } : {}),
+    ...(!permissions.includes("availability") ? {
+      sportingProject: {
+        ...data.sportingProject,
+        availability: current?.sportingProject.availability ?? "",
+      },
+    } : {}),
+  };
 };
 
 const fixturePassportData = (athlete: AgentPortfolioAthlete): AthletePassportData => ({
@@ -248,11 +309,10 @@ export const getAgentPassportProjection = async (
   const mandate = await requireAgentMandatePermission(context, athleteIdentityId, "profile");
   const athlete = await findPortfolioAthlete(context, athleteIdentityId);
   const canReadStatistics = mandate.permissions.includes("statistics");
-  const canReadMedia = mandate.permissions.includes("media");
   const canExport = mandate.permissions.includes("exports");
 
   if (isAgentFixturesEnabled()) {
-    const data = fixturePassportData(athlete);
+    const data = filterAgentPassportData(fixturePassportData(athlete), mandate.permissions);
     return {
       passport: toPrivateDto(
         `fixture-passport-${athleteIdentityId}`,
@@ -293,12 +353,7 @@ export const getAgentPassportProjection = async (
     }
     const passport = toAthletePassportPrivateDto({
       ...record,
-      data: canReadMedia ? record.data : {
-        ...record.data,
-        portraitUrl: null,
-        gallery: [],
-        mediaLinks: [],
-      },
+      data: filterAgentPassportData(record.data, mandate.permissions),
     });
     const basketball = /\bbasket(?:ball)?\b/i.test(record.data.sport);
     const badminton = /\bbadminton\b/i.test(record.data.sport);
@@ -323,7 +378,7 @@ export const getAgentPassportProjection = async (
       basketballStats,
       badmintonTournaments,
       badmintonData,
-      footballData,
+      footballData: footballData ? filterAgentFootballData(footballData, mandate.permissions) : null,
       projectReference: emptyProjectReference,
       allowedPermissions: mandate.permissions,
       canExport,
@@ -355,12 +410,7 @@ export const getAgentPassportProjection = async (
   return {
     passport: data ? toPrivateDto(
       String(row?.id),
-      canReadMedia ? data : {
-        ...data,
-        portraitUrl: null,
-        gallery: [],
-        mediaLinks: [],
-      },
+      filterAgentPassportData(data, mandate.permissions),
       Number(row?.version),
       new Date(String(row?.created_at)).toISOString(),
       new Date(String(row?.updated_at)).toISOString(),
@@ -389,8 +439,8 @@ export const saveAgentFundedPassport = async (
   const athlete = await findPortfolioAthlete(context, athleteIdentityId);
   if (athlete.identityKind !== "external") throw new Error("External athlete required");
   if (isAgentFixturesEnabled()) throw new Error("Fixtures are read-only");
-  const data = validateAthletePassportData(rawData);
-  if (!data.athleteName.trim() || !data.sport.trim()) throw new Error("Invalid Passport data");
+  const submittedData = validateAthletePassportData(rawData);
+  if (!submittedData.athleteName.trim() || !submittedData.sport.trim()) throw new Error("Invalid Passport data");
   const passportId = crypto.randomUUID();
   const versionId = crypto.randomUUID();
   const sql = getSql();
@@ -408,12 +458,7 @@ export const saveAgentFundedPassport = async (
           : currentRows[0].data,
       )
     : null;
-  if (
-    hasAgentPassportMediaChanges(currentData, data)
-    && !mandate.permissions.includes("media")
-  ) {
-    throw new Error("Mandate access denied: media");
-  }
+  const data = preserveRestrictedPassportData(submittedData, currentData, mandate.permissions);
   const rows = await sql`
     WITH current AS (
       SELECT id, version
@@ -502,7 +547,10 @@ export const saveAgentFundedPassport = async (
   if (!row) throw new Error("Passport version conflict");
   return toPrivateDto(
     String(row.id),
-    validateAthletePassportData(typeof row.data === "string" ? JSON.parse(row.data) : row.data),
+    filterAgentPassportData(
+      validateAthletePassportData(typeof row.data === "string" ? JSON.parse(row.data) : row.data),
+      mandate.permissions,
+    ),
     Number(row.version),
     new Date(String(row.created_at)).toISOString(),
     new Date(String(row.updated_at)).toISOString(),

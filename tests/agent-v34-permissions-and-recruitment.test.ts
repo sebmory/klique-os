@@ -8,6 +8,14 @@ import {
   loadPublicRecruitmentDossier,
 } from "@/lib/agents/recruitment-dossiers";
 import { buildRecruitmentAthleteSummary } from "@/lib/agents/recruitment-presentation";
+import {
+  filterAgentFootballData,
+  filterAgentPassportData,
+  preserveRestrictedPassportData,
+} from "@/lib/agents/passports";
+import { emptyAthletePassportFootballData } from "@/lib/athlete-passports/football-history-repository";
+import { fixtureMandates } from "@/lib/agents/fixtures";
+import { buildRecruitmentPdfChartSeries } from "@/lib/agents/recruitment-pdf";
 import { summarizeRecruitmentShares } from "@/lib/agents/recruitment-domain";
 import { buildAgentPermissionExtensionEmail } from "@/lib/transactional-email/templates/agent-permission-extension";
 
@@ -149,7 +157,7 @@ describe("Agent V3.4 recruitment presentation", () => {
     };
     const summary = buildRecruitmentAthleteSummary(source, "2027-03-01T12:00:00.000Z");
     expect(summary.season).toBe("2026–2027");
-    expect(summary.statistics.map((statistic) => statistic.label)).toEqual([
+    expect(summary.statistics.map((statistic) => statistic.label).slice(0, 4)).toEqual([
       "Points / match",
       "Passes décisives / match",
       "Rebonds / match",
@@ -185,5 +193,140 @@ describe("Agent V3.4 recruitment presentation", () => {
     expect(summary.heightCm).toBeNull();
     expect(summary.weightKg).toBeNull();
     expect(summary.statistics).toEqual([]);
+  });
+
+  it("removes media, declared statistics and availability when those rights are missing", async () => {
+    const projection = await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken);
+    const data = projection.athletes[0].passport.passport!.data;
+    const filtered = filterAgentPassportData(data, ["profile"]);
+    expect(filtered.portraitUrl).toBeNull();
+    expect(filtered.gallery).toEqual([]);
+    expect(filtered.mediaLinks).toEqual([]);
+    expect(filtered.declaredSeasons).toEqual([]);
+    expect(filtered.sportingProject.availability).toBe("");
+    expect(data.declaredSeasons?.length).toBeGreaterThan(0);
+    expect(filterAgentPassportData(data, ["profile", "statistics", "media", "availability"]))
+      .toEqual(data);
+    const saved = preserveRestrictedPassportData(filtered, data, ["profile"]);
+    expect(saved.portraitUrl).toBe(data.portraitUrl);
+    expect(saved.gallery).toEqual(data.gallery);
+    expect(saved.mediaLinks).toEqual(data.mediaLinks);
+    expect(saved.declaredSeasons).toEqual(data.declaredSeasons);
+    expect(saved.sportingProject.availability).toBe(data.sportingProject.availability);
+    expect(() => preserveRestrictedPassportData(
+      { ...filtered, portraitUrl: data.portraitUrl },
+      data,
+      ["profile"],
+    )).toThrow("Mandate access denied: media");
+    expect(() => preserveRestrictedPassportData(data, data, ["profile"]))
+      .toThrow("Mandate access denied");
+  });
+
+  it("rechecks withdrawn rights for public viewing and export", async () => {
+    const initial = await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken);
+    const selected = fixtureMandates.filter((mandate) => initial.athletes.some((athlete) =>
+      athlete.portfolio.athleteIdentityId === mandate.athleteIdentityId));
+    const originalPermissions = selected.map((mandate) => mandate.permissions);
+    try {
+      selected[0].permissions = selected[0].permissions.filter((permission) =>
+        !["media", "statistics", "availability", "exports"].includes(permission));
+      const view = await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken);
+      const restricted = view.athletes.find((athlete) =>
+        athlete.portfolio.athleteIdentityId === selected[0].athleteIdentityId)!;
+      expect(restricted.summary.portraitUrl).toBeNull();
+      expect(restricted.summary.primaryMedia).toBeNull();
+      expect(restricted.summary.statistics).toEqual([]);
+      expect(restricted.summary.availability).toBe("");
+      const exported = await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken, "download");
+      expect(exported.athletes).toHaveLength(initial.athletes.length - 1);
+      expect(exported.athletes.some((athlete) =>
+        athlete.portfolio.athleteIdentityId === selected[0].athleteIdentityId)).toBe(false);
+      selected.forEach((mandate) => {
+        mandate.permissions = mandate.permissions.filter((permission) => permission !== "exports");
+      });
+
+      await expect(loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken, "download"))
+        .rejects.toThrow("Recruitment export unavailable");
+    } finally {
+      selected.forEach((mandate, index) => {
+        mandate.permissions = originalPermissions[index];
+      });
+    }
+  });
+
+  it("removes football highlights and availability independently of statistics rights", () => {
+    const data = {
+      ...emptyAthletePassportFootballData(),
+      profile: {
+        birthDate: null,
+        nationalities: [],
+        heightCm: null,
+        weightKg: null,
+        shirtNumber: null,
+        club: "Club de test",
+        team: "",
+        division: "",
+        strongFoot: null,
+        primaryPosition: null,
+        secondaryPositions: [],
+        sportingPresentation: "",
+        qualities: [],
+        project: "",
+        languages: [],
+        education: "",
+        videoLinks: [{ label: "Vidéo privée", url: "http://localhost/private-video" }],
+      },
+      availability: {
+        contractStatus: "free_agent" as const,
+        availableFrom: "2027-07-01",
+        openToTrials: true,
+        contactAuthorized: true,
+        soughtLevel: "",
+        mobility: "",
+        soughtRegions: [],
+        soughtCountries: [],
+        representation: "",
+      },
+      highlights: [{
+        id: "fixture-highlight",
+        label: "Video privée",
+        url: "http://localhost/video",
+        eventDate: null,
+        opponent: "",
+        competition: "",
+      }],
+    };
+    const restricted = filterAgentFootballData(data, ["profile", "statistics"]);
+    expect(restricted.availability).toBeNull();
+    expect(restricted.highlights).toEqual([]);
+    expect(restricted.profile?.videoLinks).toEqual([]);
+    expect(restricted.profile?.club).toBe(data.profile.club);
+    const withMedia = filterAgentFootballData(data, ["profile", "statistics", "media"]);
+    expect(withMedia.highlights).toEqual(data.highlights);
+    expect(withMedia.profile?.videoLinks).toEqual(data.profile.videoLinks);
+    expect(withMedia.availability).toBeNull();
+    const withAvailability = filterAgentFootballData(data, ["profile", "statistics", "availability"]);
+    expect(withAvailability.availability).toEqual(data.availability);
+    expect(withAvailability.profile?.videoLinks).toEqual([]);
+    expect(data.profile.videoLinks).toEqual([{ label: "Vidéo privée", url: "http://localhost/private-video" }]);
+    expect(data.highlights).toHaveLength(1);
+    expect(filterAgentFootballData({ ...data, profile: null }, ["profile", "statistics"]).profile)
+      .toBeNull();
+  });
+
+  it("charts declared season averages with accurate absolute and relative progression", async () => {
+    const projection = await loadPublicRecruitmentDossier(fixtureRecruitmentDossierToken);
+    const athlete = structuredClone(projection.athletes[0]);
+    athlete.passport.basketballStats = [];
+    athlete.passport.passport!.data.declaredSeasons!.forEach((season, index) => {
+      season.metrics[0].value = ["7,8", "11,6", "14,3", "16,8"][index];
+    });
+    const series = buildRecruitmentPdfChartSeries(athlete);
+    expect(series?.points.map((point) => point.value)).toEqual([7.8, 11.6, 14.3, 16.8]);
+    expect(series?.title).toContain("données déclarées");
+    expect(series?.progress).toContain("+9");
+    expect(series?.progress).toContain("+115,38 %");
+    athlete.passport.passport!.data.declaredSeasons = [];
+    expect(buildRecruitmentPdfChartSeries(athlete)).toBeNull();
   });
 });

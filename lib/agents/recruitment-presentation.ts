@@ -81,7 +81,6 @@ const officialBasketballStatistics = (
     team: "",
     stats: basketball.stats
       .filter((statistic) => statistic.value.trim())
-      .slice(0, 4)
       .map((statistic) => ({
         key: statistic.key,
         label: statistic.label,
@@ -90,6 +89,8 @@ const officialBasketballStatistics = (
           : /perGame|Average/i.test(statistic.key) ? "average"
             : /games/i.test(statistic.key) ? "total" : "value",
         provenance: "official",
+        season: basketball.season,
+        competition: basketball.competition,
       })),
   };
 };
@@ -118,7 +119,9 @@ const officialFootballStatistics = (
         label,
         value: String(value),
         measure: "total",
-        provenance: "official",
+        provenance: athlete.passport.footballData?.source?.evidenceLevel ?? "unknown",
+        season: football.season,
+        competition: football.competition || football.division,
       })),
   };
 };
@@ -148,7 +151,6 @@ const declaredStatistics = (
     team: season.team,
     stats: [...definitions.values()]
       .sort((left, right) => left.priority - right.priority)
-      .slice(0, 4)
       .flatMap((definition) => {
         const metric = findDeclaredMetric(season.metrics, definition.key, data.sport);
         return metric ? [{
@@ -157,6 +159,8 @@ const declaredStatistics = (
           value: metric.value,
           measure: definition.measure,
           provenance: "declared" as const,
+          season: season.season,
+          competition: season.competition,
         }] : [];
       }),
   };
@@ -172,17 +176,14 @@ export const buildRecruitmentAthleteSummary = (
   const declared = declaredStatistics(athlete as RecruitmentDossierPublicAthlete);
   const fallbackStatistics = (athlete.portfolio.keyStatistics ?? [])
     .filter((statistic) => statistic.value.trim())
-    .slice(0, 4)
     .map((statistic, index): RecruitmentAthleteStatistic => ({
       key: `portfolio-${index}`,
       label: statistic.label,
       value: statistic.value,
       measure: "value",
-      provenance: athlete.portfolio.evidenceLevel === "official" ? "official" : "declared",
+      provenance: athlete.portfolio.evidenceLevel,
     }));
-  const statistics = official?.stats.length
-    ? official.stats
-    : declared?.stats.length ? declared.stats : fallbackStatistics;
+  const statistics = [...(official?.stats ?? []), ...(declared?.stats ?? [])];
   const mediaEntries = (data?.mediaLinks ?? [])
     .map((item) => ({ media: toMedia(item), isPrimary: Boolean(item.isPrimary) }))
     .filter((item): item is { media: RecruitmentAthleteMedia; isPrimary: boolean } =>
@@ -196,6 +197,7 @@ export const buildRecruitmentAthleteSummary = (
       ?? [athlete.portfolio.country].filter(Boolean),
     heightCm: data?.heightCm ?? athlete.portfolio.heightCm ?? null,
     weightKg: data?.weightKg ?? null,
+    wingspanCm: data?.wingspanCm ?? null,
     position: data?.positionDiscipline || athlete.portfolio.positionDiscipline,
     club: official?.club || declared?.club || data?.clubTeam || athlete.portfolio.clubTeam,
     team: official?.team || declared?.team || data?.team || "",
@@ -203,7 +205,7 @@ export const buildRecruitmentAthleteSummary = (
     season: official?.season || declared?.season || "",
     availability: data?.sportingProject.availability || athlete.portfolio.availability,
     strengths: (data?.strengths ?? []).map((strength) => strength.trim()).filter(Boolean),
-    statistics,
+    statistics: statistics.length ? statistics : fallbackStatistics,
     primaryMedia,
     secondaryMedia: media.filter((item) => item !== primaryMedia),
   };
