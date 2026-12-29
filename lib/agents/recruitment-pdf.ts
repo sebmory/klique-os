@@ -523,22 +523,35 @@ export const buildRecruitmentDossierPdf = async (
   cover.drawRectangle({ x: margin, y: 748, width: 84, height: 5, color: yellow });
   drawSectionLabel(cover, "Scouting report privé", margin, 720, fonts, yellow);
   let coverTitleSize = 31;
-  while (coverTitleSize > 12 && wrapText(projection.title, fonts.black, coverTitleSize, 430).length
+  while (coverTitleSize > 25 && wrapText(projection.title, fonts.black, coverTitleSize, 430).length
     * (coverTitleSize + 3) > 140) coverTitleSize -= 1;
-  const coverTitle = wrapText(projection.title, fonts.black, coverTitleSize, 430);
+  const coverName = projection.athletes.length === 1
+    ? projection.athletes[0].portfolio.displayName : "";
+  const titleParts = coverName && projection.title.toLocaleLowerCase("fr")
+    .startsWith(coverName.toLocaleLowerCase("fr"))
+    ? projection.title.slice(coverName.length).match(/^\s*[·:–—-]\s*([\s\S]+)$/)
+    : null;
+  const coverTitle = wrapText(
+    titleParts ? `${coverName}\n${titleParts[1]}` : projection.title,
+    fonts.black, coverTitleSize, 430,
+  );
   const coverTitleCapacity = Math.floor(140 / (coverTitleSize + 3));
-  drawLines(cover, coverTitle.slice(0, coverTitleCapacity), {
-    x: margin,
-    y: 665,
-    font: fonts.black,
-    size: coverTitleSize,
-    color: white,
-    lineHeight: coverTitleSize + 3,
+  const nameLines = titleParts ? wrapText(coverName, fonts.black, coverTitleSize, 430).length : 0;
+  coverTitle.slice(0, coverTitleCapacity).forEach((line, index) => {
+    cover.drawText(line, {
+      x: margin,
+      y: 665 - index * (coverTitleSize + 3),
+      font: fonts.black,
+      size: titleParts && index >= nameLines ? coverTitleSize * 0.8 : coverTitleSize,
+      color: titleParts && index >= nameLines ? yellow : white,
+    });
   });
   if (projection.athletes.length === 1) {
     const athlete = projection.athletes[0];
+    const showName = !projection.title.toLocaleLowerCase("fr")
+      .includes(athlete.portfolio.displayName.toLocaleLowerCase("fr"));
     drawLines(cover, wrapText(
-      [athlete.portfolio.displayName, athlete.summary.position].filter(Boolean).join(" · "),
+      [showName ? athlete.portfolio.displayName : "", athlete.summary.position].filter(Boolean).join(" · "),
       fonts.bold,
       11,
       430,
@@ -621,7 +634,8 @@ export const buildRecruitmentDossierPdf = async (
     addUriLink(cover, shareUrl, [474, 57, 556, 157]);
   }
 
-  chunks(coverTitle.slice(coverTitleCapacity), 42).forEach((lines) => {
+  const coverContinuationCapacity = Math.floor((750 - 76) / (coverTitleSize + 3));
+  chunks(coverTitle.slice(coverTitleCapacity), coverContinuationCapacity).forEach((lines) => {
     const page = pdf.addPage([pageWidth, pageHeight]);
     pages.push(page);
     page.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: paper });
@@ -651,9 +665,10 @@ export const buildRecruitmentDossierPdf = async (
       size: 25,
       color: black,
     });
+    const introductionLines = groupIndex === 0
+      ? wrapText(projection.introduction, fonts.regular, 9.5, 328) : [];
     if (groupIndex === 0) {
-      const introductionLines = wrapText(projection.introduction, fonts.regular, 9.5, 328);
-      drawLines(page, introductionLines.slice(0, 5), {
+      drawLines(page, introductionLines.length <= 5 ? introductionLines : [], {
         x: margin,
         y: 710,
         font: fonts.regular,
@@ -709,17 +724,21 @@ export const buildRecruitmentDossierPdf = async (
         size: 9,
         color: yellow,
       });
-      page.drawText(cleanText(athlete.portfolio.displayName), {
+      const selectionName = cleanText(athlete.portfolio.displayName);
+      page.drawText(fonts.black.widthOfTextAtSize(selectionName, 16) <= contentWidth - 124
+        ? selectionName : `Profil ${index + 1} · voir fiche`, {
         x: 162,
         y: y - 39,
         font: fonts.black,
         size: 16,
         color: black,
       });
-      page.drawText(cleanText([
+      const selectionContext = cleanText([
         athlete.summary.position || athlete.portfolio.sport,
         athlete.summary.club,
-      ].filter(Boolean).join(" · ")), {
+      ].filter(Boolean).join(" · "));
+      page.drawText(fonts.medium.widthOfTextAtSize(selectionContext, 8.5) <= contentWidth - 124
+        ? selectionContext : "Voir fiche individuelle", {
         x: 162,
         y: y - 62,
         font: fonts.medium,
@@ -757,6 +776,18 @@ export const buildRecruitmentDossierPdf = async (
       });
       y -= cardHeight;
     });
+    if (introductionLines.length > 5) {
+      const fullIntroduction = wrapText(projection.introduction, fonts.regular, 10, contentWidth);
+      chunks(fullIntroduction, Math.floor((745 - 76) / 14)).forEach((lines, index) => {
+        const introPage = pdf.addPage([pageWidth, pageHeight]);
+        pages.push(introPage);
+        introPage.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: paper });
+        drawSectionLabel(introPage, index ? "Présentation · suite" : "Présentation", margin, 790, fonts, yellow);
+        drawLines(introPage, lines, {
+          x: margin, y: 745, font: fonts.regular, size: 10, color: black, lineHeight: 14,
+        });
+      });
+    }
   });
 
   if (projection.comparison.length && projection.athletes.length >= 2) {
@@ -800,6 +831,16 @@ export const buildRecruitmentDossierPdf = async (
       metricGroups.forEach((metricGroup, metricGroupIndex) => {
         const page = pdf.addPage([pageWidth, pageHeight]);
         pages.push(page);
+        const comparisonDetails: string[] = [];
+        const compactValue = (
+          value: string, width: number, font: PDFFont, size: number, maximumLines: number,
+          description: string,
+        ): string[] => {
+          const wrapped = wrapText(value, font, size, width);
+          if (wrapped.length <= maximumLines) return wrapped;
+          comparisonDetails.push(`${description} : ${value}`);
+          return wrapText("Voir détail", font, size, width);
+        };
         page.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: paper });
         drawSectionLabel(page, "Comparateur", margin, 790, fonts, yellow);
         page.drawText("Lecture croisée", {
@@ -811,16 +852,15 @@ export const buildRecruitmentDossierPdf = async (
         });
         const season = athleteSeason(athleteGroup[0].athlete) || projection.targetSeason;
         const competition = athleteCompetition(athleteGroup[0].athlete);
-        page.drawText(cleanText([
+        const comparisonContext = [
           season,
           competition,
           athleteGroupIndex + metricGroupIndex > 0 ? "suite" : null,
-        ].filter(Boolean).join(" · ")), {
-          x: margin,
-          y: 722,
-          font: fonts.regular,
-          size: 8,
-          color: grey,
+        ].filter(Boolean).join(" · ");
+        drawLines(page, compactValue(
+          comparisonContext, contentWidth, fonts.regular, 8, 1, "Contexte",
+        ), {
+          x: margin, y: 722, font: fonts.regular, size: 8, color: grey, lineHeight: 10,
         });
 
         const columnWidth = (contentWidth - labelWidth) / athleteGroup.length;
@@ -832,7 +872,9 @@ export const buildRecruitmentDossierPdf = async (
             width: 48,
             height: 64,
           }, fonts);
-          const nameLines = wrapText(athlete.portfolio.displayName, fonts.bold, 8, columnWidth - 66, 2);
+          const nameLines = compactValue(
+            athlete.portfolio.displayName, columnWidth - 66, fonts.bold, 8, 2, `Profil ${index + 1}`,
+          );
           drawLines(page, nameLines, {
             x: x + 64,
             y: 677,
@@ -841,12 +883,11 @@ export const buildRecruitmentDossierPdf = async (
             color: black,
             lineHeight: 10,
           });
-          page.drawText(cleanText(athlete.summary.position || athlete.portfolio.sport), {
-            x: x + 64,
-            y: 644,
-            font: fonts.regular,
-            size: 6.5,
-            color: grey,
+          drawLines(page, compactValue(
+            athlete.summary.position || athlete.portfolio.sport, columnWidth - 66,
+            fonts.regular, 6.5, 1, `Profil ${index + 1} · poste`,
+          ), {
+            x: x + 64, y: 644, font: fonts.regular, size: 6.5, color: grey, lineHeight: 8,
           });
         });
 
@@ -869,10 +910,10 @@ export const buildRecruitmentDossierPdf = async (
             color: rowIndex % 2 === 0 ? cream : white,
           });
           page.drawText(label, { x: margin + 10, y: y - 9, font: fonts.bold, size: 7, color: grey });
-          athleteGroup.forEach(({ athlete }, columnIndex) => {
+          athleteGroup.forEach(({ athlete, index }, columnIndex) => {
             const x = margin + labelWidth + columnIndex * columnWidth;
             const value = cleanText(getter(athlete));
-            const lines = wrapText(value, fonts.medium, 7, columnWidth - 14, 1);
+            const lines = compactValue(value, columnWidth - 14, fonts.medium, 7, 1, `Profil ${index + 1} · ${label}`);
             page.drawText(lines[0] ?? "—", {
               x: x + 7,
               y: y - 9,
@@ -911,7 +952,11 @@ export const buildRecruitmentDossierPdf = async (
           });
           metricValues.forEach((entry, columnIndex) => {
             const x = margin + labelWidth + columnIndex * columnWidth;
-            page.drawText(cleanText(entry.value || "—"), {
+            const value = compactValue(
+              entry.value || "—", columnWidth - 14, fonts.black, 11, 1,
+              `Profil ${athleteGroup[columnIndex].index + 1} · ${metric.label}`,
+            );
+            page.drawText(value[0] ?? "—", {
               x: x + 7,
               y: y - 16,
               font: fonts.black,
@@ -937,6 +982,29 @@ export const buildRecruitmentDossierPdf = async (
           });
           y -= height;
         });
+        if (comparisonDetails.length) {
+          let detailPage: PDFPage | null = null;
+          let detailY = 0;
+          const addDetailPage = () => {
+            detailPage = pdf.addPage([pageWidth, pageHeight]);
+            pages.push(detailPage);
+            detailPage.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: paper });
+            drawSectionLabel(detailPage, "Comparateur · détails", margin, 790, fonts, yellow);
+            detailY = 750;
+          };
+          for (const detail of comparisonDetails) {
+            const detailLines = wrapText(detail, fonts.regular, 9, contentWidth);
+            if (!detailPage || (detailLines.length * 13 + 8 <= 670 && detailY - detailLines.length * 13 < 76)) {
+              addDetailPage();
+            }
+            for (const line of detailLines) {
+              if (detailY < 76) addDetailPage();
+              detailPage!.drawText(line, { x: margin, y: detailY, font: fonts.regular, size: 9, color: black });
+              detailY -= 13;
+            }
+            detailY -= 8;
+          }
+        }
       });
     });
   }
@@ -950,7 +1018,9 @@ export const buildRecruitmentDossierPdf = async (
     page.drawRectangle({ x: 0, y: 610, width: pageWidth, height: 232, color: black });
     page.drawRectangle({ x: margin, y: 773, width: 72, height: 5, color: yellow });
     drawSectionLabel(page, `Profil ${String(athleteIndex + 1).padStart(2, "0")}`, margin, 748, fonts, yellow);
-    const athleteNameLines = wrapText(athlete.portfolio.displayName, fonts.black, 25, 350, 2);
+    const fullNameLines = wrapText(athlete.portfolio.displayName, fonts.black, 25, 350);
+    const nameNeedsDetails = fullNameLines.length > 2;
+    const athleteNameLines = nameNeedsDetails ? [`Profil ${athleteIndex + 1}`] : fullNameLines;
     drawLines(page, athleteNameLines, {
       x: margin,
       y: 704,
@@ -959,10 +1029,12 @@ export const buildRecruitmentDossierPdf = async (
       color: white,
       lineHeight: 29,
     });
-    page.drawText(cleanText([
+    const profileContext = cleanText([
       athlete.summary.position || athlete.portfolio.sport,
       athlete.summary.club,
-    ].filter(Boolean).join(" · ")), {
+    ].filter(Boolean).join(" · "));
+    const contextNeedsDetails = fonts.medium.widthOfTextAtSize(profileContext, 8.5) > contentWidth;
+    page.drawText(contextNeedsDetails ? "Voir détails du profil" : profileContext, {
       x: margin,
       y: 632,
       font: fonts.medium,
@@ -1002,8 +1074,15 @@ export const buildRecruitmentDossierPdf = async (
       });
       identityX += width + 6;
     });
-    if (athlete.summary.availability) {
-      page.drawRectangle({ x: 355, y: 580, width: 202, height: 32, color: yellow });
+    const availabilityLines = wrapText(athlete.summary.availability, fonts.bold, 7, 182);
+    const availabilityTop = 586;
+    const availabilityBottom = 556;
+    const availabilityFits = availabilityLines.length === 0
+      || availabilityTop - (availabilityLines.length - 1) * 8 >= availabilityBottom;
+    if (availabilityLines.length) {
+      const displayedLines = availabilityFits ? availabilityLines : ["Voir page de détails"];
+      const bottom = Math.min(580, availabilityTop - (displayedLines.length - 1) * 8 - 7);
+      page.drawRectangle({ x: 355, y: bottom, width: 202, height: 612 - bottom, color: yellow });
       page.drawText("DISPONIBILITÉ", {
         x: 365,
         y: 599,
@@ -1011,10 +1090,9 @@ export const buildRecruitmentDossierPdf = async (
         size: 5.5,
         color: black,
       });
-      const availability = wrapText(athlete.summary.availability, fonts.bold, 7, 182);
-      drawLines(page, availability.slice(0, 2), {
+      drawLines(page, displayedLines, {
         x: 365,
-        y: 586,
+        y: availabilityTop,
         font: fonts.bold,
         size: 7,
         color: black,
@@ -1026,77 +1104,97 @@ export const buildRecruitmentDossierPdf = async (
       ? "Présentation et argumentaire" : "Pourquoi ce profil ?", margin, 548, fonts);
     const chart = buildRecruitmentPdfChartSeries(athlete);
     const statistics = athlete.summary.statistics.slice(0, 3);
-    const argumentLines = wrapText([
+    const argumentParagraphs = [
       athleteIndex === 0 ? projection.introduction : "",
       athlete.argument,
-    ].filter(Boolean).join("\n\n"), fonts.regular, 9, 318);
-    const argumentCapacity = statistics.length ? 7 : athlete.summary.strengths.length ? 15 : 30;
-    drawLines(page, argumentLines.slice(0, argumentCapacity), {
-      x: margin,
-      y: 522,
-      font: fonts.regular,
-      size: 9,
-      color: black,
-      lineHeight: 13,
-    });
+    ].flatMap((text) => text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean));
+    const strengthRows = athlete.summary.strengths.map((strength) => wrapText(strength, fonts.medium, 8, 138));
+    const strengthHeight = strengthRows.length
+      ? 24 + Array.from({ length: Math.ceil(strengthRows.length / 2) }, (_, index) =>
+        Math.max(strengthRows[index * 2]?.length ?? 0, strengthRows[index * 2 + 1]?.length ?? 0) * 11 + 6)
+        .reduce((sum, height) => sum + height, 0)
+      : 0;
+    const statisticLabels = statistics.map((statistic) =>
+      wrapText(statistic.label.toLocaleUpperCase("fr"), fonts.bold, 5.5, 74));
+    const cardHeight = statistics.length
+      ? 49 + Math.max(...statisticLabels.map((label) => label.length)) * 7 : 0;
+    const statisticsHeight = statistics.length ? cardHeight + 32 : 0;
+    const strengthReserve = strengthHeight + statisticsHeight <= 522 - 88 ? strengthHeight : 0;
+    const textFloor = Math.min(522, 88 + statisticsHeight + strengthReserve);
+    let profileY = 522;
+    const remainingParagraphs: string[] = [];
+    for (const paragraph of argumentParagraphs) {
+      const paragraphLines = wrapText(paragraph, fonts.regular, 9, 318);
+      const height = paragraphLines.length * 13 + 5;
+      if (remainingParagraphs.length || profileY - height < textFloor) {
+        remainingParagraphs.push(paragraph);
+      } else {
+        profileY = drawLines(page, paragraphLines, {
+          x: margin, y: profileY, font: fonts.regular, size: 9, color: black, lineHeight: 13,
+        }) - 5;
+      }
+    }
 
     if (statistics.length) {
-      drawSectionLabel(page, "Repères statistiques", margin, 413, fonts);
+      drawSectionLabel(page, "Repères statistiques", margin, profileY - 5, fonts);
+      const cardTop = profileY - 20;
       statistics.forEach((statistic, statisticIndex) => {
         const x = margin + statisticIndex * 104;
-        page.drawRectangle({ x, y: 340, width: 94, height: 55, color: cream });
+        page.drawRectangle({ x, y: cardTop - cardHeight, width: 94, height: cardHeight, color: cream });
         page.drawText(cleanText(formatStatisticValue(statistic.value, statistic.measure)), {
           x: x + 10,
-          y: 368,
+          y: cardTop - 27,
           font: fonts.black,
           size: 15,
           color: black,
         });
-        const statisticLabel = statistic.label.toLocaleUpperCase("fr");
-        page.drawText(cleanText(statisticLabel), {
-          x: x + 10,
-          y: 350,
-          font: fonts.bold,
-          size: 5.5,
-          color: grey,
+        drawLines(page, statisticLabels[statisticIndex], {
+          x: x + 10, y: cardTop - 42, font: fonts.bold, size: 5.5, color: grey, lineHeight: 7,
         });
         page.drawText(
           recruitmentProvenanceLabel(statistic.provenance).toLocaleUpperCase("fr"),
           {
             x: x + 10,
-            y: 342,
+            y: cardTop - cardHeight + 4,
             font: fonts.medium,
             size: 4.5,
             color: grey,
           },
         );
       });
+      profileY = cardTop - cardHeight - 12;
     }
 
-    if (athlete.summary.strengths.length) {
-      drawSectionLabel(page, "Points forts", margin, 307, fonts);
-      let strengthY = 280;
-      athlete.summary.strengths.slice(0, 6).forEach((strength) => {
-        page.drawCircle({ x: margin + 4, y: strengthY + 2, size: 2.5, color: yellow });
-        strengthY = drawLines(page, wrapText(strength, fonts.medium, 8, 292, 2), {
-          x: margin + 14,
-          y: strengthY,
-          font: fonts.medium,
-          size: 8,
-          color: black,
-          lineHeight: 11,
-        }) - 10;
-      });
+    const remainingStrengths: string[] = [];
+    if (strengthRows.length && profileY - strengthHeight >= 82) {
+      drawSectionLabel(page, "Points forts", margin, profileY, fonts);
+      let strengthY = profileY - 22;
+      for (let index = 0; index < strengthRows.length; index += 2) {
+        const row = strengthRows.slice(index, index + 2);
+        row.forEach((wrapped, column) => {
+          const x = margin + column * 156;
+          page.drawCircle({ x: x + 4, y: strengthY + 2, size: 2.5, color: yellow });
+          drawLines(page, wrapped, {
+            x: x + 14, y: strengthY, font: fonts.medium, size: 8, color: black, lineHeight: 11,
+          });
+        });
+        strengthY -= Math.max(...row.map((wrapped) => wrapped.length)) * 11 + 6;
+      }
+    } else {
+      remainingStrengths.push(...athlete.summary.strengths);
     }
 
     page.drawRectangle({ x: 379, y: 72, width: 178, height: 476, color: cream });
     drawSectionLabel(page, "Parcours récent", 393, 520, fonts);
     let careerY = 496;
     const lines = careerLines(athlete);
+    let careerCount = 0;
     if (lines.length) {
-      lines.slice(0, 3).forEach((line) => {
+      for (const line of lines) {
+        const wrapped = wrapText(line, fonts.medium, 7, 143);
+        if (careerY - wrapped.length * 10 < 370) break;
         page.drawCircle({ x: 397, y: careerY + 2, size: 2.2, color: yellow });
-        careerY = drawLines(page, wrapText(line, fonts.medium, 7, 143, 3), {
+        careerY = drawLines(page, wrapped, {
           x: 406,
           y: careerY,
           font: fonts.medium,
@@ -1104,7 +1202,8 @@ export const buildRecruitmentDossierPdf = async (
           color: black,
           lineHeight: 10,
         }) - 12;
-      });
+        careerCount += 1;
+      }
     } else {
       page.drawText("Parcours non documenté", {
         x: 393,
@@ -1142,7 +1241,8 @@ export const buildRecruitmentDossierPdf = async (
       lineHeight: 12,
     });
 
-    if (isHttpUrl(shareUrl) && athlete.passport.passport) {
+    const hasPassportLink = Boolean(isHttpUrl(shareUrl) && athlete.passport.passport);
+    if (hasPassportLink) {
       page.drawRectangle({ x: 393, y: 86, width: 150, height: 34, color: black });
       page.drawText("OUVRIR LE PLAYER PASSPORT", {
         x: 404,
@@ -1159,7 +1259,14 @@ export const buildRecruitmentDossierPdf = async (
     }
 
     const highlight = athlete.summary.primaryMedia;
-    if (highlight && isHttpUrl(highlight.url)) {
+    const hasHighlight = Boolean(highlight && isHttpUrl(highlight.url));
+    const highlightLines = hasHighlight && highlight
+      ? wrapText(highlight.label, fonts.regular, 6, 150) : [];
+    const highlightTop = 139;
+    const highlightBottom = hasPassportLink ? 125 : 80;
+    const highlightFits = highlightLines.length === 0
+      || highlightTop - (highlightLines.length - 1) * 8 >= highlightBottom;
+    if (hasHighlight && highlight) {
       page.drawText("VIDÉO PRINCIPALE", {
         x: 393,
         y: 216,
@@ -1181,9 +1288,9 @@ export const buildRecruitmentDossierPdf = async (
         width: 180,
       }));
       page.drawImage(qr, { x: 501, y: 157, width: 42, height: 42 });
-      drawLines(page, wrapText(highlight.label, fonts.regular, 6, 150, 2), {
+      drawLines(page, highlightFits ? highlightLines : ["Voir page de détails"], {
         x: 393,
-        y: 139,
+        y: highlightTop,
         font: fonts.regular,
         size: 6,
         color: grey,
@@ -1197,13 +1304,14 @@ export const buildRecruitmentDossierPdf = async (
     );
     const needsDetails = Boolean(chart)
       || declaredSeasons.length > 0
-      || lines.length > 3
+      || lines.length > careerCount
       || statistics.length < athlete.summary.statistics.length
-      || athlete.summary.strengths.length > 6
-      || athlete.summary.strengths.some((strength) =>
-        wrapText(strength, fonts.medium, 8, 292).length > 2)
-      || wrapText(athlete.summary.availability, fonts.bold, 7, 182).length > 2
-      || argumentLines.length > argumentCapacity;
+      || remainingStrengths.length > 0
+      || !availabilityFits
+      || !highlightFits
+      || nameNeedsDetails
+      || contextNeedsDetails
+      || remainingParagraphs.length > 0;
     if (needsDetails) {
       let details: PDFPage;
       let detailsY = 0;
@@ -1212,7 +1320,8 @@ export const buildRecruitmentDossierPdf = async (
         pages.push(details);
         details.drawRectangle({ x: 0, y: 0, width: pageWidth, height: pageHeight, color: paper });
         drawSectionLabel(details, "Performances et parcours", margin, 790, fonts, yellow);
-        drawLines(details, wrapText(athlete.portfolio.displayName, fonts.black, 21, contentWidth), {
+        drawLines(details, nameNeedsDetails ? [`Profil ${athleteIndex + 1}`]
+          : wrapText(athlete.portfolio.displayName, fonts.black, 21, contentWidth), {
           x: margin, y: 752, font: fonts.black, size: 21, color: black, lineHeight: 25,
         });
         detailsY = 710;
@@ -1220,7 +1329,10 @@ export const buildRecruitmentDossierPdf = async (
       const detailLine = (text: string, emphasized = false) => {
         const font = emphasized ? fonts.bold : fonts.regular;
         const lineHeight = emphasized ? 15 : 13;
-        for (const line of wrapText(text, font, 9, contentWidth)) {
+        const wrapped = wrapText(text, font, 9, contentWidth);
+        const required = wrapped.length * lineHeight + (emphasized ? 26 : 0);
+        if (required <= 630 && detailsY - required < 76) newDetailsPage();
+        for (const line of wrapped) {
           if (detailsY < 76) newDetailsPage();
           details!.drawText(line, { x: margin, y: detailsY, font, size: 9, color: black });
           detailsY -= lineHeight;
@@ -1230,12 +1342,20 @@ export const buildRecruitmentDossierPdf = async (
         title: string,
         columns: string[],
         rows: Array<{ label: string; values: string[] }>,
+        highlightLast = false,
       ) => {
         if (!rows.length) return;
         const labelWidth = 160;
         const columnWidth = (contentWidth - labelWidth) / columns.length;
         const headings = columns.map((column) => wrapText(column, fonts.bold, 6, columnWidth - 10));
         const headerHeight = Math.max(23, Math.max(...headings.map((lines) => lines.length)) * 7 + 10);
+        const rowsHeight = rows.reduce((total, row) => {
+          const labelLines = wrapText(row.label, fonts.medium, 7, labelWidth - 14);
+          const valueLines = row.values.map((value) => wrapText(value || "—", fonts.regular, 7, columnWidth - 10));
+          return total + Math.max(19, Math.max(1, labelLines.length, ...valueLines.map((lines) => lines.length)) * 9 + 8);
+        }, 0);
+        if (rowsHeight + headerHeight + 30 <= 630
+          && detailsY - rowsHeight - headerHeight - 30 < 76) newDetailsPage();
         const drawHeader = () => {
           if (detailsY < 110 + headerHeight) newDetailsPage();
           detailLine(title, true);
@@ -1268,13 +1388,25 @@ export const buildRecruitmentDossierPdf = async (
               x: margin, y: detailsY - rowHeight, width: contentWidth, height: rowHeight,
               color: rowIndex % 2 === 0 ? cream : white,
             });
+            if (highlightLast) {
+              details!.drawRectangle({
+                x: margin + labelWidth + (columns.length - 1) * columnWidth,
+                y: detailsY - rowHeight, width: columnWidth, height: rowHeight,
+                color: yellow, opacity: 0.12,
+              });
+            }
             drawLines(details!, labelLines.slice(offset, offset + count), {
               x: margin + 7, y: detailsY - 12, font: fonts.medium, size: 7, color: black, lineHeight: 9,
             });
-            valueLines.forEach((lines, index) => drawLines(details!, lines.slice(offset, offset + count), {
-              x: margin + labelWidth + index * columnWidth + 5,
-              y: detailsY - 12, font: fonts.regular, size: 7, color: black, lineHeight: 9,
-            }));
+            valueLines.forEach((lines, index) => {
+              lines.slice(offset, offset + count).forEach((line, lineIndex) => {
+                const right = margin + labelWidth + (index + 1) * columnWidth - 5;
+                details!.drawText(line, {
+                  x: right - fonts.regular.widthOfTextAtSize(line, 7),
+                  y: detailsY - 12 - lineIndex * 9, font: fonts.regular, size: 7, color: black,
+                });
+              });
+            });
             detailsY -= rowHeight;
             offset += count;
           }
@@ -1282,30 +1414,28 @@ export const buildRecruitmentDossierPdf = async (
         detailsY -= 12;
       };
       newDetailsPage();
-      if (argumentLines.length > argumentCapacity) {
-        detailLine("Présentation et argumentaire · suite", true);
-        argumentLines.slice(argumentCapacity).forEach((line) => detailLine(line));
-      }
       if (chart) {
+        if (detailsY < 310) newDetailsPage();
         detailLine(chart.title, true);
-        detailLine([chart.competition, chart.period, chart.unit, chart.progress].filter(Boolean).join(" · "));
+        detailLine([chart.competition, chart.period, chart.unit].filter(Boolean).join(" · "));
         if (detailsY < 290) newDetailsPage();
         drawChart(details!, chart, { x: margin, y: detailsY - 195, width: contentWidth, height: 185 }, fonts);
         detailsY -= 211;
-      }
-      const remainingStrengths = athlete.summary.strengths.filter((strength, index) =>
-        index >= 6 || wrapText(strength, fonts.medium, 8, 292).length > 2);
-      if (remainingStrengths.length) {
-        detailLine("Points forts · suite", true);
-        remainingStrengths.forEach((strength) => detailLine(`• ${strength}`));
-      }
-      if (lines.length > 3) {
-        detailLine("Parcours · suite", true);
-        lines.slice(3).forEach((line) => detailLine(line));
-      }
-      if (wrapText(athlete.summary.availability, fonts.bold, 7, 182).length > 2) {
-        detailLine("Disponibilité · suite", true);
-        detailLine(athlete.summary.availability);
+        if (chart.progress) {
+          const progress = chart.progress.split(" · ");
+          const boxWidth = (contentWidth - 10) / 2;
+          ["Progression absolue", "Progression relative"].forEach((label, index) => {
+            const x = margin + index * (boxWidth + 10);
+            details!.drawRectangle({ x, y: detailsY - 37, width: boxWidth, height: 37, color: cream });
+            details!.drawText(label.toLocaleUpperCase("fr"), {
+              x: x + 10, y: detailsY - 12, font: fonts.bold, size: 6, color: grey,
+            });
+            details!.drawText(progress[index] ?? "—", {
+              x: x + 10, y: detailsY - 29, font: fonts.black, size: 13, color: black,
+            });
+          });
+          detailsY -= 46;
+        }
       }
       const otherStatistics = athlete.summary.statistics.slice(statistics.length).filter((statistic) =>
         statistic.provenance !== "declared" || declaredSeasons.length === 0);
@@ -1331,8 +1461,34 @@ export const buildRecruitmentDossierPdf = async (
                 return value ? formatStatisticValue(value, metric.measure) : "—";
               }),
             })),
+            index === Math.ceil(declaredSeasons.length / seasonColumns) - 1,
           );
         });
+      }
+      if (remainingParagraphs.length) {
+        detailLine("Présentation et argumentaire · suite", true);
+        remainingParagraphs.forEach((paragraph) => detailLine(paragraph));
+      }
+      if (nameNeedsDetails || contextNeedsDetails) {
+        detailLine("Identité sportive", true);
+        if (nameNeedsDetails) detailLine(athlete.portfolio.displayName);
+        if (contextNeedsDetails) detailLine(profileContext);
+      }
+      if (remainingStrengths.length) {
+        detailLine("Points forts · suite", true);
+        remainingStrengths.forEach((strength) => detailLine(`• ${strength}`));
+      }
+      if (lines.length > careerCount) {
+        detailLine("Parcours · suite", true);
+        lines.slice(careerCount).forEach((line) => detailLine(line));
+      }
+      if (!availabilityFits) {
+        detailLine("Disponibilité", true);
+        detailLine(athlete.summary.availability);
+      }
+      if (!highlightFits && highlight) {
+        detailLine("Vidéo principale", true);
+        detailLine(highlight.label);
       }
     }
 
